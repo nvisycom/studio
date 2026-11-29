@@ -251,26 +251,7 @@ async function confirmDelete() {
       </HeaderSocket>
 
       <!-- Action row above the table. -->
-      <div class="flex items-center justify-between gap-3">
-        <!-- Kind filter: narrow to authored / derived (client-side). -->
-        <div
-          class="flex shrink-0 items-center gap-0.5 rounded-md border border-input p-0.5"
-        >
-          <button
-            v-for="k in KIND_FILTERS"
-            :key="k"
-            type="button"
-            class="rounded-sm px-2.5 py-1 text-sm transition-colors"
-            :class="
-              kindFilter === k
-                ? 'bg-secondary font-medium text-secondary-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-            "
-            @click="kindFilter = k"
-          >
-            {{ t(`policies.filter.${k}`) }}
-          </button>
-        </div>
+      <div class="flex items-center justify-end gap-3">
         <div class="flex shrink-0 items-center gap-2">
           <Button as-child variant="outline" size="sm" class="font-normal">
             <NuxtLink
@@ -288,18 +269,13 @@ async function confirmDelete() {
         </div>
       </div>
 
-      <!-- Loading -->
-      <div
-        v-if="isLoading"
-        class="flex flex-1 items-center justify-center py-12"
-      >
-        <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-      </div>
-
       <!-- Bare full-width table, filling the remaining height. -->
-      <div v-else class="relative min-h-0 flex-1">
+      <div class="relative min-h-0 flex-1">
         <VirtualTable
           :rows="policyRows"
+          :loading="isLoading"
+          :active-filter-count="Number(kindFilter !== 'all')"
+          @reset-filters="kindFilter = 'all'"
           :columns="columns"
           :row-actions="rowActions"
           :menu-label="t('policies.table.menu')"
@@ -308,7 +284,29 @@ async function confirmDelete() {
             title: t('policies.empty.title'),
             description: t('policies.empty.description'),
           }"
-        />
+        >
+          <template #toolbar-filters>
+            <!-- Kind filter: narrow to authored / derived (client-side). -->
+            <div
+              class="flex shrink-0 items-center gap-0.5 rounded-md border border-input p-0.5"
+            >
+              <button
+                v-for="k in KIND_FILTERS"
+                :key="k"
+                type="button"
+                class="rounded-sm px-2.5 py-1 text-sm transition-colors"
+                :class="
+                  kindFilter === k
+                    ? 'bg-secondary font-medium text-secondary-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                "
+                @click="kindFilter = k"
+              >
+                {{ t(`policies.filter.${k}`) }}
+              </button>
+            </div>
+          </template>
+        </VirtualTable>
       </div>
 
       <!-- Delete confirm -->

@@ -11,11 +11,14 @@ import { VirtualTable } from "#console/components/ui/virtual-table";
 import { personLabel } from "#console/utils/naming";
 
 interface Props {
+	loading?: boolean;
+	activeFilterCount?: number;
 	members: WorkspaceMember[];
 	selection: Selection;
 }
 
 interface Emits {
+	(e: "resetFilters"): void;
 	(e: "remove", memberId: string): void;
 	(e: "edit", memberId: string): void;
 	(e: "deleteSelected"): void;
@@ -108,6 +111,9 @@ function bulkAction(selected: Set<string>): BulkAction {
 <template>
   <VirtualTable
     :rows="rows"
+    :loading="loading"
+    :active-filter-count="activeFilterCount"
+    @reset-filters="emit('resetFilters')"
     :columns="columns"
     :selection="selection"
     :is-selectable="isSelectable"
@@ -118,5 +124,8 @@ function bulkAction(selected: Set<string>): BulkAction {
       title: t('members.table.empty.noMembers'),
       description: t('members.table.empty.noMembersDescription'),
     }"
-  />
+  >
+    <template v-if="$slots['toolbar-search']" #toolbar-search><slot name="toolbar-search" /></template>
+    <template v-if="$slots['toolbar-filters']" #toolbar-filters><slot name="toolbar-filters" /></template>
+  </VirtualTable>
 </template>

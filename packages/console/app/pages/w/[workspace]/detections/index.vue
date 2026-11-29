@@ -2,7 +2,6 @@
 import type { WorkspaceDetection, DetectionStatus } from "@nvisy/sdk/datatypes";
 import type { DetectionsFilter } from "#console/composables/studio/useDetections";
 import {
-	Loader2,
 	History,
 	ScanSearch,
 	FileJson,
@@ -200,50 +199,13 @@ const columns = computed<
         <SectionTabs :tabs="sectionTabs.observability.value" />
       </HeaderSocket>
 
-      <!-- Filter toolbar. -->
-      <div class="flex flex-wrap items-center gap-3">
-        <p class="shrink-0 text-sm text-muted-foreground">
-          {{ t("detections.runsFound", { count: sortedDetections.length }) }}
-        </p>
-
-        <div class="flex-1" />
-
-        <!-- File filter -->
-        <DocumentPicker v-model="fileFilter" class="w-[190px]" />
-
-        <!-- Status filter -->
-        <Select v-model="statusFilter">
-          <SelectTrigger class="h-9 w-[160px] text-sm">
-            <SelectValue :placeholder="t('detections.status')" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all" class="text-sm font-normal">
-              {{ t("detections.allStatus") }}
-            </SelectItem>
-            <SelectItem
-              v-for="s in DETECTION_STATUSES"
-              :key="s"
-              :value="s"
-              class="text-sm font-normal"
-            >
-              {{ t(`detections.detectionStatus.${s}`) }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      <!-- Loading -->
-      <div
-        v-if="isLoading"
-        class="flex flex-1 items-center justify-center py-12"
-      >
-        <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-      </div>
-
       <!-- Bare full-width table, filling the remaining height. -->
-      <div v-else class="relative min-h-0 flex-1">
+      <div class="relative min-h-0 flex-1">
         <VirtualTable
           :rows="sortedDetections"
+          :loading="isLoading"
+          :active-filter-count="Number(statusFilter !== 'all') + Number(!!fileFilter)"
+          @reset-filters="statusFilter = 'all'; fileFilter = null"
           :columns="columns"
           :row-actions="rowActions"
           :menu-label="t('detections.menu')"
@@ -253,7 +215,32 @@ const columns = computed<
             description: t('detections.noRunsDescription'),
           }"
           @row-click="openDetails"
-        />
+        >
+          <template #toolbar-filters>
+            <!-- File filter -->
+            <DocumentPicker v-model="fileFilter" class="w-[190px]" trigger-class="h-8" />
+
+            <!-- Status filter -->
+            <Select v-model="statusFilter">
+              <SelectTrigger class="h-8 w-[160px] text-sm">
+                <SelectValue :placeholder="t('detections.status')" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" class="text-sm font-normal">
+                  {{ t("detections.allStatus") }}
+                </SelectItem>
+                <SelectItem
+                  v-for="s in DETECTION_STATUSES"
+                  :key="s"
+                  :value="s"
+                  class="text-sm font-normal"
+                >
+                  {{ t(`detections.detectionStatus.${s}`) }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </template>
+        </VirtualTable>
       </div>
     </div>
 

@@ -17,6 +17,7 @@ interface UseColumnsOptions<TRow> {
 	canSelect: (row: TRow) => boolean;
 	rowActions?: () => ((row: TRow) => RowAction[]) | undefined;
 	menuLabel: () => string;
+	compact?: () => boolean;
 	/** Resolves `#cell-<key>` for a given row + column key. */
 	renderCustom: (row: TRow, key: string) => ReturnType<CustomCellRenderer>;
 }
@@ -42,7 +43,11 @@ export function useColumns<TRow extends { id: string }>(
 				size: 40,
 				header: () =>
 					h(Checkbox, {
-						modelValue: selection.allSelected.value,
+						modelValue: selection.allSelected.value
+							? true
+							: selection.selected.value.size
+								? "indeterminate"
+								: false,
 						"onUpdate:modelValue": () => selection.toggleAll(),
 						ariaLabel: t("common.selectAll"),
 					}),
@@ -68,14 +73,14 @@ export function useColumns<TRow extends { id: string }>(
 						"span",
 						{
 							class: [
-								"text-xs font-normal uppercase tracking-wider",
+								"block min-w-0 truncate text-xs font-normal uppercase tracking-wider",
 								alignClass(col.align),
 							],
 						},
 						col.header ?? "",
 					),
 				cell: ({ row }) =>
-					h("div", { class: alignClass(col.align) }, [
+					h("div", { class: ["min-w-0", alignClass(col.align)] }, [
 						renderCell(col.cell(row.original), col.key, (key) =>
 							options.renderCustom(row.original, key),
 						),
@@ -93,6 +98,7 @@ export function useColumns<TRow extends { id: string }>(
 					h(VirtualRowActions, {
 						actions: buildActions(row.original),
 						menuLabel: options.menuLabel(),
+						compact: options.compact?.(),
 					}),
 			});
 		}

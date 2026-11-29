@@ -10,11 +10,14 @@ import { Mail, X, Trash2 } from "@lucide/vue";
 import { VirtualTable } from "#console/components/ui/virtual-table";
 
 interface Props {
+	loading?: boolean;
+	activeFilterCount?: number;
 	invites: WorkspaceInvite[];
 	selection: Selection;
 }
 
 interface Emits {
+	(e: "resetFilters"): void;
 	(e: "cancel", inviteId: string): void;
 	(e: "cancelSelected"): void;
 }
@@ -102,6 +105,9 @@ function bulkAction(selected: Set<string>): BulkAction {
 <template>
   <VirtualTable
     :rows="rows"
+    :loading="loading"
+    :active-filter-count="activeFilterCount"
+    @reset-filters="emit('resetFilters')"
     :columns="columns"
     :selection="selection"
     :row-actions="rowActions"
@@ -111,5 +117,8 @@ function bulkAction(selected: Set<string>): BulkAction {
       title: t('members.table.empty.noPendingInvites'),
       description: t('members.table.empty.noPendingInvitesDescription'),
     }"
-  />
+  >
+    <template v-if="$slots['toolbar-search']" #toolbar-search><slot name="toolbar-search" /></template>
+    <template v-if="$slots['toolbar-filters']" #toolbar-filters><slot name="toolbar-filters" /></template>
+  </VirtualTable>
 </template>

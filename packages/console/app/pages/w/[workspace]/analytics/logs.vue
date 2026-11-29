@@ -5,6 +5,7 @@ import type { ActivityFilters } from "#console/composables/useActivities";
 import type { VirtualColumn } from "#console/components/ui/virtual-table";
 import {
 	Calendar,
+	ClipboardCheck,
 	ChevronDown,
 	Download,
 	EyeOff,
@@ -79,6 +80,8 @@ const CATEGORY_ICON: Record<string, Component> = {
 	detection: ScanSearch,
 	redaction: EyeOff,
 	policy: ShieldCheck,
+	provider: Settings2,
+	review: ClipboardCheck,
 };
 // Category -> the activity types under it (the server's `type` filter). Keys
 // mirror the `category` segment of each `ActivityType`.
@@ -104,6 +107,19 @@ const CATEGORY_TYPES = {
 	detection: ["detection.started", "detection.completed", "detection.failed"],
 	redaction: ["redaction.created"],
 	policy: ["policy.created", "policy.updated", "policy.deleted"],
+	provider: ["provider.created", "provider.updated", "provider.deleted"],
+	review: [
+		"review.opened",
+		"review.reopened",
+		"review.renamed",
+		"review.deleted",
+		"review.submitted",
+		"review.changes_requested",
+		"review.approved",
+		"review.assigned",
+		"review.unassigned",
+		"review.comment.created",
+	],
 } as const satisfies Record<string, ActivityType[]>;
 const CATEGORIES = Object.keys(
 	CATEGORY_TYPES,
@@ -158,7 +174,7 @@ function clearDateRange() {
 	dateRange.value = {};
 }
 
-const { activities, loadMore, exportActivities } = useActivities({
+const { activities, isLoading, loadMore, exportActivities } = useActivities({
 	pageSize: 50,
 	filters,
 });
@@ -249,89 +265,13 @@ async function handleExport(format: "csv" | "json") {
         <SectionTabs :tabs="sectionTabs.observability.value" />
       </HeaderSocket>
 
-      <!-- Filters on the left, export on the right. -->
-      <div class="flex flex-wrap items-center gap-3">
-        <Select v-model="category">
-          <SelectTrigger class="h-9 w-[170px]">
-            <SelectValue :placeholder="t('analytics.logs.category.placeholder')" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">
-              {{ t("analytics.logs.category.all") }}
-            </SelectItem>
-            <SelectItem v-for="c in CATEGORIES" :key="c" :value="c">
-              {{ t(`activities.category.${c}`) }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Popover v-model:open="isCalendarOpen">
-          <PopoverTrigger as-child>
-            <Button
-              variant="outline"
-              class="h-9 justify-start text-left font-normal"
-            >
-              <Calendar :size="16" class="mr-2 text-muted-foreground" />
-              {{ rangeLabel }}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent class="w-auto p-0" align="start">
-            <RangeCalendar v-model="calendarRange" />
-          </PopoverContent>
-        </Popover>
-
-        <Button
-          v-if="dateRange.from || dateRange.to"
-          variant="ghost"
-          size="sm"
-          class="h-9"
-          @click="clearDateRange"
-        >
-          {{ t("analytics.logs.filters.clearDates") }}
-        </Button>
-
-        <!-- Export honors the active category + date-range filters above. The
-             main button downloads CSV; the chevron picks the format. -->
-        <div class="ml-auto flex">
-          <Button
-            variant="outline"
-            size="sm"
-            class="h-9 rounded-r-none border-r-0"
-            :disabled="isExporting"
-            @click="handleExport('csv')"
-          >
-            <Loader2 v-if="isExporting" :size="16" class="mr-2 animate-spin" />
-            <Download v-else :size="16" class="mr-2" />
-            {{ t("analytics.logs.export") }}
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger as-child>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-9 rounded-l-none px-2"
-                :disabled="isExporting"
-                :aria-label="t('analytics.logs.exportFormat')"
-              >
-                <ChevronDown :size="16" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem @select="handleExport('csv')">
-                {{ t("analytics.logs.exportCsv") }}
-              </DropdownMenuItem>
-              <DropdownMenuItem @select="handleExport('json')">
-                {{ t("analytics.logs.exportJson") }}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-
       <!-- Activity table (shared VirtualTable, matching the files table). -->
       <div class="relative min-h-0 flex-1">
         <VirtualTable
           :rows="activityRows"
+          :loading="isLoading"
+          :active-filter-count="Number(category !== 'all') + Number(!!(dateRange.from || dateRange.to))"
+          @reset-filters="category = 'all'; clearDateRange()"
           :columns="columns"
           :empty="{
             icon: History,
@@ -340,6 +280,72 @@ async function handleExport(format: "csv" | "json") {
           }"
           @load-more="loadMore"
         >
+          <template #toolbar-filters>
+            <Select v-model="category">
+              <SelectTrigger class="h-8 w-[170px]">
+                <SelectValue :placeholder="t('analytics.logs.category.placeholder')" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">
+                  {{ t("analytics.logs.category.all") }}
+                </SelectItem>
+                <SelectItem v-for="c in CATEGORIES" :key="c" :value="c">
+                  {{ t(`activities.category.${c}`) }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Popover v-model:open="isCalendarOpen">
+              <PopoverTrigger as-child>
+                <Button
+                  variant="outline"
+                  class="h-8 w-64 justify-start text-left font-normal"
+                >
+                  <Calendar :size="16" class="mr-2 text-muted-foreground" />
+                  <span class="truncate">{{ rangeLabel }}</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent class="w-auto p-0" align="start">
+                <RangeCalendar v-model="calendarRange" />
+              </PopoverContent>
+            </Popover>
+          </template>
+          <template #toolbar-actions>
+            <div class="flex">
+              <Button
+                variant="outline"
+                size="sm"
+                class="h-8 rounded-r-none border-r-0"
+                :disabled="isExporting"
+                @click="handleExport('csv')"
+              >
+                <Loader2 v-if="isExporting" :size="16" class="mr-2 animate-spin" />
+                <Download v-else :size="16" class="mr-2" />
+                {{ t("analytics.logs.export") }}
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger as-child>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    class="h-8 rounded-l-none px-2"
+                    :disabled="isExporting"
+                    :aria-label="t('analytics.logs.exportFormat')"
+                  >
+                    <ChevronDown :size="16" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem @select="handleExport('csv')">
+                    {{ t("analytics.logs.exportCsv") }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem @select="handleExport('json')">
+                    {{ t("analytics.logs.exportJson") }}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </template>
           <template #cell-message="{ row }">
             <div class="flex items-center gap-3">
               <ActivityIcon :icon="row.icon" :action="row.action" />

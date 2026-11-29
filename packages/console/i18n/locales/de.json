@@ -2090,11 +2090,12 @@
 		"events": {
 			"memberJoined": {
 				"title": "Mitglied beigetreten",
-				"message": "{memberUsername} ist {workspaceSlug} beigetreten"
+				"message": "Ein Mitglied ist dem Arbeitsbereich beigetreten"
 			},
 			"reviewAssigned": {
 				"title": "Prüfung zugewiesen",
-				"message": "{documentName} wurde Ihnen zur Prüfung zugewiesen"
+				"message": "Ihnen wurde ein Dokument zur Prüfung zugewiesen",
+				"messageNamed": "Ihnen wurde {documentName} zur Prüfung zugewiesen"
 			},
 			"commentMentioned": {
 				"title": "Sie wurden erwähnt",
@@ -2102,11 +2103,13 @@
 			},
 			"connectionSyncCompleted": {
 				"title": "Synchronisierung abgeschlossen",
-				"message": "Eine Verbindung wurde synchronisiert ({recordsSynced} Datensätze)"
+				"message": "Die Synchronisierung von {connectionName} wurde abgeschlossen",
+				"messageWithCount": "Die Synchronisierung von {connectionName} wurde abgeschlossen ({recordsSynced} Datensätze)"
 			},
 			"connectionSyncFailed": {
 				"title": "Synchronisierung fehlgeschlagen",
-				"message": "Eine Verbindung konnte nicht synchronisiert werden: {error}"
+				"message": "Die Synchronisierung von {connectionName} ist fehlgeschlagen",
+				"messageWithError": "Die Synchronisierung von {connectionName} ist fehlgeschlagen: {error}"
 			},
 			"unknown": {
 				"title": "Benachrichtigung",
@@ -2114,15 +2117,20 @@
 			},
 			"detectionCompleted": {
 				"title": "Erkennung abgeschlossen",
-				"message": "{inputFileName} wurde in {pipelineSlug} analysiert"
+				"message": "Ein Dokument wurde analysiert",
+				"messageNamed": "{inputDocumentName} wurde analysiert"
 			},
 			"detectionFailed": {
 				"title": "Erkennung fehlgeschlagen",
-				"message": "{inputFileName} ist in {pipelineSlug} fehlgeschlagen: {error}"
+				"message": "Die Dokumentanalyse ist fehlgeschlagen",
+				"messageNamed": "Die Analyse von {inputDocumentName} ist fehlgeschlagen",
+				"messageWithError": "Die Dokumentanalyse ist fehlgeschlagen: {error}",
+				"messageNamedWithError": "Die Analyse von {inputDocumentName} ist fehlgeschlagen: {error}"
 			},
 			"redactionCreated": {
 				"title": "Schwärzung bereit",
-				"message": "Eine geschwärzte Kopie von {inputFileName} ist bereit"
+				"message": "Eine geschwärzte Kopie ist bereit",
+				"messageNamed": "Eine geschwärzte Kopie von {inputDocumentName} ist bereit"
 			}
 		}
 	},
@@ -2130,43 +2138,47 @@
 		"events": {
 			"workspaceCreated": {
 				"title": "Workspace erstellt",
-				"message": "Workspace {workspaceSlug} wurde erstellt"
+				"message": "Ein Arbeitsbereich wurde erstellt"
 			},
 			"workspaceUpdated": {
 				"title": "Workspace aktualisiert",
-				"message": "Workspace {workspaceSlug} wurde aktualisiert"
+				"message": "Die Einstellungen des Arbeitsbereichs wurden aktualisiert"
 			},
 			"workspaceDeleted": {
 				"title": "Workspace gelöscht",
-				"message": "Workspace {workspaceSlug} wurde gelöscht"
+				"message": "Ein Arbeitsbereich wurde gelöscht"
 			},
 			"memberAdded": {
 				"title": "Mitglied hinzugefügt",
-				"message": "{memberUsername} wurde zum Workspace hinzugefügt"
+				"message": "Ein Mitglied wurde dem Arbeitsbereich hinzugefügt"
 			},
 			"memberUpdated": {
 				"title": "Mitglied aktualisiert",
-				"message": "Die Mitgliedschaft von {memberUsername} wurde aktualisiert"
+				"message": "Die Mitgliedschaft eines Mitglieds wurde aktualisiert"
 			},
 			"memberDeleted": {
 				"title": "Mitglied entfernt",
-				"message": "{memberUsername} wurde aus dem Workspace entfernt"
+				"message": "Ein Mitglied wurde aus dem Arbeitsbereich entfernt"
 			},
 			"inviteCreated": {
 				"title": "Einladung gesendet",
-				"message": "Eine Einladung wurde an {email} gesendet"
+				"message": "Eine Einladung wurde an {email} gesendet",
+				"messageGeneric": "Eine Einladung wurde gesendet"
 			},
 			"inviteAccepted": {
 				"title": "Einladung angenommen",
-				"message": "{email} hat die Einladung angenommen"
+				"message": "{email} hat die Einladung angenommen",
+				"messageGeneric": "Eine Einladung wurde angenommen"
 			},
 			"inviteDeclined": {
 				"title": "Einladung abgelehnt",
-				"message": "{email} hat die Einladung abgelehnt"
+				"message": "{email} hat die Einladung abgelehnt",
+				"messageGeneric": "Eine Einladung wurde abgelehnt"
 			},
 			"inviteCanceled": {
 				"title": "Einladung zurückgezogen",
-				"message": "Die Einladung für {email} wurde zurückgezogen"
+				"message": "Die Einladung für {email} wurde zurückgezogen",
+				"messageGeneric": "Eine Einladung wurde storniert"
 			},
 			"connectionCreated": {
 				"title": "Verbindung erstellt",
@@ -2202,15 +2214,15 @@
 			},
 			"fileCreated": {
 				"title": "Datei hochgeladen",
-				"message": "{fileName} wurde hochgeladen"
+				"message": "{documentName} wurde hochgeladen"
 			},
 			"fileUpdated": {
 				"title": "Datei aktualisiert",
-				"message": "{fileName} wurde aktualisiert"
+				"message": "{documentName} wurde aktualisiert"
 			},
 			"fileDeleted": {
 				"title": "Datei gelöscht",
-				"message": "{fileName} wurde gelöscht"
+				"message": "{documentName} wurde gelöscht"
 			},
 			"policyCreated": {
 				"title": "Richtlinie erstellt",
@@ -2247,6 +2259,58 @@
 			"redactionCreated": {
 				"title": "Schwärzung erstellt",
 				"message": "Eine geschwärzte Kopie wurde erstellt"
+			},
+			"providerCreated": {
+				"title": "Anbieter erstellt",
+				"message": "Anbieter {providerName} wurde erstellt"
+			},
+			"providerUpdated": {
+				"title": "Anbieter aktualisiert",
+				"message": "Anbieter {providerName} wurde aktualisiert"
+			},
+			"providerDeleted": {
+				"title": "Anbieter gelöscht",
+				"message": "Anbieter {providerName} wurde gelöscht"
+			},
+			"reviewOpened": {
+				"title": "Prüfung eröffnet",
+				"message": "Prüfung eröffnet"
+			},
+			"reviewReopened": {
+				"title": "Prüfung wieder geöffnet",
+				"message": "Prüfung wieder geöffnet"
+			},
+			"reviewRenamed": {
+				"title": "Prüfung umbenannt",
+				"message": "Prüfung umbenannt"
+			},
+			"reviewDeleted": {
+				"title": "Prüfung gelöscht",
+				"message": "Prüfung gelöscht"
+			},
+			"reviewSubmitted": {
+				"title": "Prüfung eingereicht",
+				"message": "Prüfung eingereicht"
+			},
+			"reviewChangesRequested": {
+				"title": "Änderungen angefordert",
+				"message": "Änderungen angefordert"
+			},
+			"reviewApproved": {
+				"title": "Prüfung genehmigt",
+				"message": "Prüfung genehmigt"
+			},
+			"reviewAssigned": {
+				"title": "Prüfer zugewiesen",
+				"message": "Prüfer zugewiesen"
+			},
+			"reviewUnassigned": {
+				"title": "Prüfer entfernt",
+				"message": "Prüfer entfernt"
+			},
+			"reviewCommentCreated": {
+				"title": "Prüfungskommentar hinzugefügt",
+				"message": "Prüfungskommentar hinzugefügt"
 			}
 		},
 		"category": {
@@ -2259,7 +2323,9 @@
 			"policy": "Richtlinien",
 			"unknown": "Sonstiges",
 			"detection": "Erkennungen",
-			"redaction": "Schwärzungen"
+			"redaction": "Schwärzungen",
+			"provider": "Anbieter",
+			"review": "Prüfungen"
 		}
 	},
 	"userMenu": {
@@ -2451,7 +2517,12 @@
 		"filter": {
 			"all": "Alle",
 			"assignee": "Nach zugewiesener Person filtern",
-			"allAssignees": "Alle zugewiesenen Personen"
+			"clearAssignee": "Personenfilter zurücksetzen",
+			"allAssignees": "Alle zugewiesenen Personen",
+			"status": "Nach Status filtern",
+			"allStatuses": "Alle Status",
+			"searchStatuses": "Status suchen…",
+			"noStatuses": "Keine Status gefunden"
 		},
 		"empty": {
 			"title": "Keine Prüfungen",
@@ -2523,5 +2594,33 @@
 			"copyFailed": "Erkennungs-ID konnte nicht kopiert werden"
 		},
 		"openInStudioFailed": "Die Datei konnte nicht im Studio geöffnet werden."
+	},
+	"table": {
+		"filters": {
+			"label": "Tabellenfilter",
+			"clear": "Filter {filter} zurücksetzen",
+			"search": "{filter} suchen…",
+			"loading": "Optionen werden geladen…",
+			"empty": "Keine passenden Optionen",
+			"reset": "Filter zurücksetzen",
+			"button": "Filter"
+		},
+		"loadingMore": "Weitere Zeilen werden geladen…",
+		"view": {
+			"title": "Ansicht",
+			"columns": "Spalten",
+			"density": "Zeilendichte",
+			"comfortable": "Standard",
+			"compact": "Kompakt"
+		},
+		"resize": "Breite von {column} ändern",
+		"loaded": "{count} Zeilen geladen",
+		"clearSelection": "Auswahl aufheben ({count})",
+		"details": {
+			"title": "Zeilendetails",
+			"description": "Details zur ausgewählten Zeile.",
+			"previous": "Vorherige Zeile",
+			"next": "Nächste Zeile"
+		}
 	}
 }

@@ -7,7 +7,6 @@ import type {
 } from "@nvisy/sdk/datatypes";
 import type { VirtualColumn } from "#console/components/ui/virtual-table";
 import {
-	Loader2,
 	Loader,
 	CircleCheck,
 	XCircle,
@@ -181,43 +180,13 @@ const columns = computed<VirtualColumn<WorkspaceConnectionSync>[]>(() => [
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col gap-4">
-    <!-- Filter toolbar: count on the left, status filter on the right. -->
-    <div class="flex flex-wrap items-center gap-3">
-      <p class="shrink-0 text-sm text-muted-foreground">
-        {{ t("connections.runs.runsFound", { count: syncs.length }) }}
-      </p>
-
-      <div class="flex-1" />
-
-      <Select v-model="statusFilter">
-        <SelectTrigger class="h-9 w-[160px] text-sm">
-          <SelectValue :placeholder="t('connections.runs.status')" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all" class="text-sm font-normal">
-            {{ t("connections.runs.allStatus") }}
-          </SelectItem>
-          <SelectItem
-            v-for="s in SYNC_STATUSES"
-            :key="s"
-            :value="s"
-            class="text-sm font-normal"
-          >
-            {{ t(`connections.runs.syncStatus.${s}`) }}
-          </SelectItem>
-        </SelectContent>
-      </Select>
-    </div>
-
-    <!-- Loading -->
-    <div v-if="isLoading" class="flex flex-1 items-center justify-center py-12">
-      <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-    </div>
-
     <!-- Bare full-width table, filling the remaining height. -->
-    <div v-else class="relative min-h-0 flex-1">
+    <div class="relative min-h-0 flex-1">
       <VirtualTable
         :rows="syncs"
+        :loading="isLoading"
+        :active-filter-count="Number(statusFilter !== 'all')"
+        @reset-filters="statusFilter = 'all'"
         :columns="columns"
         :empty="{
           icon: History,
@@ -226,6 +195,26 @@ const columns = computed<VirtualColumn<WorkspaceConnectionSync>[]>(() => [
         }"
         @load-more="handleLoadMore"
       >
+        <template #toolbar-filters>
+          <Select v-model="statusFilter">
+            <SelectTrigger class="h-8 w-[160px] text-sm">
+              <SelectValue :placeholder="t('connections.runs.status')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" class="text-sm font-normal">
+                {{ t("connections.runs.allStatus") }}
+              </SelectItem>
+              <SelectItem
+                v-for="s in SYNC_STATUSES"
+                :key="s"
+                :value="s"
+                class="text-sm font-normal"
+              >
+                {{ t(`connections.runs.syncStatus.${s}`) }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </template>
         <!-- WorkspaceConnection + provider logo -->
         <template #cell-connection="{ row }">
           <div class="flex items-center gap-2.5">

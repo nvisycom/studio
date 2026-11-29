@@ -37,32 +37,64 @@ export function notificationContent(
 		case "member.joined":
 			return content("memberJoined", payload.data, "/team");
 		case "review.assigned":
-			return content("reviewAssigned", payload.data, "/reviews");
+			return content(
+				"reviewAssigned",
+				payload.data,
+				`/reviews/${payload.data.reviewId}`,
+				payload.data.documentName ? "messageNamed" : "message",
+			);
 		case "comment.mentioned":
-			return content("commentMentioned", payload.data, "/reviews");
+			return content(
+				"commentMentioned",
+				payload.data,
+				`/reviews/${payload.data.reviewId}`,
+			);
 		case "connection.sync.completed":
 			return content(
 				"connectionSyncCompleted",
 				payload.data,
 				"/integrations?runs=1",
+				payload.data.recordsSynced != null ? "messageWithCount" : "message",
 			);
 		case "connection.sync.failed":
 			return content(
 				"connectionSyncFailed",
 				payload.data,
 				"/integrations?runs=1",
+				payload.data.error ? "messageWithError" : "message",
 			);
 		case "detection.completed":
-			return content("detectionCompleted", payload.data, "/documents");
+			return content(
+				"detectionCompleted",
+				payload.data,
+				"/documents",
+				payload.data.inputDocumentName ? "messageNamed" : "message",
+			);
 		case "detection.failed":
-			return content("detectionFailed", payload.data, "/documents");
+			return content(
+				"detectionFailed",
+				payload.data,
+				"/documents",
+				payload.data.inputDocumentName
+					? payload.data.error
+						? "messageNamedWithError"
+						: "messageNamed"
+					: payload.data.error
+						? "messageWithError"
+						: "message",
+			);
 		case "redaction.created":
-			return content("redactionCreated", payload.data, "/documents");
+			return content(
+				"redactionCreated",
+				payload.data,
+				"/documents",
+				payload.data.inputDocumentName ? "messageNamed" : "message",
+			);
 		// Version skew: a newer API can emit a `type` outside the pinned SDK
 		// union. Fall back to a generic entry so the notification still renders
 		// (no route — we can't know where an unknown event should link).
 		default:
-			return content("unknown", { type: type as string });
+			return content("unknown", { type: type satisfies never as string });
 	}
 }
 
@@ -70,10 +102,11 @@ function content(
 	key: string,
 	params: Record<string, unknown>,
 	to?: string,
+	message = "message",
 ): NotificationContent {
 	return {
 		titleKey: `notifications.events.${key}.title`,
-		messageKey: `notifications.events.${key}.message`,
+		messageKey: `notifications.events.${key}.${message}`,
 		params,
 		...(to ? { to } : {}),
 	};

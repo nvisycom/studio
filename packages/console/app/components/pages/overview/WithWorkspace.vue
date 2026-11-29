@@ -53,6 +53,8 @@ const ACTIVITY_ICON: Record<string, Component> = {
 	detection: ScanSearch,
 	redaction: EyeOff,
 	policy: ShieldCheck,
+	provider: Settings2,
+	review: ClipboardCheck,
 };
 function activityIcon(category: string): Component {
 	return ACTIVITY_ICON[category] ?? Settings2;

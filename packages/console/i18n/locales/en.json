@@ -2090,11 +2090,12 @@
 		"events": {
 			"memberJoined": {
 				"title": "Member joined",
-				"message": "{memberUsername} joined {workspaceSlug}"
+				"message": "A member joined the workspace"
 			},
 			"reviewAssigned": {
 				"title": "Review assigned",
-				"message": "{documentName} was assigned to you for review"
+				"message": "A document was assigned to you for review",
+				"messageNamed": "{documentName} was assigned to you for review"
 			},
 			"commentMentioned": {
 				"title": "You were mentioned",
@@ -2102,11 +2103,13 @@
 			},
 			"connectionSyncCompleted": {
 				"title": "Sync completed",
-				"message": "A connection finished syncing ({recordsSynced} records)"
+				"message": "{connectionName} finished syncing",
+				"messageWithCount": "{connectionName} finished syncing ({recordsSynced} records)"
 			},
 			"connectionSyncFailed": {
 				"title": "Sync failed",
-				"message": "A connection failed to sync: {error}"
+				"message": "{connectionName} failed to sync",
+				"messageWithError": "{connectionName} failed to sync: {error}"
 			},
 			"unknown": {
 				"title": "Notification",
@@ -2114,15 +2117,20 @@
 			},
 			"detectionCompleted": {
 				"title": "Detection completed",
-				"message": "{inputFileName} was analyzed in {pipelineSlug}"
+				"message": "A document was analyzed",
+				"messageNamed": "{inputDocumentName} was analyzed"
 			},
 			"detectionFailed": {
 				"title": "Detection failed",
-				"message": "{inputFileName} failed in {pipelineSlug}: {error}"
+				"message": "Document analysis failed",
+				"messageNamed": "Analysis of {inputDocumentName} failed",
+				"messageWithError": "Document analysis failed: {error}",
+				"messageNamedWithError": "Analysis of {inputDocumentName} failed: {error}"
 			},
 			"redactionCreated": {
 				"title": "Redaction ready",
-				"message": "A redacted copy of {inputFileName} is ready"
+				"message": "A redacted copy is ready",
+				"messageNamed": "A redacted copy of {inputDocumentName} is ready"
 			}
 		}
 	},
@@ -2130,43 +2138,47 @@
 		"events": {
 			"workspaceCreated": {
 				"title": "Workspace created",
-				"message": "Workspace {workspaceSlug} was created"
+				"message": "A workspace was created"
 			},
 			"workspaceUpdated": {
 				"title": "Workspace updated",
-				"message": "Workspace {workspaceSlug} was updated"
+				"message": "Workspace settings were updated"
 			},
 			"workspaceDeleted": {
 				"title": "Workspace deleted",
-				"message": "Workspace {workspaceSlug} was deleted"
+				"message": "A workspace was deleted"
 			},
 			"memberAdded": {
 				"title": "Member added",
-				"message": "{memberUsername} was added to the workspace"
+				"message": "A member was added to the workspace"
 			},
 			"memberUpdated": {
 				"title": "Member updated",
-				"message": "{memberUsername}'s membership was updated"
+				"message": "A member’s membership was updated"
 			},
 			"memberDeleted": {
 				"title": "Member removed",
-				"message": "{memberUsername} was removed from the workspace"
+				"message": "A member was removed from the workspace"
 			},
 			"inviteCreated": {
 				"title": "Invite sent",
-				"message": "An invite was sent to {email}"
+				"message": "An invite was sent to {email}",
+				"messageGeneric": "An invite was sent"
 			},
 			"inviteAccepted": {
 				"title": "Invite accepted",
-				"message": "{email} accepted their invite"
+				"message": "{email} accepted their invite",
+				"messageGeneric": "An invite was accepted"
 			},
 			"inviteDeclined": {
 				"title": "Invite declined",
-				"message": "{email} declined their invite"
+				"message": "{email} declined their invite",
+				"messageGeneric": "An invite was declined"
 			},
 			"inviteCanceled": {
 				"title": "Invite canceled",
-				"message": "The invite for {email} was canceled"
+				"message": "The invite for {email} was canceled",
+				"messageGeneric": "An invite was canceled"
 			},
 			"connectionCreated": {
 				"title": "Connection created",
@@ -2202,15 +2214,15 @@
 			},
 			"fileCreated": {
 				"title": "File uploaded",
-				"message": "{fileName} was uploaded"
+				"message": "{documentName} was uploaded"
 			},
 			"fileUpdated": {
 				"title": "File updated",
-				"message": "{fileName} was updated"
+				"message": "{documentName} was updated"
 			},
 			"fileDeleted": {
 				"title": "File deleted",
-				"message": "{fileName} was deleted"
+				"message": "{documentName} was deleted"
 			},
 			"policyCreated": {
 				"title": "Policy created",
@@ -2247,6 +2259,58 @@
 			"redactionCreated": {
 				"title": "Redaction created",
 				"message": "A redacted copy was created"
+			},
+			"providerCreated": {
+				"title": "Provider created",
+				"message": "Provider {providerName} was created"
+			},
+			"providerUpdated": {
+				"title": "Provider updated",
+				"message": "Provider {providerName} was updated"
+			},
+			"providerDeleted": {
+				"title": "Provider deleted",
+				"message": "Provider {providerName} was deleted"
+			},
+			"reviewOpened": {
+				"title": "Review opened",
+				"message": "Review opened"
+			},
+			"reviewReopened": {
+				"title": "Review reopened",
+				"message": "Review reopened"
+			},
+			"reviewRenamed": {
+				"title": "Review renamed",
+				"message": "Review renamed"
+			},
+			"reviewDeleted": {
+				"title": "Review deleted",
+				"message": "Review deleted"
+			},
+			"reviewSubmitted": {
+				"title": "Review submitted",
+				"message": "Review submitted"
+			},
+			"reviewChangesRequested": {
+				"title": "Changes requested",
+				"message": "Changes requested"
+			},
+			"reviewApproved": {
+				"title": "Review approved",
+				"message": "Review approved"
+			},
+			"reviewAssigned": {
+				"title": "Reviewer assigned",
+				"message": "Reviewer assigned"
+			},
+			"reviewUnassigned": {
+				"title": "Reviewer unassigned",
+				"message": "Reviewer unassigned"
+			},
+			"reviewCommentCreated": {
+				"title": "Review comment added",
+				"message": "Review comment added"
 			}
 		},
 		"category": {
@@ -2259,7 +2323,9 @@
 			"policy": "Policies",
 			"unknown": "Other",
 			"detection": "Detections",
-			"redaction": "Redactions"
+			"redaction": "Redactions",
+			"provider": "Providers",
+			"review": "Reviews"
 		}
 	},
 	"userMenu": {
@@ -2451,7 +2517,12 @@
 		"filter": {
 			"all": "All",
 			"assignee": "Filter by assignee",
-			"allAssignees": "All assignees"
+			"clearAssignee": "Clear assignee filter",
+			"allAssignees": "All assignees",
+			"status": "Filter by status",
+			"allStatuses": "All statuses",
+			"searchStatuses": "Search statuses…",
+			"noStatuses": "No statuses found"
 		},
 		"empty": {
 			"title": "No reviews",
@@ -2523,5 +2594,33 @@
 			"copyFailed": "Couldn't copy the detection id"
 		},
 		"openInStudioFailed": "Couldn't open the file in the studio."
+	},
+	"table": {
+		"filters": {
+			"label": "Table filters",
+			"clear": "Clear {filter} filter",
+			"search": "Search {filter}…",
+			"loading": "Loading options…",
+			"empty": "No matching options",
+			"reset": "Reset filters",
+			"button": "Filters"
+		},
+		"loadingMore": "Loading more rows…",
+		"view": {
+			"title": "View",
+			"columns": "Columns",
+			"density": "Row density",
+			"comfortable": "Comfortable",
+			"compact": "Compact"
+		},
+		"resize": "Resize {column}",
+		"loaded": "{count} rows loaded",
+		"clearSelection": "Clear selection ({count})",
+		"details": {
+			"title": "Row details",
+			"description": "Inspect the selected row.",
+			"previous": "Previous row",
+			"next": "Next row"
+		}
 	}
 }
