@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Webhook as WebhookIcon, Loader2 } from "@lucide/vue";
+import { Webhook as WebhookIcon } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import type {
 	WorkspaceWebhook,
@@ -176,35 +176,12 @@ async function testWebhook(webhookId: string) {
   <!-- Fixed-height page so the table fills and scrolls (like /files). -->
   <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6 h-[calc(100vh-5.5rem)]">
     <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 min-h-0">
-      <!-- Action row: count on the left, create on the right. -->
-      <div class="flex items-center justify-between gap-3">
-        <p class="text-sm text-muted-foreground">
-          {{
-            t("connections.sections.webhooks.description", {
-              count: webhooks?.length ?? 0,
-            })
-          }}
-        </p>
-        <WebhookSheet
-          v-model:open="isCreateDialogOpen"
-          mode="create"
-          :is-loading="isCreatingWebhook"
-          @submit="handleCreateWebhook"
-        />
-      </div>
-
-      <!-- Loading -->
-      <div
-        v-if="isLoading"
-        class="flex flex-1 items-center justify-center py-12"
-      >
-        <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-      </div>
-
-      <!-- Bare full-width table, filling the remaining height. -->
-      <div v-else class="relative min-h-0 flex-1">
+      <!-- Bare full-width table, filling the remaining height. Its toolbar row
+           carries the count and the create action, next to View. -->
+      <div class="relative min-h-0 flex-1">
         <WebhooksTable
           :webhooks="webhooks ?? []"
+          :loading="isLoading"
           :empty="{
             icon: WebhookIcon,
             title: t('connections.sections.webhooks.noWebhooksTitle'),
@@ -214,7 +191,25 @@ async function testWebhook(webhookId: string) {
           @delete="openDeleteDialog"
           @test="testWebhook"
           @toggle-status="toggleWebhookStatus"
-        />
+        >
+          <template #toolbar>
+            <p class="truncate text-sm text-muted-foreground">
+              {{
+                t("connections.sections.webhooks.description", {
+                  count: webhooks?.length ?? 0,
+                })
+              }}
+            </p>
+          </template>
+          <template #toolbar-actions>
+            <WebhookSheet
+              v-model:open="isCreateDialogOpen"
+              mode="create"
+              :is-loading="isCreatingWebhook"
+              @submit="handleCreateWebhook"
+            />
+          </template>
+        </WebhooksTable>
       </div>
 
       <!-- Dialogs -->

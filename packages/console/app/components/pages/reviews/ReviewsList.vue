@@ -104,16 +104,14 @@ function openReview(review: WorkspaceReview) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-
-
+  <!-- Bare full-width table, filling the remaining height. -->
+  <div class="relative min-h-0 flex-1">
     <VirtualTable
       :rows="rows"
       :loading="isLoading"
       :active-filter-count="Number(statusFilter !== 'all') + Number(assignee !== 'all')"
       @reset-filters="statusFilter = 'all'; assignee = 'all'"
       :columns="columns"
-      max-height="60vh"
       :empty="{
         icon: ClipboardCheck,
         title: t('reviews.empty.title'),

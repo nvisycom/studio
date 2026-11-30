@@ -244,32 +244,13 @@ async function confirmDelete() {
   <!-- Fixed-height page so the table fills and scrolls (like /files). -->
   <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6 h-[calc(100vh-5.5rem)]">
     <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 min-h-0">
-      <!-- Section tabs live in the app header via the socket; page actions stay
-           on the page, above the table. -->
+      <!-- Section tabs live in the app header via the socket. -->
       <HeaderSocket>
         <SectionTabs :tabs="sectionTabs.policies.value" />
       </HeaderSocket>
 
-      <!-- Action row above the table. -->
-      <div class="flex items-center justify-end gap-3">
-        <div class="flex shrink-0 items-center gap-2">
-          <Button as-child variant="outline" size="sm" class="font-normal">
-            <NuxtLink
-              :to="wLink('/policies/templates')"
-              class="flex items-center gap-1.5"
-            >
-              <LayoutTemplate :size="16" />
-              {{ t("policies.viewTemplates") }}
-            </NuxtLink>
-          </Button>
-          <Button size="sm" @click="openCreate">
-            <ShieldCheck :size="16" class="mr-1.5" />
-            {{ t("policies.create") }}
-          </Button>
-        </div>
-      </div>
-
-      <!-- Bare full-width table, filling the remaining height. -->
+      <!-- Bare full-width table, filling the remaining height. Its toolbar row
+           carries the kind filter and the page actions, next to View. -->
       <div class="relative min-h-0 flex-1">
         <VirtualTable
           :rows="policyRows"
@@ -305,6 +286,21 @@ async function confirmDelete() {
                 {{ t(`policies.filter.${k}`) }}
               </button>
             </div>
+          </template>
+          <template #toolbar-actions>
+            <Button as-child variant="outline" size="sm" class="font-normal">
+              <NuxtLink
+                :to="wLink('/policies/templates')"
+                class="flex items-center gap-1.5"
+              >
+                <LayoutTemplate :size="16" />
+                {{ t("policies.viewTemplates") }}
+              </NuxtLink>
+            </Button>
+            <Button size="sm" @click="openCreate">
+              <ShieldCheck :size="16" class="mr-1.5" />
+              {{ t("policies.create") }}
+            </Button>
           </template>
         </VirtualTable>
       </div>

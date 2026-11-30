@@ -15,8 +15,9 @@ definePageMeta({
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6">
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-4">
+  <!-- Fixed-height page so the table fills and scrolls (like /documents). -->
+  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6 h-[calc(100vh-5.5rem)]">
+    <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 min-h-0">
       <ReviewsList />
     </div>
   </div>

@@ -679,7 +679,8 @@ function onRowContextMenu(event: MouseEvent, row: TRow) {
       </div>
     </div>
 
-    <div v-if="showFooter" class="flex shrink-0 items-center justify-between gap-3 text-xs tabular-nums text-muted-foreground">
+    <!-- Nothing to count while the table is empty (its empty state says so). -->
+    <div v-if="showFooter && rows.length > 0" class="flex shrink-0 items-center justify-between gap-3 text-xs tabular-nums text-muted-foreground">
       <slot name="footer" :loaded="rows.length" :selected="selectedCount">
         <span>{{ t("table.loaded", { count: rows.length }) }}</span>
         <Button v-if="selectedCount" variant="ghost" size="sm" class="h-7 text-xs" @click="clearSelection">{{ t("table.clearSelection", { count: selectedCount }) }}</Button>

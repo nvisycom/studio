@@ -14,6 +14,7 @@ interface Props {
 	tokens: AccountApiToken[];
 	selection: Selection;
 	currentTokenId?: string | null;
+	loading?: boolean;
 }
 
 interface Emits {
@@ -128,6 +129,7 @@ function bulkAction(selected: Set<string>): BulkAction {
 
 <template>
   <VirtualTable
+    :loading="loading"
     :rows="tokens"
     :columns="columns"
     :selection="selection"
@@ -178,5 +180,9 @@ function bulkAction(selected: Set<string>): BulkAction {
         </div>
       </div>
     </template>
+    <template v-if="$slots.toolbar" #toolbar><slot name="toolbar" /></template>
+    <template v-if="$slots['toolbar-search']" #toolbar-search><slot name="toolbar-search" /></template>
+    <template v-if="$slots['toolbar-filters']" #toolbar-filters><slot name="toolbar-filters" /></template>
+    <template v-if="$slots['toolbar-actions']" #toolbar-actions><slot name="toolbar-actions" /></template>
   </VirtualTable>
 </template>

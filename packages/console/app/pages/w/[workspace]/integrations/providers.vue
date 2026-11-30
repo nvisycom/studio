@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bot, Loader2, Compass } from "@lucide/vue";
+import { Bot, Compass } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import type {
 	WorkspaceProvider,
@@ -138,33 +138,9 @@ async function handleTestProvider(providerId: string) {
         <SectionTabs :tabs="sectionTabs.integrations.value" />
       </HeaderSocket>
 
-      <!-- Action row: count on the left, explore on the right. -->
-      <div class="flex items-center justify-between gap-3">
-        <p class="text-sm text-muted-foreground">
-          {{ t("providers.description", { count: providers?.length ?? 0 }) }}
-        </p>
-        <Button as-child size="sm">
-          <NuxtLink
-            :to="wLink('/integrations/explore')"
-            class="flex items-center gap-2"
-          >
-            <Compass :size="16" />
-            {{ t("connections.actions.explore") }}
-          </NuxtLink>
-        </Button>
-      </div>
-
-      <!-- Loading -->
-      <div
-        v-if="isLoading"
-        class="flex flex-1 items-center justify-center py-12"
-      >
-        <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-      </div>
-
       <!-- Error: surface the failure with a retry, not an empty state. -->
       <div
-        v-else-if="error"
+        v-if="error"
         class="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-center"
       >
         <p class="text-sm text-destructive">
@@ -175,10 +151,12 @@ async function handleTestProvider(providerId: string) {
         </Button>
       </div>
 
-      <!-- Bare full-width table, filling the remaining height. -->
+      <!-- Bare full-width table, filling the remaining height. Its toolbar row
+           carries the count and the explore action, next to View. -->
       <div v-else class="relative min-h-0 flex-1">
         <ProvidersTable
           :providers="providers ?? []"
+          :loading="isLoading"
           :empty="{
             icon: Bot,
             title: t('providers.empty.title'),
@@ -188,7 +166,24 @@ async function handleTestProvider(providerId: string) {
           @delete="openDeleteDialog"
           @test="handleTestProvider"
           @toggle-active="handleToggleActive"
-        />
+        >
+          <template #toolbar>
+            <p class="truncate text-sm text-muted-foreground">
+              {{ t("providers.description", { count: providers?.length ?? 0 }) }}
+            </p>
+          </template>
+          <template #toolbar-actions>
+            <Button as-child size="sm">
+              <NuxtLink
+                :to="wLink('/integrations/explore')"
+                class="flex items-center gap-2"
+              >
+                <Compass :size="16" />
+                {{ t("connections.actions.explore") }}
+              </NuxtLink>
+            </Button>
+          </template>
+        </ProvidersTable>
       </div>
 
       <!-- Dialogs -->
