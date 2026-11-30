@@ -134,16 +134,19 @@ export function provenance(entity: ProvenancedEntity) {
 	const kind = birth?.kind;
 	let detector: string | undefined;
 	let detectorKind: "pattern" | "model" | undefined;
+	let source: string | undefined;
 	if (kind?.kind === "pattern") {
-		detector = kind.detail.pattern.name;
+		detector = kind.detail.rule.name;
 		detectorKind = "pattern";
+		source = kind.detail.recognizer.name;
 	} else if (kind?.kind === "model") {
 		detector = kind.detail.model.name;
 		detectorKind = "model";
+		source = kind.detail.recognizer.name;
 	}
 
 	return {
-		source: birth?.source,
+		source,
 		detector,
 		detectorKind,
 		language: entity.language,

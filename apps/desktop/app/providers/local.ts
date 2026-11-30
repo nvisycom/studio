@@ -3,7 +3,7 @@ import type {
 	Audit,
 	DocumentContext,
 	Policy,
-	WorkspaceDetection,
+	WorkspaceDetectionSummary,
 	WorkspacePolicy,
 } from "@nvisy/sdk/datatypes";
 import type {
@@ -42,10 +42,9 @@ interface ResolvedSource {
 
 /**
  * Resolve a detection source to what the engine runs. A policy run takes the
- * given ids; a labels run mints (or reuses) a derived policy from the labels —
- * the same two shapes the server path resolves, done against the local
- * repository. Returns the governance `Policy` definitions (not the workspace
- * wrappers), which is what the engine takes, plus the effective scope.
+ * given ids; a labels run is server-only and rejected here. Returns the
+ * governance `Policy` definitions (not the workspace wrappers), which is what
+ * the engine takes, plus the effective scope.
  */
 async function resolveSource(
 	repository: Repository,
@@ -53,18 +52,14 @@ async function resolveSource(
 	source: DetectionSource,
 ): Promise<ResolvedSource> {
 	const ws = workspaceId();
-	let policyIds: string[];
-	if (source.kind === "policy") {
-		policyIds = source.policyIds;
-	} else {
-		// A labels source mints a derived policy (reused if identical), the same
-		// two-step the server path isolates — here against the local repository.
-		const policy = await repository.policies.createPolicy(ws, {
-			source: "labels",
-			labels: source.labels,
-		});
-		policyIds = [policy.id];
+	// The server expands a label set into a policy at detect time; the engine has
+	// no such expansion, so a labels run needs a server workspace.
+	if (source.kind === "labels") {
+		throw new Error(
+			"Detecting by labels isn't supported in a local workspace; choose policies instead.",
+		);
 	}
+	const { policyIds } = source;
 	const policies = await Promise.all(
 		policyIds.map((id) => repository.policies.getPolicy(ws, id)),
 	);
@@ -94,22 +89,23 @@ function countEntities(audit: Audit): number {
 }
 
 /**
- * Adapt an on-device run to the `WorkspaceDetection` shape the detections page
- * renders, so the history list works offline with no change to the page.
+ * Adapt an on-device run to the `WorkspaceDetectionSummary` shape the
+ * detections page renders, so the history list works offline with no change to
+ * the page.
  *
  * A run is synchronous and always-complete, so the fields the page reads that a
  * local run has no honest source for are synthesized: `status` is always
  * `complete` (the engine returns the audit or throws — there is no pending/
  * failed row to list), and there is no owning account beyond the local user.
- * The rest map directly (`fileId`→`inputDocumentId`, `fileName`→
- * `inputDocumentName`, `ranAt`→`startedAt`/`completedAt`). `entityCount` rides
- * in `metadata.tags` so the detail/export paths can surface it later without a
- * server round-trip.
+ * A run keeps no intermediate and the summary doesn't count its redactions
+ * (those are stored separately). The rest map directly (`fileId`→
+ * `inputDocumentId`, `fileName`→`inputDocumentName`, `ranAt`→`startedAt`/
+ * `completedAt`).
  */
 function runToDetection(
 	run: LocalRun,
 	workspaceHandle: string,
-): WorkspaceDetection {
+): WorkspaceDetectionSummary {
 	return {
 		id: run.id,
 		inputDocumentId: run.fileId,
@@ -118,12 +114,10 @@ function runToDetection(
 		triggeredBy: { id: "local", username: "local" },
 		startedAt: run.ranAt,
 		completedAt: run.ranAt,
-		metadata: { tags: [`entities:${run.entityCount}`] },
 		workspaceId: run.workspaceId,
 		workspaceHandle,
-		// On-device runs don't persist reviewer edits server-side, so there's no
-		// accumulated edit set — revision 0.
-		editSetRev: 0,
+		hasIntermediate: false,
+		redactedOutputCount: 0,
 	};
 }
 
@@ -169,7 +163,7 @@ export function createLocalDetectionProvider(
 			return { detectionId: runId, audit };
 		},
 
-		async listForFile(fileId: string): Promise<WorkspaceDetection[]> {
+		async listForFile(fileId: string): Promise<WorkspaceDetectionSummary[]> {
 			const ws = workspaceId();
 			const handle = await workspaceHandle(ws);
 			const runs = await listRuns(ws);
@@ -185,7 +179,7 @@ export function createLocalDetectionProvider(
 			return run.audit;
 		},
 
-		async list(ws: string): Promise<WorkspaceDetection[]> {
+		async list(ws: string): Promise<WorkspaceDetectionSummary[]> {
 			const handle = await workspaceHandle(ws);
 			const runs = await listRuns(ws);
 			return runs.map((run) => runToDetection(run, handle));

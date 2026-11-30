@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Audit, WorkspaceDetection } from "@nvisy/sdk/datatypes";
+import type { Audit, WorkspaceDetectionSummary } from "@nvisy/sdk/datatypes";
 import {
 	Check,
 	Copy,
@@ -25,7 +25,7 @@ import { personLabel } from "#console/utils/naming";
 
 const { t } = useI18n();
 
-const props = defineProps<{ detection: WorkspaceDetection | null }>();
+const props = defineProps<{ detection: WorkspaceDetectionSummary | null }>();
 const open = defineModel<boolean>("open", { required: true });
 
 const emit = defineEmits<{
@@ -46,8 +46,6 @@ const inputFileLabel = computed(() =>
 const triggeredByAvatar = computed(() =>
 	resolveAvatarUrl(props.detection?.triggeredBy.avatarUrl),
 );
-
-const tags = computed<string[]>(() => props.detection?.metadata.tags ?? []);
 
 /** Analysis is only available once the detection is complete. */
 const hasDetection = computed(() => props.detection?.status === "complete");
@@ -135,7 +133,7 @@ function downloadAudit(format: "json" | "csv") {
         </SheetHeader>
 
         <div class="flex-1 space-y-4 overflow-y-auto p-4">
-          <!-- WorkspaceDetection summary — the headline for a complete detection -->
+          <!-- Detection summary — the headline for a complete detection -->
           <div
             v-if="hasDetection"
             class="flex items-center gap-2.5 rounded-lg border border-border/50 bg-muted/30 px-4 py-3"
@@ -152,7 +150,7 @@ function downloadAudit(format: "json" | "csv") {
             </span>
           </div>
 
-          <!-- WorkspaceDetection — status, trigger, who -->
+          <!-- Detection — status, trigger, who -->
           <dl class="rounded-lg border border-border/50 text-sm">
             <div class="flex items-center justify-between gap-4 px-4 py-2.5">
               <dt class="text-muted-foreground">
@@ -242,7 +240,7 @@ function downloadAudit(format: "json" | "csv") {
             {{ detection.error }}
           </div>
 
-          <!-- Identifiers & tags -->
+          <!-- Identifiers -->
           <dl class="rounded-lg border border-border/50 text-sm">
             <div class="flex items-center justify-between gap-4 px-4 py-2.5">
               <dt class="text-muted-foreground">
@@ -262,19 +260,6 @@ function downloadAudit(format: "json" | "csv") {
                   <Check v-if="copied" :size="14" class="text-emerald-500" />
                   <Copy v-else :size="14" />
                 </Button>
-              </dd>
-            </div>
-            <div
-              v-if="tags.length"
-              class="flex items-start justify-between gap-4 border-t border-border/50 px-4 py-2.5"
-            >
-              <dt class="shrink-0 text-muted-foreground">
-                {{ t("detections.detail.tags") }}
-              </dt>
-              <dd class="flex flex-wrap justify-end gap-1">
-                <Badge v-for="tag in tags" :key="tag" variant="secondary">
-                  {{ tag }}
-                </Badge>
               </dd>
             </div>
           </dl>

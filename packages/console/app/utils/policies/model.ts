@@ -49,7 +49,7 @@ type SubsetOf<T extends U, U> = T;
 // the build fail if the SDK renames or drops one of these kinds, without
 // widening the editor to operators it can't construct.
 export type TextRedactionKind = SubsetOf<
-	| "erase"
+	| "remove"
 	| "keep"
 	| "mask"
 	| "replace"
@@ -67,7 +67,7 @@ export type TextRedactionKind = SubsetOf<
 /** SHA-2 variant for the hashing operators (`hash` / `hmac_hash`). */
 export type HashAlgorithm = "sha256" | "sha512";
 export type ImageRedactionKind = SubsetOf<
-	"erase" | "keep" | "blur" | "pixelate",
+	"cover" | "keep" | "blur" | "pixelate",
 	ImageRedaction["kind"]
 >;
 /** The editor supports every audio operator the SDK offers. */

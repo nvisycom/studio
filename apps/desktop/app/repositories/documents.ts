@@ -6,6 +6,7 @@ import type {
 	UpdateWorkspaceDocument,
 	WorkspaceDeletedDocuments,
 	WorkspaceDocument,
+	WorkspaceDocumentDetails,
 	WorkspaceDocumentPage,
 } from "@nvisy/sdk/datatypes";
 import type { Repository } from "#console/repositories/types";
@@ -54,8 +55,9 @@ interface ScanResult {
 	skipped: string[];
 }
 
-/** A stored document record: the SDK document plus its path within the folder. */
-type LocalDocument = WorkspaceDocument & { path: string };
+/** A stored document record: the SDK document plus its path within the folder,
+ *  and the free-form metadata a caller set on it (absent until one does). */
+type LocalDocument = WorkspaceDocument & { path: string; metadata?: unknown };
 
 /** Split a file name into its base (display) name and lower-case extension. */
 function splitName(fileName: string): {
@@ -169,7 +171,7 @@ export function createDocumentsRepository(): Repository["documents"] {
 	async function getDocument(
 		workspaceId: string,
 		documentId: string,
-	): Promise<WorkspaceDocument> {
+	): Promise<WorkspaceDocumentDetails> {
 		const record = await storeGet("documents", documentId);
 		const doc = record ? parseBody<LocalDocument>(record) : null;
 		// Scope the lookup to the workspace: a record is addressed by id alone, so
@@ -179,7 +181,7 @@ export function createDocumentsRepository(): Repository["documents"] {
 		if (!doc || doc.workspaceId !== workspaceId) {
 			throw new Error(`document ${documentId} not found`);
 		}
-		return doc;
+		return { ...doc, metadata: doc.metadata ?? null };
 	}
 
 	return {
@@ -356,7 +358,7 @@ export function createDocumentsRepository(): Repository["documents"] {
 			workspaceId: string,
 			documentId: string,
 			updates: UpdateWorkspaceDocument,
-		): Promise<WorkspaceDocument> => {
+		): Promise<WorkspaceDocumentDetails> => {
 			const current = (await getDocument(
 				workspaceId,
 				documentId,
@@ -364,10 +366,13 @@ export function createDocumentsRepository(): Repository["documents"] {
 			const next: LocalDocument = {
 				...current,
 				displayName: updates.displayName ?? current.displayName,
+				...(updates.metadata !== undefined
+					? { metadata: updates.metadata }
+					: {}),
 				updatedAt: new Date().toISOString(),
 			};
 			await storeUpsert("documents", toRecord(next));
-			return next;
+			return { ...next, metadata: next.metadata ?? null };
 		},
 
 		deleteDocument: async (

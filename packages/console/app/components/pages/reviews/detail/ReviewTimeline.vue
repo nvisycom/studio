@@ -2,7 +2,6 @@
 import {
 	CheckCircle2,
 	CircleDot,
-	FileSearch,
 	GitCommitHorizontal,
 	Loader2,
 	MessageSquareWarning,
@@ -64,7 +63,6 @@ const { members } = useMembers();
 const EVENT_ICONS: Record<ReviewEventKind, Component> = {
 	"review.opened": CircleDot,
 	"review.renamed": Pencil,
-	"review.redetected": FileSearch,
 	"review.assigned": UserPlus,
 	"review.unassigned": UserMinus,
 	"review.submitted": Send,

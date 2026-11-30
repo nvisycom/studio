@@ -2,6 +2,7 @@
 import type { WorkspaceDocument as NvisyDocument } from "@nvisy/sdk/datatypes";
 import { Loader2, Plus, Trash2, X } from "@lucide/vue";
 import { toast } from "vue-sonner";
+import { NoRedactionToApproveError } from "#console/composables/studio/useReviews";
 import { Button } from "#console/components/ui/button";
 import {
 	Dialog,
@@ -117,8 +118,14 @@ async function runTransition(run: () => Promise<unknown>) {
 	try {
 		await run();
 		await refresh();
-	} catch {
-		toast.error(t("reviews.errors.updateFailed"));
+	} catch (error) {
+		toast.error(
+			t(
+				error instanceof NoRedactionToApproveError
+					? "reviews.errors.noRedaction"
+					: "reviews.errors.updateFailed",
+			),
+		);
 	}
 }
 const submit = (id: string) => runTransition(() => submitReviewAsync(id));

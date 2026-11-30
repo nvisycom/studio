@@ -470,7 +470,6 @@ const auditProps = computed(() => ({
             <ReviewPanel
               :document-id="activeFile?.fileId ?? null"
               :document-name="activeFile?.displayName ?? null"
-              :detection-id="detection.detectionId.value"
             />
           </TabsContent>
         </Tabs>

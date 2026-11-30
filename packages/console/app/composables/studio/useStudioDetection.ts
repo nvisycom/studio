@@ -1,4 +1,8 @@
-import type { Audit, WorkspaceDetection } from "@nvisy/sdk/datatypes";
+import type {
+	Audit,
+	WorkspaceDetection,
+	WorkspaceDetectionSummary,
+} from "@nvisy/sdk/datatypes";
 import type { MaybeRefOrGetter } from "vue";
 import type { DetectionSource } from "#console/providers/types";
 
@@ -57,19 +61,27 @@ export function useStudioDetection(
 	}
 
 	// Configuring a NEW detection. One `source` drives it, chosen from two peers:
-	// built-in `labels` (minting a derived policy — the no-setup path) or existing
-	// `policies`. An optional per-run scope (jurisdictions + languages) applies to
-	// either. The matching picker state (labels / policyIds) feeds whichever source
-	// is active. `labels` is the default: it needs no prior setup.
+	// built-in `labels` (expanded into a policy by the server — the no-setup path)
+	// or existing `policies`. An optional per-run scope (jurisdictions + languages)
+	// applies to either. The matching picker state (labels / policyIds) feeds
+	// whichever source is active. `labels` is the default as it needs no prior
+	// setup, except in a local workspace, where only `policies` can run.
 	const { policies } = usePolicies();
-	const newSource = ref<"labels" | "policies">("labels");
+	const defaultSource = () =>
+		currentWorkspaceIsLocal.value ? "policies" : "labels";
+	const newSource = ref<"labels" | "policies">(defaultSource());
+	// The workspace list (which tells us "local") may resolve after setup, so
+	// re-apply the default once it does.
+	watch(currentWorkspaceIsLocal, (local) => {
+		if (local) newSource.value = "policies";
+	});
 	const newLabels = ref<string[]>([]);
 	const newPolicyIds = ref<string[]>([]);
 	const newCountries = ref<string[]>([]);
 	const newLanguages = ref<string[]>([]);
 
 	function resetNewDetection() {
-		newSource.value = "labels";
+		newSource.value = defaultSource();
 		newLabels.value = [];
 		newPolicyIds.value = [];
 		newCountries.value = [];
@@ -84,14 +96,7 @@ export function useStudioDetection(
 		if (!countries.length && !languages.length) return undefined;
 		return {
 			...(countries.length ? { countries: [...countries] } : {}),
-			...(languages.length
-				? {
-						languages: languages.map((language) => ({
-							language,
-							source: "asserted" as const,
-						})),
-					}
-				: {}),
+			...(languages.length ? { languages: [...languages] } : {}),
 		};
 	});
 
@@ -119,7 +124,7 @@ export function useStudioDetection(
 	// file open it's fetched and the newest is auto-selected (its audit shown), so
 	// opening a file still lands on a result, with the rest a switch away. A new
 	// run prepends its detection and selects it.
-	const detections = ref<WorkspaceDetection[]>([]);
+	const detections = ref<WorkspaceDetectionSummary[]>([]);
 	const selectedDetectionId = ref<string | null>(null);
 	// A load token so a slow `loadAnalysis` for a detection the user has since
 	// switched away from (or a file that changed) can't overwrite newer state.
@@ -154,7 +159,7 @@ export function useStudioDetection(
 		while (token === loadToken && toValue(fileId) === file) {
 			await new Promise((r) => setTimeout(r, 2500));
 			if (token !== loadToken || toValue(fileId) !== file) return;
-			let rows: WorkspaceDetection[];
+			let rows: WorkspaceDetectionSummary[];
 			try {
 				rows = await requireProvider().listForFile(file ?? "");
 			} catch {

@@ -106,16 +106,16 @@ const fallbackOpen = ref(false);
 // Fallback (a ModalityRedactions, like a rule action)
 // The fallback's default operator for a given modality (mirrors the editor).
 function defaultFallbackOperator(m: Modality): EditableOperator {
-	// New operators default to erase across every modality.
+	// New operators default to removal (a cover for images).
 	switch (m) {
 		case "image":
-			return { imageKind: "erase" };
+			return { imageKind: "cover" };
 		case "audio":
-			return { audioKind: "erase" };
+			return { audioKind: "remove" };
 		case "tabular":
-			return { tabularKind: "erase" };
+			return { tabularKind: "remove" };
 		default:
-			return { textKind: "erase" };
+			return { textKind: "remove" };
 	}
 }
 // Modalities not yet configured on the fallback, for the "Add fallback" menu.
@@ -215,7 +215,7 @@ function removeMatcher(key: string) {
 }
 
 function defaultAction(): EditableAction {
-	return { modalities: { text: { textKind: "erase" } } };
+	return { modalities: { text: { textKind: "remove" } } };
 }
 
 function newPredicatedRule(): EditablePredicatedRule {

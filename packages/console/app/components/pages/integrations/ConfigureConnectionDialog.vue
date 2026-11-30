@@ -6,6 +6,8 @@ import type {
 } from "@nvisy/sdk/datatypes";
 import type { StorageProvider } from "#console/utils/connections";
 import {
+	buildStorageConfig,
+	credentialsComplete,
 	DELETION_POLICIES,
 	STORAGE_PROVIDERS,
 	providerIcon,
@@ -56,7 +58,16 @@ const fields = computed(() =>
 	providerTag.value ? (STORAGE_PROVIDERS[providerTag.value] ?? []) : [],
 );
 
-const isValid = computed(() => displayName.value.trim().length > 0);
+const rootPath = ref("");
+
+// Sending a config replaces the stored one wholesale (and the API never returns
+// it to prefill from), so updating credentials means entering the full set.
+const isValid = computed(
+	() =>
+		displayName.value.trim().length > 0 &&
+		(!showCredentials.value ||
+			credentialsComplete(fields.value, credentials.value)),
+);
 
 function populate(connection: WorkspaceConnection) {
 	displayName.value = connection.displayName;
@@ -64,6 +75,7 @@ function populate(connection: WorkspaceConnection) {
 	isActive.value = connection.isActive;
 	showCredentials.value = false;
 	credentials.value = {};
+	rootPath.value = "";
 }
 
 watch(
@@ -99,19 +111,13 @@ function submit() {
 		};
 	}
 
-	// Only include credentials if the user opened the section and filled fields.
+	// Only replace the config if the user opened the credentials section.
 	if (showCredentials.value && providerTag.value) {
-		const creds: Record<string, string> = {};
-		for (const field of fields.value) {
-			const value = credentials.value[field.key]?.trim();
-			if (value) creds[field.key] = value;
-		}
-		if (Object.keys(creds).length > 0) {
-			updates.config = {
-				provider: providerTag.value,
-				credentials: creds,
-			} as UpdateWorkspaceConnection["config"];
-		}
+		updates.config = buildStorageConfig(
+			providerTag.value,
+			credentials.value,
+			rootPath.value,
+		);
 	}
 
 	emit("update", updates);
@@ -184,12 +190,22 @@ function cancel() {
       <p v-if="!showCredentials" class="text-xs text-muted-foreground">
         {{ t("connections.dialogs.configure.credentialsHint") }}
       </p>
-      <CredentialFields
-        v-if="showCredentials"
-        v-model="credentials"
-        :fields="fields"
-        label-prefix="connections.dialogs.connect.fields"
-      />
+      <template v-if="showCredentials">
+        <p class="text-xs text-muted-foreground">
+          {{ t("connections.dialogs.configure.credentialsReplace") }}
+        </p>
+        <CredentialFields
+          v-model="credentials"
+          :fields="fields"
+          label-prefix="connections.dialogs.connect.fields"
+        />
+        <div class="space-y-1.5">
+          <Label class="text-sm font-normal">
+            {{ t("connections.dialogs.connect.fields.rootPath") }}
+          </Label>
+          <Input v-model="rootPath" />
+        </div>
+      </template>
     </section>
 
     <template #footer>

@@ -58,7 +58,7 @@ const MODALITIES: Modality[] = ["text", "image", "audio", "tabular"];
 const COMMON_TEXT_KINDS: TextRedactionKind[] = [
 	"replace",
 	"mask",
-	"erase",
+	"remove",
 	"keep",
 ];
 const ADVANCED_TEXT_KINDS: TextRedactionKind[] = [
@@ -71,14 +71,14 @@ const ADVANCED_TEXT_KINDS: TextRedactionKind[] = [
 	"generalize_date",
 	"clamp",
 ];
-const IMAGE_KINDS: ImageRedactionKind[] = ["blur", "pixelate", "erase", "keep"];
-const AUDIO_KINDS: AudioRedactionKind[] = ["silence", "beep", "erase", "keep"];
+const IMAGE_KINDS: ImageRedactionKind[] = ["blur", "pixelate", "cover", "keep"];
+const AUDIO_KINDS: AudioRedactionKind[] = ["cover", "beep", "remove", "keep"];
 const HASH_ALGORITHMS: HashAlgorithm[] = ["sha256", "sha512"];
 
 // Kinds that carry no editable params, so the operator select stretches to fill
 // the row with no param field beside it.
 const PARAMLESS_TEXT_KINDS = new Set<TextRedactionKind>([
-	"erase",
+	"remove",
 	"keep",
 	"pseudonymize",
 	"encrypt",
@@ -88,16 +88,16 @@ const PARAMLESS_TEXT_KINDS = new Set<TextRedactionKind>([
 ]);
 
 function defaultOperator(modality: Modality): EditableOperator {
-	// New operators default to erase across every modality.
+	// New operators default to removal (a cover for images).
 	switch (modality) {
 		case "image":
-			return { imageKind: "erase" };
+			return { imageKind: "cover" };
 		case "audio":
-			return { audioKind: "erase" };
+			return { audioKind: "remove" };
 		case "tabular":
-			return { tabularKind: "erase" };
+			return { tabularKind: "remove" };
 		default:
-			return { textKind: "erase" };
+			return { textKind: "remove" };
 	}
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { WorkspaceDetection } from "@nvisy/sdk/datatypes";
+import type { WorkspaceDetectionSummary } from "@nvisy/sdk/datatypes";
 import { Check, ChevronDown, ScanSearch } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import {
@@ -19,7 +19,7 @@ import { formatRelativeTime } from "#console/utils/date";
 const { t } = useI18n();
 
 const props = defineProps<{
-	detections: WorkspaceDetection[];
+	detections: WorkspaceDetectionSummary[];
 	selectedDetectionId: string | null;
 }>();
 

@@ -12,14 +12,48 @@ import type {
 // reload.
 const REVIEW_RESOURCES = ["reviews", "document-reviews", "review"];
 
+/** Approving needs a redaction to endorse, and the document has none yet. */
+export class NoRedactionToApproveError extends Error {
+	constructor() {
+		super("The document has no redaction to approve.");
+		this.name = "NoRedactionToApproveError";
+	}
+}
+
+/**
+ * The redaction a review's existing approvals converge on: the one most
+ * approvals name, ties going to the most recently approved. Undefined when no
+ * one has approved yet.
+ */
+function leadingApproval(review: WorkspaceReview): string | undefined {
+	const tally = new Map<string, { count: number; latest: string }>();
+	for (const { redactionId, approvedAt } of review.approvals) {
+		const entry = tally.get(redactionId) ?? { count: 0, latest: "" };
+		entry.count++;
+		if (approvedAt > entry.latest) entry.latest = approvedAt;
+		tally.set(redactionId, entry);
+	}
+	let best: { id: string; count: number; latest: string } | undefined;
+	for (const [id, { count, latest }] of tally) {
+		if (
+			!best ||
+			count > best.count ||
+			(count === best.count && latest > best.latest)
+		)
+			best = { id, count, latest };
+	}
+	return best?.id;
+}
+
 /**
  * Document-review operations for the active workspace.
  *
- * A review is a first-class entity: it binds a document to a reviewer (by
- * account id), carries its own discussion, and tracks its status
- * `needs_review → in_review → resolved`. This composable covers the review queue
+ * A review is a first-class entity: a named discussion on a document with its
+ * assignees (0..N reviewers) and an approval lifecycle `draft → in_review →
+ * changes_requested | partially_approved → approved`, where approvals endorse
+ * one redaction of the document. This composable covers the review queue
  * (filtered by assignee / status / document), plus creating, assigning,
- * verifying (→ resolved), reopening, and deleting a review.
+ * submitting, approving, requesting changes, reopening, and deleting a review.
  *
  * `query` filters the queue (by `assignee` account id, `reviewStatus`, or
  * `documentId`) and paginates it — pass `assignee` to scope to one reviewer.
@@ -68,18 +102,6 @@ export function useReviews(
 		{ invalidates: REVIEW_RESOURCES },
 	);
 
-	// Link a detection to a review (records a `detection.linked` event). Used when
-	// opening a review from the studio, so the review points at the detection the
-	// reviewer is signing off on.
-	const linkDetectionMutation = workspaceMutation(
-		(
-			{ client, workspaceId },
-			{ reviewId, detectionId }: { reviewId: string; detectionId: string },
-		) => client.reviews.linkDetection(workspaceId, reviewId, detectionId),
-		// Also the timeline: linking records a `detection.linked` event on it.
-		{ invalidates: [...REVIEW_RESOURCES, "review-timeline"] },
-	);
-
 	// Add a reviewer to a review (a review can have several).
 	const assignReviewerMutation = workspaceMutation(
 		(
@@ -106,10 +128,28 @@ export function useReviews(
 	);
 
 	// Approve a review (→ approved, or partially_approved while approvals are in).
+	// An approval endorses one redaction of the review's document, and the review
+	// settles once enough approvals name the same one. So join the redaction other
+	// reviewers already endorsed; with none yet, endorse the document's most recent
+	// redaction. A document with no redaction can't be approved.
 	const approveReviewMutation = workspaceMutation(
-		({ client, workspaceId }, reviewId: string) =>
-			client.reviews.approveReview(workspaceId, reviewId),
-		{ invalidates: REVIEW_RESOURCES },
+		async ({ client, workspaceId }, reviewId: string) => {
+			const review = await client.reviews.getReview(workspaceId, reviewId);
+			let redactionId = leadingApproval(review);
+			if (!redactionId) {
+				const { items } = await client.redactions.listRedactions(workspaceId, {
+					documentId: review.documentId,
+					limit: 1,
+				});
+				redactionId = items[0]?.id;
+			}
+			if (!redactionId) throw new NoRedactionToApproveError();
+			return client.reviews.approveReview(workspaceId, reviewId, {
+				redactionId,
+			});
+		},
+		// Also the document's redactions: the approved one becomes the output.
+		{ invalidates: [...REVIEW_RESOURCES, "document-redactions"] },
 	);
 
 	// Request changes on a review (→ changes_requested).
@@ -148,10 +188,6 @@ export function useReviews(
 		createReview: createReviewMutation.mutate,
 		createReviewAsync: createReviewMutation.mutateAsync,
 		isCreating: createReviewMutation.isLoading,
-
-		// Link a detection to a review.
-		linkDetection: linkDetectionMutation.mutate,
-		linkDetectionAsync: linkDetectionMutation.mutateAsync,
 
 		// Add a reviewer to a review.
 		assignReviewer: assignReviewerMutation.mutate,

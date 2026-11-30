@@ -37,7 +37,7 @@ const retention = defineModel<RetentionForm>("retention", { required: true });
       </Label>
       <div class="flex items-center gap-2">
         <Input
-          v-if="retention[target].mode === 'fixed'"
+          v-if="retention[target].mode === 'persistent'"
           v-model.number="retention[target].days"
           type="number"
           min="1"

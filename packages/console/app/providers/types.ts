@@ -1,7 +1,7 @@
 import type {
 	Audit,
 	DocumentContext,
-	WorkspaceDetection,
+	WorkspaceDetectionSummary,
 } from "@nvisy/sdk/datatypes";
 
 /*
@@ -25,8 +25,8 @@ import type {
  * comes from:
  *
  * - `policy` — a run against existing workspace policies, named directly by id.
- * - `labels` — a run that mints (or reuses) a derived policy from a set of
- *   built-in labels, then runs that. The no-setup path: detect these entity
+ * - `labels` — a run over a set of built-in labels, which the server expands
+ *   into a policy at detect time. The no-setup path: detect these entity
  *   types without authoring or saving anything.
  *
  * Both carry an optional per-run {@link DocumentContext} scope (jurisdictions,
@@ -70,7 +70,7 @@ export interface DetectionProvider {
 	 * workspace's detections filtered to the document; local: the file's stored
 	 * runs.
 	 */
-	listForFile(fileId: string): Promise<WorkspaceDetection[]>;
+	listForFile(fileId: string): Promise<WorkspaceDetectionSummary[]>;
 
 	/** Load a specific detection's audit, to view it when picked from the list. */
 	loadAnalysis(detectionId: string): Promise<Audit>;
@@ -81,11 +81,11 @@ export interface DetectionProvider {
 	 * Optional: the server provider leaves this unset, because the detections page
 	 * fetches the server's own paginated list directly (status/trigger filters,
 	 * cursor paging — no local equivalent). The local provider implements it over
-	 * the on-device runs, adapted to the `WorkspaceDetection` shape the page
+	 * the on-device runs, adapted to the `WorkspaceDetectionSummary` shape the page
 	 * renders. When a provider sets it, the page reads history through the seam;
 	 * otherwise it falls back to the SDK list.
 	 */
-	list?(workspaceId: string): Promise<WorkspaceDetection[]>;
+	list?(workspaceId: string): Promise<WorkspaceDetectionSummary[]>;
 
 	/**
 	 * A detection's analysis (its audit) by id. Optional, paired with {@link list}:

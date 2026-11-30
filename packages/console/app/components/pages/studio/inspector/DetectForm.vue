@@ -39,7 +39,14 @@ const languages = defineModel<string[]>("languages", { default: () => [] });
 
 defineEmits<{ run: [] }>();
 
-const SOURCES = ["labels", "policies"] as const;
+// A labels run is expanded into a policy by the server, so a local workspace
+// (on-device engine) only runs existing policies and shows no source toggle.
+const { currentWorkspaceIsLocal } = useWorkspaces();
+const sources = computed(() =>
+	currentWorkspaceIsLocal.value
+		? (["policies"] as const)
+		: (["labels", "policies"] as const),
+);
 
 const countryOptions = computed(() =>
 	COUNTRY_CODES.map((value) => ({
@@ -71,9 +78,12 @@ function togglePolicy(id: string, checked: boolean | "indeterminate") {
          below is what varies in height). -->
     <div class="@container shrink-0 space-y-3 p-3">
       <!-- Source: the one choice that drives the run. -->
-      <div class="flex rounded-md border border-input p-0.5">
+      <div
+        v-if="sources.length > 1"
+        class="flex rounded-md border border-input p-0.5"
+      >
         <button
-          v-for="option in SOURCES"
+          v-for="option in sources"
           :key="option"
           type="button"
           class="flex-1 rounded-sm px-2 py-1 text-sm transition-colors"

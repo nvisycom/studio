@@ -1,15 +1,15 @@
 import { toast } from "vue-sonner";
 import type { MaybeRefOrGetter } from "vue";
+import { NoRedactionToApproveError } from "#console/composables/studio/useReviews";
 
 /**
  * The studio's review layer for one document: which review is open, opening a new
- * one (attaching the current detection), the assignee + lifecycle mutations, and
- * the comment handlers. Drives the inspector's Review tab ({@link ReviewPanel}).
+ * one, the assignee + lifecycle mutations, and the comment handlers. Drives the
+ * inspector's Review tab ({@link ReviewPanel}).
  */
 export function useStudioReview(args: {
 	documentId: MaybeRefOrGetter<string | null>;
 	documentName: MaybeRefOrGetter<string | null | undefined>;
-	detectionId: MaybeRefOrGetter<string | null>;
 }) {
 	const { t } = useI18n();
 	const docId = computed(() => toValue(args.documentId) ?? "");
@@ -17,7 +17,6 @@ export function useStudioReview(args: {
 	const { reviews, isLoading: isLoadingReviews } = useDocumentReviews(docId);
 	const {
 		createReviewAsync,
-		linkDetectionAsync,
 		isCreating,
 		submitReviewAsync,
 		approveReviewAsync,
@@ -73,11 +72,10 @@ export function useStudioReview(args: {
 	}
 
 	async function openReview() {
-		// Capture the document (and its detection) at submission: if the user
-		// switches documents while creation is pending, the result belongs to the
-		// OLD document, so it must not be selected under — or linked to — the new one.
+		// Capture the document at submission: if the user switches documents while
+		// creation is pending, the result belongs to the OLD document, so it must not
+		// be selected under the new one.
 		const forDocument = toValue(args.documentId);
-		const forDetection = toValue(args.detectionId);
 		if (!forDocument) return;
 		// The server requires a non-blank title (1-255), so default to the document's
 		// name (what the documents-list create flow does too).
@@ -100,14 +98,6 @@ export function useStudioReview(args: {
 		// its own document's list, reachable when the user returns to it.
 		if (toValue(args.documentId) !== forDocument) return;
 		selectedReviewId.value = created.id;
-		// Attach the detection the reviewer is signing off on. Best-effort and in its
-		// own catch: the review is already open, so a link failure must not surface
-		// as "failed to open review".
-		if (forDetection)
-			linkDetectionAsync({
-				reviewId: created.id,
-				detectionId: forDetection,
-			}).catch(() => {});
 	}
 
 	const assignees = computed(() => review.value?.assignees ?? []);
@@ -146,7 +136,11 @@ export function useStudioReview(args: {
 			await run(selectedReviewId.value);
 			await refreshReview();
 		} catch (error) {
-			toast.error(getErrorMessage(error, t("common.errors.generic")));
+			toast.error(
+				error instanceof NoRedactionToApproveError
+					? t("reviews.errors.noRedaction")
+					: getErrorMessage(error, t("common.errors.generic")),
+			);
 		}
 	}
 	const onSubmit = () => transition(submitReviewAsync);

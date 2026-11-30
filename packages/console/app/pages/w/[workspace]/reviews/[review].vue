@@ -9,6 +9,7 @@ import {
 	X,
 } from "@lucide/vue";
 import { toast } from "vue-sonner";
+import { NoRedactionToApproveError } from "#console/composables/studio/useReviews";
 import { Button } from "#console/components/ui/button";
 import { Input } from "#console/components/ui/input";
 import {
@@ -142,8 +143,14 @@ async function runTransition(run: (reviewId: string) => Promise<unknown>) {
 	try {
 		await run(reviewId.value);
 		await refresh();
-	} catch {
-		toast.error(t("reviews.errors.updateFailed"));
+	} catch (error) {
+		toast.error(
+			t(
+				error instanceof NoRedactionToApproveError
+					? "reviews.errors.noRedaction"
+					: "reviews.errors.updateFailed",
+			),
+		);
 	}
 }
 const submit = () => runTransition(submitReviewAsync);

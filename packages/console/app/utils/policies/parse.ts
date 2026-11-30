@@ -49,7 +49,7 @@ function predicateToEditable(pred: SdkPredicate): EditablePredicate[] {
 // that subset degrade to the modality's default kind when reversed. A Set<string>
 // membership test narrows an SDK kind to the editor subset without a cast.
 const TEXT_KINDS = new Set<string>([
-	"erase",
+	"remove",
 	"keep",
 	"mask",
 	"replace",
@@ -62,7 +62,7 @@ const TEXT_KINDS = new Set<string>([
 	"clamp",
 	"generalize_date",
 ]);
-const IMAGE_KINDS = new Set<string>(["erase", "keep", "blur", "pixelate"]);
+const IMAGE_KINDS = new Set<string>(["cover", "keep", "blur", "pixelate"]);
 
 function isTextKind(kind: string): kind is TextRedactionKind {
 	return TEXT_KINDS.has(kind);

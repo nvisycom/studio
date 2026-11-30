@@ -3,9 +3,9 @@ import type { Retention, RetentionSettings } from "@nvisy/sdk/datatypes";
 /**
  * Shared model for the workspace retention form (used by the create-workspace
  * sheet and the workspace-settings Data page). A `Retention` is a discriminated
- * union `{mode} (| {days})` — `persistent` (keep), `ephemeral` (don't keep), or
- * `fixed` (keep N days). The form flattens it to a `mode` plus a day count that
- * only `fixed` reads, so switching modes keeps the last entered number around.
+ * union — `persistent` (keep N days) or `ephemeral` (don't keep). The form
+ * flattens it to a `mode` plus a day count that only `persistent` reads, so
+ * switching modes keeps the last entered number around.
  */
 
 export type RetentionMode = Retention["mode"];
@@ -16,11 +16,7 @@ export interface RetentionField {
 }
 
 /** Retention mode options, in display order. */
-export const RETENTION_MODES: RetentionMode[] = [
-	"persistent",
-	"fixed",
-	"ephemeral",
-];
+export const RETENTION_MODES: RetentionMode[] = ["persistent", "ephemeral"];
 
 /** The retention scopes a workspace configures. */
 export const RETENTION_TARGETS = [
@@ -34,7 +30,7 @@ export type RetentionTarget = (typeof RETENTION_TARGETS)[number];
 /** The full per-target retention state the form edits. */
 export type RetentionForm = Record<RetentionTarget, RetentionField>;
 
-/** A fresh field: keep persistently, with a sensible default day count. */
+/** A fresh field: keep for a sensible default number of days. */
 export function newRetentionField(): RetentionField {
 	return { mode: "persistent", days: 30 };
 }
@@ -51,16 +47,16 @@ export function defaultRetentionForm(): RetentionForm {
 
 /** SDK `Retention` -> editable field (used when loading existing settings). */
 export function retentionToField(r: Retention): RetentionField {
-	return r.mode === "fixed"
-		? { mode: "fixed", days: r.days }
+	return r.mode === "persistent"
+		? { mode: "persistent", days: r.days }
 		: { mode: r.mode, days: 30 };
 }
 
 /** Editable field -> SDK `Retention` (used when building the save payload). */
 export function fieldToRetention(f: RetentionField): Retention {
-	return f.mode === "fixed"
-		? { mode: "fixed", days: f.days }
-		: { mode: f.mode };
+	return f.mode === "persistent"
+		? { mode: "persistent", days: f.days }
+		: { mode: "ephemeral" };
 }
 
 /** The whole form -> the SDK retention object for `WorkspaceSettings`. */
@@ -90,10 +86,12 @@ export function retentionToForm(r?: RetentionSettings): RetentionForm {
 
 /**
  * Structural equality for two `Retention` values — same mode, and same day
- * count when the mode is "fixed". Avoids JSON.stringify, whose key order differs
+ * count when the mode is "persistent". Avoids JSON.stringify, whose key order differs
  * between the form-built object and the SDK's, which made the form look dirty.
  */
 export function retentionEquals(a: Retention, b: Retention): boolean {
 	if (a.mode !== b.mode) return false;
-	return a.mode === "fixed" && b.mode === "fixed" ? a.days === b.days : true;
+	return a.mode === "persistent" && b.mode === "persistent"
+		? a.days === b.days
+		: true;
 }

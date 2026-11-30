@@ -37,14 +37,37 @@ export const STORAGE_PROVIDERS: Record<StorageProvider, CredentialField[]> = {
 	azure: [
 		{ key: "accountName", labelKey: "accountName", required: true },
 		{ key: "container", labelKey: "container", required: true },
-		{ key: "accessKey", labelKey: "accessKey", required: true, secret: true },
-		{ key: "sasToken", labelKey: "sasToken", required: false, secret: true },
+		// Azure authenticates with exactly one of an account key or a SAS token.
+		{
+			key: "authType",
+			labelKey: "azureAuth",
+			required: true,
+			options: [
+				{ value: "accessKey", labelKey: "azureAuthAccessKey" },
+				{ value: "sasToken", labelKey: "azureAuthSasToken" },
+			],
+			default: "accessKey",
+		},
+		{
+			key: "accessKey",
+			labelKey: "accessKey",
+			required: true,
+			secret: true,
+			showWhen: { key: "authType", value: "accessKey" },
+		},
+		{
+			key: "sasToken",
+			labelKey: "sasToken",
+			required: true,
+			secret: true,
+			showWhen: { key: "authType", value: "sasToken" },
+		},
 		{ key: "endpoint", labelKey: "endpoint", required: false },
 	],
 	gcs: [
 		{ key: "bucket", labelKey: "bucket", required: true },
 		{
-			key: "serviceAccountKeyJson",
+			key: "serviceAccountKey",
 			labelKey: "serviceAccountKeyJson",
 			required: true,
 			secret: true,
@@ -90,24 +113,29 @@ export function buildStorageConfig(
 				},
 				...withRoot,
 			};
-		case "azure":
+		case "azure": {
+			// The auth picker decides which secret is sent; the other, if typed
+			// before switching, is ignored.
+			const sasAuth = val("authType") === "sasToken";
 			return {
 				provider,
 				credentials: {
 					accountName: val("accountName") ?? "",
 					container: val("container") ?? "",
-					...optional("accessKey"),
-					...optional("sasToken"),
+					auth: sasAuth
+						? { type: "sasToken", sasToken: val("sasToken") ?? "" }
+						: { type: "accessKey", accessKey: val("accessKey") ?? "" },
 					...optional("endpoint"),
 				},
 				...withRoot,
 			};
+		}
 		case "gcs":
 			return {
 				provider,
 				credentials: {
 					bucket: val("bucket") ?? "",
-					...optional("serviceAccountKeyJson"),
+					serviceAccountKey: val("serviceAccountKey") ?? "",
 					...optional("endpoint"),
 				},
 				...withRoot,

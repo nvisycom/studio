@@ -25,7 +25,7 @@
 			},
 			"observability": {
 				"detections": "Detections",
-				"overview": "Overview",
+				"analytics": "Analytics",
 				"logs": "Logs"
 			}
 		},
@@ -155,8 +155,7 @@
 						"redactedDocuments": "Redacted documents"
 					},
 					"modes": {
-						"persistent": "Keep forever",
-						"fixed": "Keep for days",
+						"persistent": "Keep for days",
 						"ephemeral": "Don't keep"
 					},
 					"footer": "Applies to all data in this workspace."
@@ -334,28 +333,6 @@
 				"requireApproval": "Requires Approval"
 			}
 		},
-		"quickActions": {
-			"title": "Quick Actions",
-			"uploadFiles": {
-				"title": "Upload Files",
-				"description": "Add documents to your knowledge base"
-			},
-			"askAI": {
-				"description": "Query your documents"
-			},
-			"manageTeam": {
-				"title": "Manage Team",
-				"description": "Invite members"
-			},
-			"viewAnalytics": {
-				"title": "View Analytics",
-				"description": "Monitor usage"
-			},
-			"policies": {
-				"title": "Policies",
-				"description": "Manage redaction rules"
-			}
-		},
 		"actions": {
 			"setupProfile": {
 				"description": "Complete your profile to personalize your experience and help your team identify you."
@@ -395,30 +372,36 @@
 				"description": "Get help from our team"
 			}
 		},
-		"sections": {
-			"recentActivity": "Recent activity",
-			"recentFiles": "Recent files",
-			"recentDetections": "Recent detections",
-			"viewAll": "View all",
-			"empty": {
-				"activity": "No activity yet",
-				"files": "No files yet",
-				"detections": "No detections yet",
-				"activityDescription": "Actions in this workspace will show up here.",
-				"filesDescription": "Upload documents to see them here.",
-				"detectionsDescription": "Pipeline detections will show up here."
+		"viewAll": "View all",
+		"metrics": {
+			"detections": "Detections, last 30 days",
+			"awaitingReview": "Awaiting your review",
+			"awaitingReviewSub": "Reviews assigned to you",
+			"documents": "Documents",
+			"storage": "Storage",
+			"files": "{count} file | {count} files"
+		},
+		"attention": {
+			"title": "Needs your attention",
+			"empty": "You're all caught up.",
+			"reason": {
+				"approve": "Awaiting your approval",
+				"changes": "Changes requested"
 			}
 		},
-		"stats": {
-			"detections": {
-				"label": "Pipeline detections",
-				"errorRate": "{percent}% error rate",
-				"noErrorSignal": "No completed detections yet"
-			},
-			"storage": {
-				"label": "Storage used",
-				"files": "{count} file | {count} files"
-			}
+		"recentDetections": {
+			"title": "Recent detections",
+			"empty": "No detections yet.",
+			"action": "Open studio"
+		},
+		"recentDocuments": {
+			"title": "Recent documents",
+			"empty": "No documents yet.",
+			"action": "Upload documents"
+		},
+		"activity": {
+			"title": "Activity",
+			"empty": "No activity yet."
 		}
 	},
 	"workspace": {
@@ -598,6 +581,7 @@
 			}
 		},
 		"table": {
+			"openInvite": "Anyone with the link",
 			"headers": {
 				"member": "Member",
 				"invite": "Invite",
@@ -1077,7 +1061,8 @@
 				"save": "Save Changes",
 				"cancel": "Cancel",
 				"updateCredentials": "Update credentials",
-				"credentialsHint": "Leave closed to keep the existing credentials."
+				"credentialsHint": "Leave closed to keep the current configuration.",
+				"credentialsReplace": "This replaces the stored configuration, so fill in every field, including the root path if the connection uses one."
 			},
 			"connect": {
 				"title": "Connect {name}",
@@ -1105,7 +1090,10 @@
 					"container": "Container",
 					"accessKey": "Access key",
 					"sasToken": "SAS token",
-					"serviceAccountKeyJson": "Service account key (JSON)"
+					"serviceAccountKeyJson": "Service account key (JSON)",
+					"azureAuth": "Authentication",
+					"azureAuthAccessKey": "Account key",
+					"azureAuthSasToken": "SAS token"
 				},
 				"syncModes": {
 					"import": "Import",
@@ -1225,6 +1213,7 @@
 			"title": "Sync runs",
 			"description": "Every sync run across your connections.",
 			"allStatus": "All Status",
+			"status": "Filter by status",
 			"runsFound": "{count} sync | {count} syncs",
 			"statusHeader": "Status",
 			"started": "Started",
@@ -1397,19 +1386,35 @@
 				"kind": {
 					"pattern": "Pattern match",
 					"model": "Model recognition",
-					"deduplication": "Merged duplicates",
-					"conflict": "Conflict resolved",
+					"fused": "Merged duplicates",
+					"resolved": "Conflict resolved",
 					"contested": "Flagged as contested",
-					"calibration": "Confidence calibrated",
-					"refinement": "Refined",
-					"redaction": "Redacted",
-					"selection": "Selected for redaction",
-					"manual": "Reviewer override"
+					"calibrated": "Confidence calibrated",
+					"dropped": "Dropped",
+					"refined": "Refined",
+					"annotated": "Annotated",
+					"flagged": "Hidden content found",
+					"included": "Included by rule",
+					"manual": "Reviewer override",
+					"selected": "Selected for redaction",
+					"redacted": "Redacted"
 				},
 				"intent": {
-					"flag": "Flagged a missed entity",
 					"suppress": "Kept (excluded from redaction)",
-					"amend": "Amended the finding"
+					"relabel": "Changed the label",
+					"relocate": "Moved the finding",
+					"confirm": "Confirmed the finding"
+				},
+				"content": {
+					"metadata": "Metadata",
+					"collaboration": "Comments or tracked changes",
+					"preview": "Embedded preview",
+					"external_reference": "External reference",
+					"active_content": "Active content",
+					"fingerprint": "Fingerprint",
+					"remnant": "Leftover content",
+					"unextracted": "Unextracted content",
+					"embedded_object": "Embedded object"
 				}
 			},
 			"redacting": "Applying redaction…",
@@ -1642,7 +1647,7 @@
 				"replace": "Replace",
 				"mask": "Mask",
 				"hash": "Hash",
-				"erase": "Erase",
+				"remove": "Remove",
 				"keep": "Keep",
 				"hmac_hash": "HMAC hash",
 				"truncate": "Truncate",
@@ -1659,13 +1664,13 @@
 			"imageKind": {
 				"blur": "Blur",
 				"pixelate": "Pixelate",
-				"erase": "Erase",
+				"cover": "Cover",
 				"keep": "Keep"
 			},
 			"audioKind": {
-				"silence": "Silence",
+				"cover": "Silence",
 				"beep": "Beep",
-				"erase": "Erase",
+				"remove": "Remove",
 				"keep": "Keep"
 			},
 			"modality": {
@@ -1878,47 +1883,51 @@
 		"overview": {
 			"title": "Analytics"
 		},
-		"kpis": {
-			"detections": "Pipeline detections",
-			"storage": "Storage used",
-			"usage": "AI usage",
-			"errorRate": "{percent}% errors",
-			"avgDuration": "avg {duration}",
-			"noSignal": "no data yet",
-			"files": "{count} file | {count} files",
-			"tokens": "{count} tokens",
-			"tokenSplit": "{input} in · {output} out",
-			"p95Duration": "p95 {duration}"
-		},
-		"activity": {
-			"title": "Detection activity",
-			"totalSuffix": "detections in the last year",
-			"cell": "{count} detections on {date} | {count} detection on {date} | {count} detections on {date}",
-			"less": "Less",
-			"more": "More"
-		},
-		"trends": {
-			"detections": "Detections",
-			"detectionsTitle": "Detections per day",
-			"errorRate": "Error rate",
-			"avgDuration": "Avg duration",
-			"errorRateTitle": "Error rate per day",
-			"avgDurationTitle": "Avg detection time per day",
-			"noData": "Not enough data yet"
-		},
 		"breakdowns": {
 			"detectionsByStatus": "Detections by status",
 			"storageByKind": "Storage by kind",
-			"usageByModel": "Usage by model",
 			"noDetections": "No detections yet.",
 			"noStorage": "No files stored yet.",
-			"noUsage": "No AI usage yet."
+			"allTime": "All time"
 		},
-		"sections": {
-			"activity": "Detection activity",
-			"trends": "Trends",
-			"breakdowns": "Breakdowns"
-		}
+		"range": {
+			"7d": "last 7 days",
+			"30d": "last 30 days",
+			"90d": "last 90 days",
+			"12m": "last 12 months",
+			"short": {
+				"7d": "7D",
+				"30d": "30D",
+				"90d": "90D",
+				"12m": "12M"
+			},
+			"comparison": "Showing the {range}, compared with the period before."
+		},
+		"metrics": {
+			"detections": "Detections",
+			"errorRate": "Error rate",
+			"avgDuration": "Avg duration",
+			"storage": "Storage",
+			"files": "{count} file | {count} files",
+			"p95": "p95 {duration} all time",
+			"points": "pts"
+		},
+		"chart": {
+			"per": {
+				"day": "Per day",
+				"week": "Per week",
+				"month": "Per month"
+			},
+			"weekOf": "Week of {date}",
+			"empty": "Nothing in this range yet."
+		},
+		"empty": {
+			"title": "No analytics yet",
+			"description": "Upload a document and run a detection. Volume, error rate, and timing show up here.",
+			"upload": "Upload documents",
+			"studio": "Open studio"
+		},
+		"loadFailed": "Couldn't load activity for this range. Try again or pick another range."
 	},
 	"auth": {
 		"restoring": "Restoring your session…",
@@ -2449,7 +2458,6 @@
 				"review": {
 					"opened": "opened this review",
 					"renamed": "renamed this review",
-					"redetected": "re-ran detection",
 					"assigned": "assigned a reviewer",
 					"unassigned": "removed a reviewer",
 					"submitted": "submitted for review",
@@ -2549,7 +2557,8 @@
 			"unassignFailed": "Couldn't unassign the review. Please try again.",
 			"updateFailed": "Couldn't update the review. Please try again.",
 			"createFailed": "Couldn't open the review. Please try again.",
-			"deleteFailed": "Couldn't delete the review. Please try again."
+			"deleteFailed": "Couldn't delete the review. Please try again.",
+			"noRedaction": "Redact the document before approving the review."
 		}
 	},
 	"detections": {
@@ -2587,7 +2596,6 @@
 			"detectionId": "Detection ID",
 			"copy": "Copy detection ID",
 			"copied": "Detection ID copied",
-			"tags": "Tags",
 			"downloadJson": "Download JSON",
 			"downloadCsv": "Download CSV",
 			"none": "-",
