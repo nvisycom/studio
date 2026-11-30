@@ -32,12 +32,30 @@ const props = defineProps<{
 	bucketLabel: (start: Date) => string;
 }>();
 
-type Point = TrendPoint;
-
 // X is the bucket index, not the date: bars need evenly spaced slots, and a
-// month bucket isn't a fixed number of days.
-const x = (_d: Point, i: number) => i;
+// month bucket isn't a fixed number of days. The index is stored on the point so
+// a segment drawn from a slice keeps its place on the axis.
+type Point = TrendPoint & { i: number };
+const indexed = computed<Point[]>(() =>
+	props.points.map((p, i) => ({ ...p, i })),
+);
+const x = (d: Point) => d.i;
 const y = (d: Point) => d.value ?? undefined;
+
+// The area has no notion of a missing value (it would drop to zero), so it's
+// drawn once per unbroken run of values; the line breaks on its own.
+const areaSegments = computed(() => {
+	const runs: Point[][] = [];
+	let run: Point[] = [];
+	for (const p of indexed.value) {
+		if (p.value === null) {
+			if (run.length) runs.push(run);
+			run = [];
+		} else run.push(p);
+	}
+	if (run.length) runs.push(run);
+	return runs;
+});
 
 const maxValue = computed(() =>
 	Math.max(0, ...props.points.map((p) => p.value ?? 0)),
@@ -100,7 +118,7 @@ const svgDefs = `
     class="aspect-auto h-[240px] w-full"
   >
     <VisXYContainer
-      :data="points"
+      :data="indexed"
       :y-domain="yDomain"
       :svg-defs="svgDefs"
       :margin="{ top: 8, right: 8, bottom: 0, left: 0 }"
@@ -114,7 +132,14 @@ const svgDefs = `
         :bar-padding="0.25"
       />
       <template v-else>
-        <VisArea :x="x" :y="y" color="url(#trend-fill)" />
+        <VisArea
+          v-for="(segment, k) in areaSegments"
+          :key="`${k}-${segment[0]!.i}`"
+          :data="segment"
+          :x="x"
+          :y="y"
+          color="url(#trend-fill)"
+        />
         <VisLine :x="x" :y="y" :color="COLOR" :line-width="2" />
       </template>
       <VisAxis

@@ -34,12 +34,20 @@ useHead({ title: () => t("analytics.overview.title") });
 // The range lives in the URL (`?range=30d`), so a view can be shared or reloaded.
 const route = useRoute();
 const router = useRouter();
-const range = ref<AnalyticsRange>(
-	ANALYTICS_RANGES.find((r) => r === route.query.range) ?? "30d",
+const rangeFromQuery = () =>
+	ANALYTICS_RANGES.find((r) => r === route.query.range) ?? "30d";
+const range = ref<AnalyticsRange>(rangeFromQuery());
+// Back/forward (or a link) can change the query while the page stays mounted.
+watch(
+	() => route.query.range,
+	() => {
+		range.value = rangeFromQuery();
+	},
 );
-watch(range, (next) =>
-	router.replace({ query: { ...route.query, range: next } }),
-);
+watch(range, (next) => {
+	if (route.query.range !== next)
+		router.replace({ query: { ...route.query, range: next } });
+});
 
 const { analytics, isLoading } = useAnalytics();
 const trend = useDetectionTrend(range);
@@ -118,8 +126,12 @@ const chartPoints = computed(() =>
 		value: MEASURES[measure.value].of(b) ?? null,
 	})),
 );
+// A count chart of all zeros is empty; for a rate or duration any value is
+// data, a 0% error rate included.
 const chartHasData = computed(() =>
-	chartPoints.value.some((p) => (p.value ?? 0) > 0),
+	MEASURES[measure.value].kind === "bar"
+		? chartPoints.value.some((p) => (p.value ?? 0) > 0)
+		: chartPoints.value.some((p) => p.value !== null),
 );
 
 const fmt = (opts: Intl.DateTimeFormatOptions) =>

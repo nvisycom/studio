@@ -20,7 +20,31 @@ import {
 export function useDetectionTrend(range: MaybeRefOrGetter<AnalyticsRange>) {
 	const { currentWorkspaceId } = useWorkspaceContext();
 
-	const windows = computed(() => rangeWindows(RANGE_DAYS[toValue(range)]));
+	// "Today" advances at UTC midnight (the server's day boundary), so a page left
+	// open moves its window, and the query key with it, to the new day.
+	const now = ref(new Date());
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const scheduleRollover = () => {
+		const t = new Date();
+		const next = Date.UTC(
+			t.getUTCFullYear(),
+			t.getUTCMonth(),
+			t.getUTCDate() + 1,
+		);
+		timer = setTimeout(
+			() => {
+				now.value = new Date();
+				scheduleRollover();
+			},
+			next - t.getTime() + 1000,
+		);
+	};
+	scheduleRollover();
+	onScopeDispose(() => clearTimeout(timer));
+
+	const windows = computed(() =>
+		rangeWindows(RANGE_DAYS[toValue(range)], now.value),
+	);
 
 	const query = workspaceQuery(
 		"analytics-trend",

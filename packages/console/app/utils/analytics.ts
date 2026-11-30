@@ -166,11 +166,12 @@ export function bucketize(
 		list.push(p);
 		byStart.set(key, list);
 	}
-	const end = parseIsoDate(window.to);
+	// Compare calendar keys, not Date instants: where a DST shift skips local
+	// midnight the cursor can carry a time of day past the last day's midnight.
 	const out: TrendBucket[] = [];
 	for (
 		let cursor = bucketStart(parseIsoDate(window.from), bucket);
-		cursor <= end;
+		isoDate(cursor) <= window.to;
 		cursor = nextBucket(cursor, bucket)
 	) {
 		out.push({

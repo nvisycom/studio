@@ -45,7 +45,9 @@ const { accountId } = useAccount();
 
 const { analytics, isLoading: isLoadingAnalytics } = useAnalytics();
 const trend = useDetectionTrend("30d");
-const { documents } = useDocuments({ pageSize: 5 });
+const { documents, isLoading: isLoadingDocuments } = useDocuments({
+	pageSize: 5,
+});
 const { detections, isLoading: isLoadingDetections } = useDetections();
 const { activities, isLoading: isLoadingActivities } = useActivities({
 	pageSize: 8,
@@ -54,12 +56,24 @@ const { activities, isLoading: isLoadingActivities } = useActivities({
 // ── Needs your attention ────────────────────────────────────────────────────
 // Reviews assigned to you that still need your approval, and your own reviews
 // a reviewer sent back with changes requested.
-const { reviews: assigned, isLoading: isLoadingAssigned } = useReviews(
+const {
+	reviews: assigned,
+	isLoading: isLoadingAssigned,
+	hasMore: assignedHasMore,
+	loadMore: loadMoreAssigned,
+	isLoadingMore: isLoadingMoreAssigned,
+} = useReviews(
 	computed(() =>
 		accountId.value ? { assignee: accountId.value, limit: 50 } : undefined,
 	),
 );
-const { reviews: authored, isLoading: isLoadingAuthored } = useReviews(
+const {
+	reviews: authored,
+	isLoading: isLoadingAuthored,
+	hasMore: authoredHasMore,
+	loadMore: loadMoreAuthored,
+	isLoadingMore: isLoadingMoreAuthored,
+} = useReviews(
 	computed(() =>
 		accountId.value
 			? {
@@ -69,6 +83,35 @@ const { reviews: authored, isLoading: isLoadingAuthored } = useReviews(
 				}
 			: undefined,
 	),
+);
+
+// The list can't filter "awaiting my approval" server-side, so read every page:
+// the count and the empty state must cover all of them, not just the first.
+watchEffect(() => {
+	if (assignedHasMore.value && !isLoadingMoreAssigned.value) loadMoreAssigned();
+	if (authoredHasMore.value && !isLoadingMoreAuthored.value) loadMoreAuthored();
+});
+
+// Pending until both lists are fully read the first time; later background
+// refetches keep showing the last result instead of flashing the skeleton.
+const attentionBusy = computed(
+	() =>
+		!accountId.value ||
+		isLoadingAssigned.value ||
+		isLoadingAuthored.value ||
+		assignedHasMore.value ||
+		authoredHasMore.value,
+);
+const attentionSettled = ref(false);
+watch(
+	attentionBusy,
+	(busy) => {
+		if (!busy) attentionSettled.value = true;
+	},
+	{ immediate: true },
+);
+const isLoadingAttention = computed(
+	() => attentionBusy.value && !attentionSettled.value,
 );
 
 type AttentionReason = "approve" | "changes";
@@ -114,10 +157,14 @@ const ATTENTION_ICON: Record<AttentionReason, Component> = {
 };
 
 // ── Metric strip ────────────────────────────────────────────────────────────
-const originalDocuments = computed(
-	() =>
-		analytics.value?.storage.byKind.find((k) => k.kind === "original")
-			?.fileCount ?? 0,
+// Without a snapshot (the request failed) the numbers are unknown, not zero.
+const originalDocuments = computed(() =>
+	analytics.value
+		? (
+				analytics.value.storage.byKind.find((k) => k.kind === "original")
+					?.fileCount ?? 0
+			).toLocaleString()
+		: "—",
 );
 
 const isLoadingMetrics = computed(
@@ -215,16 +262,18 @@ const recentActivities = computed(() =>
         />
         <MetricBlock
           :label="t('overview.metrics.documents')"
-          :value="originalDocuments.toLocaleString()"
+          :value="originalDocuments"
           :to="wLink('/documents')"
         />
         <MetricBlock
           :label="t('overview.metrics.storage')"
-          :value="formatFileSize(analytics?.storage.totalBytes ?? 0)"
+          :value="analytics ? formatFileSize(analytics.storage.totalBytes) : '—'"
           :sub="
-            t('overview.metrics.files', {
-              count: analytics?.storage.fileCount ?? 0,
-            })
+            analytics
+              ? t('overview.metrics.files', {
+                  count: analytics.storage.fileCount,
+                })
+              : undefined
           "
           :to="wLink('/analytics')"
         />
@@ -240,9 +289,7 @@ const recentActivities = computed(() =>
           :count="attention.length"
           :view-all-to="wLink('/reviews')"
           :is-empty="!attention.length"
-          :is-loading="
-            !accountId || (isLoadingAssigned && isLoadingAuthored)
-          "
+          :is-loading="isLoadingAttention"
           :empty-text="t('overview.attention.empty')"
         >
           <li v-for="item in attention" :key="item.review.id">
@@ -328,6 +375,7 @@ const recentActivities = computed(() =>
           :title="t('overview.recentDocuments.title')"
           :view-all-to="wLink('/documents')"
           :is-empty="!recentDocuments.length"
+          :is-loading="isLoadingDocuments && !recentDocuments.length"
           :empty-text="t('overview.recentDocuments.empty')"
           :empty-action="{
             label: t('overview.recentDocuments.action'),

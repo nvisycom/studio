@@ -178,10 +178,14 @@ const activeFilters = computed(
 			(field) => filterValue(field) !== (field.defaultValue ?? "all"),
 		).length,
 );
+// One model write: with v-model, `filters` only reflects a write after the
+// parent re-renders, so per-field writes in a loop would each start from the
+// stale model and only the last reset would stick.
 function resetFilters() {
 	emit("reset-filters");
-	for (const field of props.filterFields)
-		updateFilter(field, field.defaultValue ?? "all");
+	const next = { ...filters.value };
+	for (const field of props.filterFields) delete next[field.key];
+	filters.value = next;
 }
 function toggleSort(key: string) {
 	sort.value =
@@ -389,6 +393,15 @@ function measureRow(row: Element | ComponentPublicInstance | null) {
 }
 
 const virtualRows = computed(() => rowVirtualizer.value.getVirtualItems());
+// The row Tab lands on: the focused row while it's rendered, otherwise the first
+// rendered row, so scrolling the focused row out never leaves the table without
+// a keyboard entry point.
+const tabStopIndex = computed(() => {
+	const rows = virtualRows.value;
+	return rows.some((r) => r.index === focusedIndex.value)
+		? focusedIndex.value
+		: rows[0]?.index;
+});
 const paddingTop = computed(() =>
 	Math.max(
 		0,
@@ -633,7 +646,7 @@ function onRowContextMenu(event: MouseEvent, row: TRow) {
               :aria-rowindex="virtualRow.index + 2"
               :aria-selected="selection ? selection.selected.value.has(table.getRowModel().rows[virtualRow.index]!.original.id) : undefined"
               :data-state="selection?.selected.value.has(table.getRowModel().rows[virtualRow.index]!.original.id) ? 'selected' : undefined"
-              :tabindex="virtualRow.index === focusedIndex ? 0 : -1"
+              :tabindex="virtualRow.index === tabStopIndex ? 0 : -1"
               @focus="focusedIndex = virtualRow.index"
               @keydown="onRowKeydown($event, virtualRow.index)"
               :style="{ height: `${effectiveRowHeight}px` }"
