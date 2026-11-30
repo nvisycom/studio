@@ -23,7 +23,7 @@ studio-elide = { workspace = true }
 studio-sqlite = { workspace = true }
 
 # Tauri
-tauri = { version = "2.11.3", features = ["macos-private-api", "tray-icon", "image-png"] }
+tauri = { version = "2.12.7", features = ["macos-private-api", "tray-icon", "image-png"] }
 tauri-plugin-log = { version = "2" }
 tauri-plugin-store = { version = "2" }
 tauri-plugin-http = { version = "2" }
@@ -64,7 +64,7 @@ log = { version = "0.4" }
 
 [build-dependencies]
 # Tauri
-tauri-build = { version = "2.6.3", features = [] }
+tauri-build = { version = "2.7.6", features = [] }
 
 # Rasterization (for icons)
 resvg = { version = "0.48", features = [] }
