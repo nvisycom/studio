@@ -30,7 +30,7 @@
 		"clsx": "^2.1.1",
 		"curtainsjs": "^8.1.6",
 		"jszip": "^3.10.2",
-		"pdfjs-dist": "^6.4.299",
+		"pdfjs-dist": "^6.5.438",
 		"pinia": "^4.0.2",
 		"reka-ui": "^2.12.0",
 		"superdoc": "^2.36.0",
