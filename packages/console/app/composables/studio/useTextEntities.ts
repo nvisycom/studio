@@ -227,15 +227,15 @@ export function useTextEntities(
 				} satisfies TextEntityView;
 			});
 		} else if (group?.modality === "tabular") {
-			// Tabular locations are a cell (row/column) plus optional byte offsets
+			// Tabular locations are a cell (row/column) plus an optional byte span
 			// *within* that cell. Carry the cell coords so the preview can place
-			// the span on the flat text; unset offsets mean the whole cell. The
+			// the span on the flat text; no span means the whole cell. The
 			// matched value slices from the cell's own text, so parse once.
 			const rows = doc ? parseCsv(doc).rows : null;
 			views = group.entities.map((e) => {
 				const loc = e.location;
-				const start = loc.start_offset ?? 0;
-				const end = loc.end_offset ?? Number.POSITIVE_INFINITY;
+				const start = loc.span?.start ?? 0;
+				const end = loc.span?.end ?? Number.POSITIVE_INFINITY;
 				const cellValue = rows?.[loc.row_index]?.[loc.column_index];
 				return {
 					id: e.id,

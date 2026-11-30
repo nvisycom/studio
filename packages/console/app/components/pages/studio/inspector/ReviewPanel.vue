@@ -43,12 +43,10 @@ const props = defineProps<{
 	documentId: string | null;
 	/** The document's display name, the default title for a new review. */
 	documentName?: string | null;
-	/** The detection currently shown, attached to a review opened from here. */
-	detectionId: string | null;
 }>();
 
-// All the review logic (selection, open/link, assign/verify/reopen, comments) is
-// provided by this shared composable.
+// All the review logic (selection, open, assign, lifecycle transitions,
+// comments) is provided by this shared composable.
 const {
 	reviews,
 	isLoadingReviews,
@@ -80,7 +78,6 @@ const {
 } = useStudioReview({
 	documentId: () => props.documentId,
 	documentName: () => props.documentName,
-	detectionId: () => props.detectionId,
 });
 
 // Deleting is destructive, so it goes through a confirmation.

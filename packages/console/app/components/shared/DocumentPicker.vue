@@ -33,6 +33,7 @@ withDefaults(
 		/** Placeholder shown when nothing is selected. */
 		placeholder?: string;
 		contentClass?: string;
+		triggerClass?: string;
 	}>(),
 	{},
 );
@@ -96,7 +97,7 @@ const displayValue = () => "";
           v-bind="$attrs"
           variant="outline"
           size="sm"
-          class="h-9 justify-between gap-2 font-normal"
+          :class="['h-9 justify-between gap-2 font-normal', triggerClass]"
         >
           <span class="flex min-w-0 items-center gap-2">
             <FileIcon :size="14" class="shrink-0 text-muted-foreground" />

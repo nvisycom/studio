@@ -17,6 +17,7 @@ import type { RowAction } from "#console/components/pages/RowActionItems.vue";
 defineProps<{
 	actions: RowAction[];
 	menuLabel: string;
+	compact?: boolean;
 }>();
 </script>
 
@@ -27,7 +28,8 @@ defineProps<{
         <Button
           variant="ghost"
           size="icon"
-          class="size-8 opacity-0 transition-opacity group-hover:opacity-100 data-[state=open]:opacity-100"
+          class="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+          :class="compact ? 'size-6' : 'size-8'"
           :aria-label="menuLabel"
         >
           <MoreHorizontal :size="16" />

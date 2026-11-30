@@ -15,6 +15,7 @@ const { relativeTime } = useRelativeTime();
 const props = defineProps<{
 	webhooks: WorkspaceWebhook[];
 	empty?: VirtualTableEmpty;
+	loading?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -118,6 +119,7 @@ function rowActions(webhook: WorkspaceWebhook): RowAction[] {
 
 <template>
   <VirtualTable
+    :loading="loading"
     :rows="webhooks"
     :columns="columns"
     :row-actions="rowActions"
@@ -160,5 +162,9 @@ function rowActions(webhook: WorkspaceWebhook): RowAction[] {
         {{ t("connections.table.neverDelivered") }}
       </span>
     </template>
+    <template v-if="$slots.toolbar" #toolbar><slot name="toolbar" /></template>
+    <template v-if="$slots['toolbar-search']" #toolbar-search><slot name="toolbar-search" /></template>
+    <template v-if="$slots['toolbar-filters']" #toolbar-filters><slot name="toolbar-filters" /></template>
+    <template v-if="$slots['toolbar-actions']" #toolbar-actions><slot name="toolbar-actions" /></template>
   </VirtualTable>
 </template>

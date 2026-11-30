@@ -8,18 +8,13 @@ import type {
 	WorkspaceRole,
 } from "@nvisy/sdk/datatypes";
 import type { Selection } from "#console/composables/useSelection";
-import { Search, Loader2, UserPlus } from "@lucide/vue";
+import { Mail, UserPlus, Users } from "@lucide/vue";
+import { HeaderSocket } from "#console/components/layout/header";
 import { Button } from "#console/components/ui/button";
-import { Input } from "#console/components/ui/input";
+import { TableSearch } from "#console/components/ui/virtual-table";
+import TeamTableFilters from "./TeamTableFilters.vue";
 import { MembersTable, InvitesTable } from "#console/components/pages/team";
 import { Tabs, TabsList, TabsTrigger } from "#console/components/ui/tabs";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "#console/components/ui/select";
 
 defineProps<{
 	members: WorkspaceMember[];
@@ -98,111 +93,67 @@ watch(selectedRoleFilter, (role) => emit("update:roleFilter", role));
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <!-- Tabs on the left, the primary WorkspaceInvite action on the right. -->
-    <div class="flex items-center justify-between gap-3">
-      <Tabs v-model="activeTab">
-        <TabsList>
-          <TabsTrigger value="members">
-            {{ t("members.page.tabs.teamMembers") }}
-          </TabsTrigger>
-          <TabsTrigger value="invites">
-            {{ t("members.page.tabs.pendingInvites") }}
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-      <Button class="shrink-0" @click="emit('invite')">
-        <UserPlus :size="16" />
-        {{ t("members.modals.invite.title") }}
-      </Button>
+  <!-- The Members / Pending invites tabs sit in the app header like other
+       sections' tabs; the invite action sits in the table toolbar, next to View. -->
+  <HeaderSocket>
+    <Tabs v-model="activeTab">
+      <TabsList>
+        <TabsTrigger value="members" class="flex items-center gap-2">
+          <Users :size="16" />
+          {{ t("members.page.tabs.teamMembers") }}
+        </TabsTrigger>
+        <TabsTrigger value="invites" class="flex items-center gap-2">
+          <Mail :size="16" />
+          {{ t("members.page.tabs.pendingInvites") }}
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
+  </HeaderSocket>
+
+  <div class="relative min-h-0 flex-1">
+    <!-- Members Tab -->
+    <div v-if="activeTab === 'members'" class="h-full">
+      <MembersTable
+        :members="members"
+        :loading="isLoadingMembers"
+        :active-filter-count="Number(!!selectedRoleFilter) + Number(!!searchQuery.trim())"
+        @reset-filters="selectedRoleFilter = null; searchQuery = ''"
+        :selection="membersSelection"
+        @remove="emit('removeMember', $event)"
+        @edit="emit('editMember', $event)"
+        @delete-selected="emit('deleteSelectedMembers')"
+      >
+        <template #toolbar-search><TableSearch v-model="searchQuery" :placeholder="t('members.forms.search.placeholder')" /></template>
+        <template #toolbar-filters><TeamTableFilters v-model:role="roleFilterValue" v-model:sorting="sortingValue" :role-filters="roleFilters" :sorting-options="sortingOptions" /></template>
+        <template #toolbar-actions>
+          <Button size="sm" @click="emit('invite')">
+            <UserPlus :size="16" />
+            {{ t("members.modals.invite.title") }}
+          </Button>
+        </template>
+      </MembersTable>
     </div>
 
-    <!-- Search and Filters -->
-    <div class="flex items-center gap-3">
-        <div class="relative flex-1">
-          <Search
-            :size="16"
-            class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            v-model="searchQuery"
-            :placeholder="t('members.forms.search.placeholder')"
-            class="pl-10"
-          />
-        </div>
-
-        <!-- Role Filter -->
-        <Select v-model="roleFilterValue">
-          <SelectTrigger class="h-9 w-[160px] text-sm">
-            <SelectValue :placeholder="t('members.filters.anyRole')" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem
-              v-for="filter in roleFilters"
-              :key="filter.value"
-              :value="filter.value"
-              class="text-sm font-normal"
-            >
-              {{ filter.label }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-
-        <!-- Sorting -->
-        <Select v-model="sortingValue">
-          <SelectTrigger class="h-9 w-[160px] text-sm">
-            <SelectValue :placeholder="t('members.filters.sortBy')" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem
-              v-for="option in sortingOptions"
-              :key="option.value"
-              :value="option.value"
-              class="text-sm font-normal"
-            >
-              {{ option.label }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-    </div>
-
-    <div>
-      <!-- Members Tab -->
-      <div v-if="activeTab === 'members'">
-        <div
-          v-if="isLoadingMembers"
-          class="flex items-center justify-center py-12"
-        >
-          <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-        </div>
-
-        <MembersTable
-          v-else
-          :members="members"
-          :selection="membersSelection"
-          @remove="emit('removeMember', $event)"
-          @edit="emit('editMember', $event)"
-          @delete-selected="emit('deleteSelectedMembers')"
-        />
-      </div>
-
-      <!-- Pending Invites Tab -->
-      <div v-else>
-        <div
-          v-if="isLoadingInvites"
-          class="flex items-center justify-center py-12"
-        >
-          <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-        </div>
-
-        <InvitesTable
-          v-else
-          :invites="invites"
-          :selection="invitesSelection"
-          @cancel="emit('cancelInvite', $event)"
-          @cancel-selected="emit('cancelSelectedInvites')"
-        />
-      </div>
+    <!-- Pending Invites Tab -->
+    <div v-else class="h-full">
+      <InvitesTable
+        :invites="invites"
+        :loading="isLoadingInvites"
+        :active-filter-count="Number(!!selectedRoleFilter) + Number(!!searchQuery.trim())"
+        @reset-filters="selectedRoleFilter = null; searchQuery = ''"
+        :selection="invitesSelection"
+        @cancel="emit('cancelInvite', $event)"
+        @cancel-selected="emit('cancelSelectedInvites')"
+      >
+        <template #toolbar-search><TableSearch v-model="searchQuery" :placeholder="t('members.forms.search.placeholder')" /></template>
+        <template #toolbar-filters><TeamTableFilters v-model:role="roleFilterValue" v-model:sorting="sortingValue" :role-filters="roleFilters" :sorting-options="sortingOptions" /></template>
+        <template #toolbar-actions>
+          <Button size="sm" @click="emit('invite')">
+            <UserPlus :size="16" />
+            {{ t("members.modals.invite.title") }}
+          </Button>
+        </template>
+      </InvitesTable>
     </div>
   </div>
 </template>

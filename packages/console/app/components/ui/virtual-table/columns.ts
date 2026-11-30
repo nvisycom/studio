@@ -15,6 +15,14 @@ export interface VirtualColumn<TRow> {
 	header?: string;
 	/** Fixed width, e.g. "200px" or a tailwind width class like "w-10". */
 	width?: string;
+	/** Expose a controlled sort toggle; the caller applies the sort to its query. */
+	sortable?: boolean;
+	/** Whether this column can be hidden in View options. Defaults to true. */
+	hideable?: boolean;
+	/** Allow resizing this column. Defaults to true. */
+	resizable?: boolean;
+	minWidth?: number;
+	maxWidth?: number;
 	/** Cell alignment. */
 	align?: "left" | "right" | "center";
 	/** The typed cell renderer. */

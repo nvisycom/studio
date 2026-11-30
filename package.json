@@ -50,6 +50,8 @@
 		"nuxt": {
 			"undici": "^8.12.3"
 		},
-		"pdfjs-dist": "6.4.299"
+		"pdfjs-dist": "6.4.299",
+		"glob": "^14.0.7",
+		"minimatch": "^11.0.9"
 	}
 }

@@ -134,16 +134,21 @@ export function provenance(entity: ProvenancedEntity) {
 	const kind = birth?.kind;
 	let detector: string | undefined;
 	let detectorKind: "pattern" | "model" | undefined;
+	let source: string | undefined;
+	// Audits stored by an older engine may lack these fields, so every hop is
+	// optional: a missing one just leaves no detector or source.
 	if (kind?.kind === "pattern") {
-		detector = kind.detail.pattern.name;
+		detector = kind.detail?.rule?.name;
 		detectorKind = "pattern";
+		source = kind.detail?.recognizer?.name;
 	} else if (kind?.kind === "model") {
-		detector = kind.detail.model.name;
+		detector = kind.detail?.model?.name;
 		detectorKind = "model";
+		source = kind.detail?.recognizer?.name;
 	}
 
 	return {
-		source: birth?.source,
+		source,
 		detector,
 		detectorKind,
 		language: entity.language,

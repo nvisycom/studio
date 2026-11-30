@@ -1,52 +1,45 @@
 <script setup lang="ts">
-import { ClipboardCheck, FileText, Loader2 } from "@lucide/vue";
+import { Check, ChevronDown, ClipboardCheck, FileText } from "@lucide/vue";
 import type { ReviewStatus, WorkspaceReview } from "@nvisy/sdk/datatypes";
 import type { VirtualColumn } from "#console/components/ui/virtual-table";
 import { VirtualTable } from "#console/components/ui/virtual-table";
-import { Tabs, TabsList, TabsTrigger } from "#console/components/ui/tabs";
+import { Button } from "#console/components/ui/button";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "#console/components/ui/popover";
+import {
+	Command,
+	CommandEmpty,
+	CommandGroup,
+	CommandInput,
+	CommandItem,
+	CommandList,
+} from "#console/components/ui/command";
+import ReviewAssigneeFilter from "./ReviewAssigneeFilter.vue";
 import { personLabel } from "#console/utils/naming";
-import { toast } from "vue-sonner";
 import ReviewStatusControl from "./ReviewStatusControl.vue";
 import { REVIEW_STATUSES } from "#console/utils/reviews";
 
-/**
- * The reviewer's queue as a table: document reviews assigned to a reviewer,
- * filtered by status, each row opening the document in the studio and carrying
- * an inline verify/reopen control. Used by the Reviews page.
- *
- * `assignee` is the account id whose reviews to show (the current user's, for
- * the "my reviews" queue).
- */
-const props = defineProps<{
-	/** Account id whose review queue to show. */
-	assignee: string;
-}>();
-
+/** Workspace reviews, filtered by status and optionally by assignee. */
 const { t } = useI18n();
 const { wLink } = useWorkspaceLink();
 const { resolveAvatarUrl } = useAvatarUrl();
 const { relativeTime } = useRelativeTime();
 
-// Status filter as a tab value: "all" or one of the review statuses.
-const activeTab = ref<"all" | ReviewStatus>("all");
+const statusOpen = ref(false);
+const statusFilter = ref<"all" | ReviewStatus>("all");
+const assignee = ref("all");
 
 const query = computed(() => ({
-	assignee: props.assignee,
-	...(activeTab.value !== "all" ? { reviewStatus: activeTab.value } : {}),
+	...(assignee.value !== "all" ? { assignee: assignee.value } : {}),
+	...(statusFilter.value !== "all" ? { reviewStatus: statusFilter.value } : {}),
 	limit: 50,
 }));
 
-const {
-	reviews,
-	hasMore,
-	loadMore,
-	isLoadingMore,
-	isLoading,
-	submitReviewAsync,
-	approveReviewAsync,
-	requestChangesAsync,
-	reopenReviewAsync,
-} = useReviews(query);
+const { reviews, hasMore, loadMore, isLoadingMore, isLoading } =
+	useReviews(query);
 
 const rows = computed(() => reviews.value);
 
@@ -93,18 +86,10 @@ const columns = computed<VirtualColumn<WorkspaceReview>[]>(() => [
 	},
 ]);
 
-async function runTransition(run: () => Promise<unknown>) {
-	try {
-		await run();
-	} catch {
-		toast.error(t("reviews.errors.updateFailed"));
-	}
+function chooseStatus(status: "all" | ReviewStatus) {
+	statusFilter.value = status;
+	statusOpen.value = false;
 }
-const submit = (id: string) => runTransition(() => submitReviewAsync(id));
-const approve = (id: string) => runTransition(() => approveReviewAsync(id));
-const requestChanges = (id: string) =>
-	runTransition(() => requestChangesAsync(id));
-const reopen = (id: string) => runTransition(() => reopenReviewAsync(id));
 
 // The table emits `load-more` as the viewport nears the end; only fetch when
 // there's another page and one isn't already in flight.
@@ -119,34 +104,14 @@ function openReview(review: WorkspaceReview) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <!-- Status filter -->
-    <Tabs v-model="activeTab">
-      <TabsList>
-        <TabsTrigger value="all">{{ t("reviews.filter.all") }}</TabsTrigger>
-        <TabsTrigger
-          v-for="status in REVIEW_STATUSES"
-          :key="status"
-          :value="status"
-        >
-          {{ t(`reviews.status.${status}`) }}
-        </TabsTrigger>
-      </TabsList>
-    </Tabs>
-
-    <!-- Loading (first page) -->
-    <div
-      v-if="isLoading"
-      class="flex items-center justify-center py-16 text-muted-foreground"
-    >
-      <Loader2 :size="22" class="animate-spin" />
-    </div>
-
+  <!-- Bare full-width table, filling the remaining height. -->
+  <div class="relative min-h-0 flex-1">
     <VirtualTable
-      v-else
       :rows="rows"
+      :loading="isLoading"
+      :active-filter-count="Number(statusFilter !== 'all') + Number(assignee !== 'all')"
+      @reset-filters="statusFilter = 'all'; assignee = 'all'"
       :columns="columns"
-      max-height="60vh"
       :empty="{
         icon: ClipboardCheck,
         title: t('reviews.empty.title'),
@@ -155,6 +120,35 @@ function openReview(review: WorkspaceReview) {
       @load-more="handleLoadMore"
       @row-dblclick="openReview"
     >
+      <template #toolbar-filters>
+        <Popover v-model:open="statusOpen">
+          <PopoverTrigger as-child>
+            <Button variant="outline" size="sm" class="w-64 max-w-full shrink-0 justify-between gap-2" :aria-label="t('reviews.filter.status')">
+              <span class="min-w-0 truncate">{{ statusFilter === "all" ? t("reviews.filter.allStatuses") : t(`reviews.status.${statusFilter}`) }}</span>
+              <ChevronDown :size="14" class="shrink-0 text-muted-foreground" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent class="w-64 p-0" align="start">
+            <Command>
+              <CommandInput :placeholder="t('reviews.filter.searchStatuses')" />
+              <CommandList>
+                <CommandEmpty>{{ t("reviews.filter.noStatuses") }}</CommandEmpty>
+                <CommandGroup>
+                  <CommandItem :value="t('reviews.filter.allStatuses')" @select="chooseStatus('all')">
+                    <span class="flex-1">{{ t("reviews.filter.allStatuses") }}</span>
+                    <Check v-if="statusFilter === 'all'" :size="14" />
+                  </CommandItem>
+                  <CommandItem v-for="status in REVIEW_STATUSES" :key="status" :value="t(`reviews.status.${status}`)" @select="chooseStatus(status)">
+                    <span class="flex-1">{{ t(`reviews.status.${status}`) }}</span>
+                    <Check v-if="statusFilter === status" :size="14" />
+                  </CommandItem>
+                </CommandGroup>
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
+        <ReviewAssigneeFilter v-model="assignee" />
+      </template>
       <!-- Document + review purpose, opening the document in the studio. -->
       <template #cell-document="{ row }">
         <div class="flex min-w-0 items-center gap-2">
@@ -169,15 +163,8 @@ function openReview(review: WorkspaceReview) {
         </div>
       </template>
 
-      <!-- Inline verify / reopen control. -->
       <template #cell-status="{ row }">
-        <ReviewStatusControl
-          :status="row.reviewStatus"
-          @submit="submit(row.id)"
-          @approve="approve(row.id)"
-          @request-changes="requestChanges(row.id)"
-          @reopen="reopen(row.id)"
-        />
+        <ReviewStatusControl :status="row.reviewStatus" readonly />
       </template>
     </VirtualTable>
   </div>

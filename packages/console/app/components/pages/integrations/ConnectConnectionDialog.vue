@@ -7,6 +7,7 @@ import type {
 import type { StorageProvider } from "#console/utils/connections";
 import {
 	buildStorageConfig,
+	credentialsComplete,
 	DELETION_POLICIES,
 	STORAGE_PROVIDERS,
 	SYNC_MODES,
@@ -62,9 +63,7 @@ const fields = computed(() =>
 const isValid = computed(() => {
 	if (!props.provider) return false;
 	if (!displayName.value.trim()) return false;
-	return fields.value.every(
-		(f) => !f.required || !!credentials.value[f.key]?.trim(),
-	);
+	return credentialsComplete(fields.value, credentials.value);
 });
 
 function reset() {

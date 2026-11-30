@@ -2,7 +2,7 @@ import { NvisyApiError } from "@nvisy/sdk";
 import type {
 	ArtifactSet,
 	Audit,
-	WorkspaceDetection,
+	WorkspaceDetectionSummary,
 	WorkspaceDetectionsQuery,
 } from "@nvisy/sdk/datatypes";
 import type { MaybeRefOrGetter } from "vue";
@@ -31,7 +31,7 @@ export function useDetections(filter?: MaybeRefOrGetter<DetectionsFilter>) {
 	// Not `workspaceQuery`: the local branch must run with no client, but
 	// `workspaceQuery` resolves `requireContext()` (which throws offline) before
 	// the body. So the client context is resolved only inside the server branch.
-	const detectionsQuery = useQuery<WorkspaceDetection[]>({
+	const detectionsQuery = useQuery<WorkspaceDetectionSummary[]>({
 		key: () => [
 			"detections",
 			currentWorkspaceId.value,

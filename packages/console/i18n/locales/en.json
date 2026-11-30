@@ -25,7 +25,7 @@
 			},
 			"observability": {
 				"detections": "Detections",
-				"overview": "Overview",
+				"analytics": "Analytics",
 				"logs": "Logs"
 			}
 		},
@@ -155,8 +155,7 @@
 						"redactedDocuments": "Redacted documents"
 					},
 					"modes": {
-						"persistent": "Keep forever",
-						"fixed": "Keep for days",
+						"persistent": "Keep for days",
 						"ephemeral": "Don't keep"
 					},
 					"footer": "Applies to all data in this workspace."
@@ -334,28 +333,6 @@
 				"requireApproval": "Requires Approval"
 			}
 		},
-		"quickActions": {
-			"title": "Quick Actions",
-			"uploadFiles": {
-				"title": "Upload Files",
-				"description": "Add documents to your knowledge base"
-			},
-			"askAI": {
-				"description": "Query your documents"
-			},
-			"manageTeam": {
-				"title": "Manage Team",
-				"description": "Invite members"
-			},
-			"viewAnalytics": {
-				"title": "View Analytics",
-				"description": "Monitor usage"
-			},
-			"policies": {
-				"title": "Policies",
-				"description": "Manage redaction rules"
-			}
-		},
 		"actions": {
 			"setupProfile": {
 				"description": "Complete your profile to personalize your experience and help your team identify you."
@@ -395,30 +372,36 @@
 				"description": "Get help from our team"
 			}
 		},
-		"sections": {
-			"recentActivity": "Recent activity",
-			"recentFiles": "Recent files",
-			"recentDetections": "Recent detections",
-			"viewAll": "View all",
-			"empty": {
-				"activity": "No activity yet",
-				"files": "No files yet",
-				"detections": "No detections yet",
-				"activityDescription": "Actions in this workspace will show up here.",
-				"filesDescription": "Upload documents to see them here.",
-				"detectionsDescription": "Pipeline detections will show up here."
+		"viewAll": "View all",
+		"metrics": {
+			"detections": "Detections, last 30 days",
+			"awaitingReview": "Awaiting your review",
+			"awaitingReviewSub": "Reviews assigned to you",
+			"documents": "Documents",
+			"storage": "Storage",
+			"files": "{count} file | {count} files"
+		},
+		"attention": {
+			"title": "Needs your attention",
+			"empty": "You're all caught up.",
+			"reason": {
+				"approve": "Awaiting your approval",
+				"changes": "Changes requested"
 			}
 		},
-		"stats": {
-			"detections": {
-				"label": "Pipeline detections",
-				"errorRate": "{percent}% error rate",
-				"noErrorSignal": "No completed detections yet"
-			},
-			"storage": {
-				"label": "Storage used",
-				"files": "{count} file | {count} files"
-			}
+		"recentDetections": {
+			"title": "Recent detections",
+			"empty": "No detections yet.",
+			"action": "Open studio"
+		},
+		"recentDocuments": {
+			"title": "Recent documents",
+			"empty": "No documents yet.",
+			"action": "Upload documents"
+		},
+		"activity": {
+			"title": "Activity",
+			"empty": "No activity yet."
 		}
 	},
 	"workspace": {
@@ -598,6 +581,7 @@
 			}
 		},
 		"table": {
+			"openInvite": "Anyone with the link",
 			"headers": {
 				"member": "Member",
 				"invite": "Invite",
@@ -1077,7 +1061,8 @@
 				"save": "Save Changes",
 				"cancel": "Cancel",
 				"updateCredentials": "Update credentials",
-				"credentialsHint": "Leave closed to keep the existing credentials."
+				"credentialsHint": "Leave closed to keep the current configuration.",
+				"credentialsReplace": "This replaces the stored configuration, so fill in every field, including the root path if the connection uses one."
 			},
 			"connect": {
 				"title": "Connect {name}",
@@ -1105,7 +1090,10 @@
 					"container": "Container",
 					"accessKey": "Access key",
 					"sasToken": "SAS token",
-					"serviceAccountKeyJson": "Service account key (JSON)"
+					"serviceAccountKeyJson": "Service account key (JSON)",
+					"azureAuth": "Authentication",
+					"azureAuthAccessKey": "Account key",
+					"azureAuthSasToken": "SAS token"
 				},
 				"syncModes": {
 					"import": "Import",
@@ -1225,6 +1213,7 @@
 			"title": "Sync runs",
 			"description": "Every sync run across your connections.",
 			"allStatus": "All Status",
+			"status": "Filter by status",
 			"runsFound": "{count} sync | {count} syncs",
 			"statusHeader": "Status",
 			"started": "Started",
@@ -1397,19 +1386,35 @@
 				"kind": {
 					"pattern": "Pattern match",
 					"model": "Model recognition",
-					"deduplication": "Merged duplicates",
-					"conflict": "Conflict resolved",
+					"fused": "Merged duplicates",
+					"resolved": "Conflict resolved",
 					"contested": "Flagged as contested",
-					"calibration": "Confidence calibrated",
-					"refinement": "Refined",
-					"redaction": "Redacted",
-					"selection": "Selected for redaction",
-					"manual": "Reviewer override"
+					"calibrated": "Confidence calibrated",
+					"dropped": "Dropped",
+					"refined": "Refined",
+					"annotated": "Annotated",
+					"flagged": "Hidden content found",
+					"included": "Included by rule",
+					"manual": "Reviewer override",
+					"selected": "Selected for redaction",
+					"redacted": "Redacted"
 				},
 				"intent": {
-					"flag": "Flagged a missed entity",
 					"suppress": "Kept (excluded from redaction)",
-					"amend": "Amended the finding"
+					"relabel": "Changed the label",
+					"relocate": "Moved the finding",
+					"confirm": "Confirmed the finding"
+				},
+				"content": {
+					"metadata": "Metadata",
+					"collaboration": "Comments or tracked changes",
+					"preview": "Embedded preview",
+					"external_reference": "External reference",
+					"active_content": "Active content",
+					"fingerprint": "Fingerprint",
+					"remnant": "Leftover content",
+					"unextracted": "Unextracted content",
+					"embedded_object": "Embedded object"
 				}
 			},
 			"redacting": "Applying redaction…",
@@ -1642,7 +1647,7 @@
 				"replace": "Replace",
 				"mask": "Mask",
 				"hash": "Hash",
-				"erase": "Erase",
+				"remove": "Remove",
 				"keep": "Keep",
 				"hmac_hash": "HMAC hash",
 				"truncate": "Truncate",
@@ -1659,13 +1664,13 @@
 			"imageKind": {
 				"blur": "Blur",
 				"pixelate": "Pixelate",
-				"erase": "Erase",
+				"cover": "Cover",
 				"keep": "Keep"
 			},
 			"audioKind": {
-				"silence": "Silence",
+				"cover": "Silence",
 				"beep": "Beep",
-				"erase": "Erase",
+				"remove": "Remove",
 				"keep": "Keep"
 			},
 			"modality": {
@@ -1878,47 +1883,51 @@
 		"overview": {
 			"title": "Analytics"
 		},
-		"kpis": {
-			"detections": "Pipeline detections",
-			"storage": "Storage used",
-			"usage": "AI usage",
-			"errorRate": "{percent}% errors",
-			"avgDuration": "avg {duration}",
-			"noSignal": "no data yet",
-			"files": "{count} file | {count} files",
-			"tokens": "{count} tokens",
-			"tokenSplit": "{input} in · {output} out",
-			"p95Duration": "p95 {duration}"
-		},
-		"activity": {
-			"title": "Detection activity",
-			"totalSuffix": "detections in the last year",
-			"cell": "{count} detections on {date} | {count} detection on {date} | {count} detections on {date}",
-			"less": "Less",
-			"more": "More"
-		},
-		"trends": {
-			"detections": "Detections",
-			"detectionsTitle": "Detections per day",
-			"errorRate": "Error rate",
-			"avgDuration": "Avg duration",
-			"errorRateTitle": "Error rate per day",
-			"avgDurationTitle": "Avg detection time per day",
-			"noData": "Not enough data yet"
-		},
 		"breakdowns": {
 			"detectionsByStatus": "Detections by status",
 			"storageByKind": "Storage by kind",
-			"usageByModel": "Usage by model",
 			"noDetections": "No detections yet.",
 			"noStorage": "No files stored yet.",
-			"noUsage": "No AI usage yet."
+			"allTime": "All time"
 		},
-		"sections": {
-			"activity": "Detection activity",
-			"trends": "Trends",
-			"breakdowns": "Breakdowns"
-		}
+		"range": {
+			"7d": "last 7 days",
+			"30d": "last 30 days",
+			"90d": "last 90 days",
+			"12m": "last 12 months",
+			"short": {
+				"7d": "7D",
+				"30d": "30D",
+				"90d": "90D",
+				"12m": "12M"
+			},
+			"comparison": "Showing the {range}, compared with the period before."
+		},
+		"metrics": {
+			"detections": "Detections",
+			"errorRate": "Error rate",
+			"avgDuration": "Avg duration",
+			"storage": "Storage",
+			"files": "{count} file | {count} files",
+			"p95": "p95 {duration} all time",
+			"points": "pts"
+		},
+		"chart": {
+			"per": {
+				"day": "Per day",
+				"week": "Per week",
+				"month": "Per month"
+			},
+			"weekOf": "Week of {date}",
+			"empty": "Nothing in this range yet."
+		},
+		"empty": {
+			"title": "No analytics yet",
+			"description": "Upload a document and run a detection. Volume, error rate, and timing show up here.",
+			"upload": "Upload documents",
+			"studio": "Open studio"
+		},
+		"loadFailed": "Couldn't load activity for this range. Try again or pick another range."
 	},
 	"auth": {
 		"restoring": "Restoring your session…",
@@ -2090,11 +2099,12 @@
 		"events": {
 			"memberJoined": {
 				"title": "Member joined",
-				"message": "{memberUsername} joined {workspaceSlug}"
+				"message": "A member joined the workspace"
 			},
 			"reviewAssigned": {
 				"title": "Review assigned",
-				"message": "{documentName} was assigned to you for review"
+				"message": "A document was assigned to you for review",
+				"messageNamed": "{documentName} was assigned to you for review"
 			},
 			"commentMentioned": {
 				"title": "You were mentioned",
@@ -2102,11 +2112,13 @@
 			},
 			"connectionSyncCompleted": {
 				"title": "Sync completed",
-				"message": "A connection finished syncing ({recordsSynced} records)"
+				"message": "{connectionName} finished syncing",
+				"messageWithCount": "{connectionName} finished syncing ({recordsSynced} records)"
 			},
 			"connectionSyncFailed": {
 				"title": "Sync failed",
-				"message": "A connection failed to sync: {error}"
+				"message": "{connectionName} failed to sync",
+				"messageWithError": "{connectionName} failed to sync: {error}"
 			},
 			"unknown": {
 				"title": "Notification",
@@ -2114,15 +2126,20 @@
 			},
 			"detectionCompleted": {
 				"title": "Detection completed",
-				"message": "{inputFileName} was analyzed in {pipelineSlug}"
+				"message": "A document was analyzed",
+				"messageNamed": "{inputDocumentName} was analyzed"
 			},
 			"detectionFailed": {
 				"title": "Detection failed",
-				"message": "{inputFileName} failed in {pipelineSlug}: {error}"
+				"message": "Document analysis failed",
+				"messageNamed": "Analysis of {inputDocumentName} failed",
+				"messageWithError": "Document analysis failed: {error}",
+				"messageNamedWithError": "Analysis of {inputDocumentName} failed: {error}"
 			},
 			"redactionCreated": {
 				"title": "Redaction ready",
-				"message": "A redacted copy of {inputFileName} is ready"
+				"message": "A redacted copy is ready",
+				"messageNamed": "A redacted copy of {inputDocumentName} is ready"
 			}
 		}
 	},
@@ -2130,43 +2147,47 @@
 		"events": {
 			"workspaceCreated": {
 				"title": "Workspace created",
-				"message": "Workspace {workspaceSlug} was created"
+				"message": "A workspace was created"
 			},
 			"workspaceUpdated": {
 				"title": "Workspace updated",
-				"message": "Workspace {workspaceSlug} was updated"
+				"message": "Workspace settings were updated"
 			},
 			"workspaceDeleted": {
 				"title": "Workspace deleted",
-				"message": "Workspace {workspaceSlug} was deleted"
+				"message": "A workspace was deleted"
 			},
 			"memberAdded": {
 				"title": "Member added",
-				"message": "{memberUsername} was added to the workspace"
+				"message": "A member was added to the workspace"
 			},
 			"memberUpdated": {
 				"title": "Member updated",
-				"message": "{memberUsername}'s membership was updated"
+				"message": "A member’s membership was updated"
 			},
 			"memberDeleted": {
 				"title": "Member removed",
-				"message": "{memberUsername} was removed from the workspace"
+				"message": "A member was removed from the workspace"
 			},
 			"inviteCreated": {
 				"title": "Invite sent",
-				"message": "An invite was sent to {email}"
+				"message": "An invite was sent to {email}",
+				"messageGeneric": "An invite was sent"
 			},
 			"inviteAccepted": {
 				"title": "Invite accepted",
-				"message": "{email} accepted their invite"
+				"message": "{email} accepted their invite",
+				"messageGeneric": "An invite was accepted"
 			},
 			"inviteDeclined": {
 				"title": "Invite declined",
-				"message": "{email} declined their invite"
+				"message": "{email} declined their invite",
+				"messageGeneric": "An invite was declined"
 			},
 			"inviteCanceled": {
 				"title": "Invite canceled",
-				"message": "The invite for {email} was canceled"
+				"message": "The invite for {email} was canceled",
+				"messageGeneric": "An invite was canceled"
 			},
 			"connectionCreated": {
 				"title": "Connection created",
@@ -2202,15 +2223,15 @@
 			},
 			"fileCreated": {
 				"title": "File uploaded",
-				"message": "{fileName} was uploaded"
+				"message": "{documentName} was uploaded"
 			},
 			"fileUpdated": {
 				"title": "File updated",
-				"message": "{fileName} was updated"
+				"message": "{documentName} was updated"
 			},
 			"fileDeleted": {
 				"title": "File deleted",
-				"message": "{fileName} was deleted"
+				"message": "{documentName} was deleted"
 			},
 			"policyCreated": {
 				"title": "Policy created",
@@ -2247,6 +2268,58 @@
 			"redactionCreated": {
 				"title": "Redaction created",
 				"message": "A redacted copy was created"
+			},
+			"providerCreated": {
+				"title": "Provider created",
+				"message": "Provider {providerName} was created"
+			},
+			"providerUpdated": {
+				"title": "Provider updated",
+				"message": "Provider {providerName} was updated"
+			},
+			"providerDeleted": {
+				"title": "Provider deleted",
+				"message": "Provider {providerName} was deleted"
+			},
+			"reviewOpened": {
+				"title": "Review opened",
+				"message": "Review opened"
+			},
+			"reviewReopened": {
+				"title": "Review reopened",
+				"message": "Review reopened"
+			},
+			"reviewRenamed": {
+				"title": "Review renamed",
+				"message": "Review renamed"
+			},
+			"reviewDeleted": {
+				"title": "Review deleted",
+				"message": "Review deleted"
+			},
+			"reviewSubmitted": {
+				"title": "Review submitted",
+				"message": "Review submitted"
+			},
+			"reviewChangesRequested": {
+				"title": "Changes requested",
+				"message": "Changes requested"
+			},
+			"reviewApproved": {
+				"title": "Review approved",
+				"message": "Review approved"
+			},
+			"reviewAssigned": {
+				"title": "Reviewer assigned",
+				"message": "Reviewer assigned"
+			},
+			"reviewUnassigned": {
+				"title": "Reviewer unassigned",
+				"message": "Reviewer unassigned"
+			},
+			"reviewCommentCreated": {
+				"title": "Review comment added",
+				"message": "Review comment added"
 			}
 		},
 		"category": {
@@ -2259,7 +2332,9 @@
 			"policy": "Policies",
 			"unknown": "Other",
 			"detection": "Detections",
-			"redaction": "Redactions"
+			"redaction": "Redactions",
+			"provider": "Providers",
+			"review": "Reviews"
 		}
 	},
 	"userMenu": {
@@ -2383,7 +2458,6 @@
 				"review": {
 					"opened": "opened this review",
 					"renamed": "renamed this review",
-					"redetected": "re-ran detection",
 					"assigned": "assigned a reviewer",
 					"unassigned": "removed a reviewer",
 					"submitted": "submitted for review",
@@ -2449,11 +2523,18 @@
 			"approved": "Approved"
 		},
 		"filter": {
-			"all": "All"
+			"all": "All",
+			"assignee": "Filter by assignee",
+			"clearAssignee": "Clear assignee filter",
+			"allAssignees": "All assignees",
+			"status": "Filter by status",
+			"allStatuses": "All statuses",
+			"searchStatuses": "Search statuses…",
+			"noStatuses": "No statuses found"
 		},
 		"empty": {
 			"title": "No reviews",
-			"hint": "Documents assigned to you for review will show up here."
+			"hint": "Workspace reviews matching your filters will show up here."
 		},
 		"picker": {
 			"search": "Search members…",
@@ -2476,7 +2557,8 @@
 			"unassignFailed": "Couldn't unassign the review. Please try again.",
 			"updateFailed": "Couldn't update the review. Please try again.",
 			"createFailed": "Couldn't open the review. Please try again.",
-			"deleteFailed": "Couldn't delete the review. Please try again."
+			"deleteFailed": "Couldn't delete the review. Please try again.",
+			"noRedaction": "Redact the document before approving the review."
 		}
 	},
 	"detections": {
@@ -2514,12 +2596,39 @@
 			"detectionId": "Detection ID",
 			"copy": "Copy detection ID",
 			"copied": "Detection ID copied",
-			"tags": "Tags",
 			"downloadJson": "Download JSON",
 			"downloadCsv": "Download CSV",
 			"none": "-",
 			"copyFailed": "Couldn't copy the detection id"
 		},
 		"openInStudioFailed": "Couldn't open the file in the studio."
+	},
+	"table": {
+		"filters": {
+			"label": "Table filters",
+			"clear": "Clear {filter} filter",
+			"search": "Search {filter}…",
+			"loading": "Loading options…",
+			"empty": "No matching options",
+			"reset": "Reset filters",
+			"button": "Filters"
+		},
+		"loadingMore": "Loading more rows…",
+		"view": {
+			"title": "View",
+			"columns": "Columns",
+			"density": "Row density",
+			"comfortable": "Comfortable",
+			"compact": "Compact"
+		},
+		"resize": "Resize {column}",
+		"loaded": "{count} rows loaded",
+		"clearSelection": "Clear selection ({count})",
+		"details": {
+			"title": "Row details",
+			"description": "Inspect the selected row.",
+			"previous": "Previous row",
+			"next": "Next row"
+		}
 	}
 }

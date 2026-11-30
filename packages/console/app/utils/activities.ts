@@ -35,6 +35,8 @@ const KNOWN_CATEGORIES = new Set([
 	"detection",
 	"redaction",
 	"policy",
+	"provider",
+	"review",
 ]);
 
 /**
@@ -74,13 +76,33 @@ function resolveContent(
 		case "member.deleted":
 			return content("memberDeleted", "member", payload.data);
 		case "invite.created":
-			return content("inviteCreated", "invite", payload.data);
+			return content(
+				"inviteCreated",
+				"invite",
+				payload.data,
+				payload.data.email ? "message" : "messageGeneric",
+			);
 		case "invite.accepted":
-			return content("inviteAccepted", "invite", payload.data);
+			return content(
+				"inviteAccepted",
+				"invite",
+				payload.data,
+				payload.data.email ? "message" : "messageGeneric",
+			);
 		case "invite.declined":
-			return content("inviteDeclined", "invite", payload.data);
+			return content(
+				"inviteDeclined",
+				"invite",
+				payload.data,
+				payload.data.email ? "message" : "messageGeneric",
+			);
 		case "invite.canceled":
-			return content("inviteCanceled", "invite", payload.data);
+			return content(
+				"inviteCanceled",
+				"invite",
+				payload.data,
+				payload.data.email ? "message" : "messageGeneric",
+			);
 		case "connection.created":
 			return content("connectionCreated", "connection", payload.data);
 		case "connection.updated":
@@ -119,6 +141,32 @@ function resolveContent(
 			return content("policyUpdated", "policy", payload.data);
 		case "policy.deleted":
 			return content("policyDeleted", "policy", payload.data);
+		case "provider.created":
+			return content("providerCreated", "provider", payload.data);
+		case "provider.updated":
+			return content("providerUpdated", "provider", payload.data);
+		case "provider.deleted":
+			return content("providerDeleted", "provider", payload.data);
+		case "review.opened":
+			return content("reviewOpened", "review", payload.data);
+		case "review.reopened":
+			return content("reviewReopened", "review", payload.data);
+		case "review.renamed":
+			return content("reviewRenamed", "review", payload.data);
+		case "review.deleted":
+			return content("reviewDeleted", "review", payload.data);
+		case "review.submitted":
+			return content("reviewSubmitted", "review", payload.data);
+		case "review.changes_requested":
+			return content("reviewChangesRequested", "review", payload.data);
+		case "review.approved":
+			return content("reviewApproved", "review", payload.data);
+		case "review.assigned":
+			return content("reviewAssigned", "review", payload.data);
+		case "review.unassigned":
+			return content("reviewUnassigned", "review", payload.data);
+		case "review.comment.created":
+			return content("reviewCommentCreated", "review", payload.data);
 		// Version skew: a deployed API newer than this bundle can emit a `type`
 		// the pinned SDK union doesn't cover. Fall back to a generic entry so the
 		// row still renders. `type` is narrowed to `never` here (all known cases
@@ -126,7 +174,7 @@ function resolveContent(
 		// keep the prefix as the category when it's one we have a label for;
 		// otherwise use "unknown" so the UI never shows an unresolved key.
 		default: {
-			const unknownType = type as string;
+			const unknownType = type satisfies never as string;
 			const prefix = unknownType.split(".")[0] ?? "";
 			const category = KNOWN_CATEGORIES.has(prefix) ? prefix : "unknown";
 			return content("unknown", category, { type: unknownType });
@@ -138,10 +186,11 @@ function content(
 	key: string,
 	category: string,
 	params: Record<string, unknown>,
+	message = "message",
 ): Omit<ActivityContent, "action"> {
 	return {
 		titleKey: `activities.events.${key}.title`,
-		messageKey: `activities.events.${key}.message`,
+		messageKey: `activities.events.${key}.${message}`,
 		params,
 		category,
 	};

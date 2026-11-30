@@ -32,10 +32,10 @@ elide-pipeline = { git = "https://github.com/nvisycom/elide-runtime", branch = "
 # matching the server's Postgres models) over diesel-async's SyncConnectionWrapper
 # for an async API, with embedded diesel_migrations. `libsqlite3-sys` is bundled
 # so no system SQLite is needed; it matches the version diesel resolves.
-diesel = { version = "2.3", features = ["sqlite", "returning_clauses_for_sqlite_3_35"] }
-diesel-async = { version = "0.9", features = ["sqlite", "async-connection-wrapper"] }
-diesel_migrations = { version = "2.3", features = ["sqlite"] }
-libsqlite3-sys = { version = "0.38", features = ["bundled"] }
+diesel = { version = "2.4", features = ["sqlite", "returning_clauses_for_sqlite_3_35"] }
+diesel-async = { version = "0.10", features = ["sqlite", "async-connection-wrapper"] }
+diesel_migrations = { version = "2.4", features = ["sqlite"] }
+libsqlite3-sys = { version = "0.40", features = ["bundled"] }
 
 # Async runtime, serialization, error types shared across the crates.
 tokio = { version = "1", default-features = false }

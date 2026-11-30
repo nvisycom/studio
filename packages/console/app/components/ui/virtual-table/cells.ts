@@ -24,9 +24,9 @@ export function renderCell(
 					class: [
 						spec.mono ? "font-mono text-xs" : "text-sm",
 						spec.muted ? "text-muted-foreground" : "text-foreground",
-						spec.title ? "block truncate" : "",
+						"block truncate",
 					],
-					title: spec.title,
+					title: spec.title ?? spec.value,
 				},
 				spec.value,
 			);
@@ -57,6 +57,7 @@ export function renderCell(
 		case "avatar":
 			return h("div", { class: "flex items-center gap-2" }, [
 				h(EntityAvatar, {
+					class: "shrink-0",
 					name: spec.name,
 					src: spec.src,
 					size: spec.size ?? "sm",

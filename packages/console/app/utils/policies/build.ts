@@ -98,7 +98,7 @@ function buildTextOp(
 			// Date params aren't surfaced yet; the SDK defaults to year / ISO.
 			return { kind: "generalize_date", granularity: "year", style: "iso" };
 		default:
-			return { kind }; // erase | keep | pseudonymize | encrypt
+			return { kind }; // remove | keep | pseudonymize | encrypt
 	}
 }
 
@@ -123,10 +123,10 @@ function buildModalities(
 				kind: "pixelate",
 				block_size: Math.max(2, nonNegative(mods.image.blockSize, 16)),
 			};
-		else out.image = { kind: k }; // erase | keep
+		else out.image = { kind: k }; // cover | keep
 	}
 	if (mods.audio) {
-		const k = mods.audio.audioKind ?? "silence";
+		const k = mods.audio.audioKind ?? "cover";
 		if (k === "beep")
 			out.audio = {
 				kind: "beep",
@@ -134,7 +134,7 @@ function buildModalities(
 				amplitude: 0.5,
 				waveform: "sine",
 			};
-		else out.audio = { kind: k }; // erase | keep | silence
+		else out.audio = { kind: k }; // remove | keep | cover
 	}
 	if (mods.tabular) {
 		const k = mods.tabular.tabularKind ?? "replace";

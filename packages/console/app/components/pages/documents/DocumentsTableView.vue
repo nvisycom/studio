@@ -10,6 +10,7 @@ const { resolveAvatarUrl } = useAvatarUrl();
 interface Props {
 	documents: NvisyDocument[];
 	selection: Selection;
+	loading?: boolean;
 }
 
 interface Emits {
@@ -116,6 +117,7 @@ const kindTitle = (document: NvisyDocument) =>
 
 <template>
   <VirtualTable
+    :loading="loading"
     :rows="documents"
     :columns="columns"
     :selection="selection"
@@ -144,5 +146,9 @@ const kindTitle = (document: NvisyDocument) =>
         </span>
       </div>
     </template>
+    <template v-if="$slots.toolbar" #toolbar><slot name="toolbar" /></template>
+    <template v-if="$slots['toolbar-search']" #toolbar-search><slot name="toolbar-search" /></template>
+    <template v-if="$slots['toolbar-filters']" #toolbar-filters><slot name="toolbar-filters" /></template>
+    <template v-if="$slots['toolbar-actions']" #toolbar-actions><slot name="toolbar-actions" /></template>
   </VirtualTable>
 </template>

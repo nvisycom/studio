@@ -6,9 +6,14 @@ import {
 	Swords,
 	Flag,
 	SlidersHorizontal,
+	CircleSlash,
 	Wand2,
 	EyeOff,
+	ListChecks,
+	CirclePlus,
+	TriangleAlert,
 	Pencil,
+	Languages,
 	Circle,
 } from "@lucide/vue";
 import type { Component } from "vue";
@@ -19,13 +24,15 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#console/components/ui/dialog";
+import { personLabel } from "#console/utils/naming";
 
 /**
  * A modal showing one entity's full audit trail — the tamper-evident, hash-linked
  * DAG of every event in its life: each recognition (pattern/model), fusion,
- * conflict/contest, calibration, refinement, the reviewer's manual overrides, and
- * the final redaction. Opened from the audit review when a reviewer wants the
- * detail behind a finding. Open when `entity` is non-null.
+ * resolution/contest, calibration, refinement, annotation, the reviewer's manual
+ * overrides, the selection for redaction, and the redaction itself. Opened from
+ * the audit review when a reviewer wants the detail behind a finding. Open when
+ * `entity` is non-null.
  */
 const props = defineProps<{
 	/** The entity whose trail to show, or null when the modal is closed. */
@@ -36,6 +43,7 @@ const emit = defineEmits<{ close: [] }>();
 
 const { t } = useI18n();
 const { labelName } = useLabels();
+const { members } = useMembers();
 
 const open = computed(() => !!props.entity);
 function onOpenChange(next: boolean) {
@@ -74,14 +82,18 @@ const title = computed(() => {
 const KIND_ICON: Record<string, Component> = {
 	pattern: ScanText,
 	model: Brain,
-	deduplication: Layers,
-	conflict: Swords,
+	fused: Layers,
+	resolved: Swords,
 	contested: Flag,
-	calibration: SlidersHorizontal,
-	refinement: Wand2,
-	redaction: EyeOff,
-	selection: EyeOff,
+	calibrated: SlidersHorizontal,
+	dropped: CircleSlash,
+	refined: Wand2,
+	annotated: Languages,
+	flagged: TriangleAlert,
+	included: CirclePlus,
 	manual: Pencil,
+	selected: ListChecks,
+	redacted: EyeOff,
 };
 function kindIcon(kind: string): Component {
 	return KIND_ICON[kind] ?? Circle;
@@ -96,20 +108,18 @@ function kindLabel(kind: string): string {
 	return tOr(`studio.audit.trail.kind.${kind}`, kind);
 }
 
-// A one-line detail for an event, by kind — the salient fact (pattern name, model,
-// competing label, operator, the reviewer's rationale). The audit detail is a
-// broad tagged union, read narrowly and guarded per kind; take it loosely typed.
+// A one-line detail for an event, by kind — the salient fact (pattern rule, model,
+// competing label, operator, the reviewer's action). The audit detail is a broad
+// tagged union, read narrowly and guarded per kind; take it loosely typed.
 function eventDetail(kind: string, detail: any): string {
 	switch (kind) {
 		case "pattern":
-			return detail?.pattern?.name ?? "";
+			return detail?.rule?.name ?? "";
 		case "model":
-			return [detail?.model?.name, detail?.model?.version]
-				.filter(Boolean)
-				.join(" ");
-		case "deduplication":
-			return detail?.strategy ?? "";
-		case "conflict":
+			return componentName(detail?.model);
+		case "fused":
+			return componentName(detail?.strategy);
+		case "resolved":
 		case "contested":
 			return detail?.competing_label
 				? t("studio.audit.trail.competing", {
@@ -117,19 +127,28 @@ function eventDetail(kind: string, detail: any): string {
 						confidence: confidencePct(detail.competing_confidence ?? 0),
 					})
 				: "";
-		case "calibration":
+		case "calibrated":
 			return detail?.factor != null ? `×${detail.factor}` : "";
-		case "redaction":
-		case "selection": {
-			const op = detail?.operator;
-			const opName = op ? [op.name, op.version].filter(Boolean).join(" ") : "";
+		case "refined":
+			return detail?.keyword ?? "";
+		case "annotated":
+			return detail?.language ?? "";
+		case "flagged":
+			return detail?.content
+				? tOr(`studio.audit.trail.content.${detail.content}`, detail.content)
+				: "";
+		case "included":
+			return detail?.label ? labelName(detail.label) : "";
+		case "selected": {
 			const cited =
 				detail?.attribution?.kind === "cited"
 					? `${detail.attribution.authority} ${detail.attribution.citation}`
 					: detail?.attribution?.kind === "freeform"
 						? detail.attribution.name
 						: "";
-			return [opName, cited].filter(Boolean).join(" · ");
+			return [componentName(detail?.operator), cited]
+				.filter(Boolean)
+				.join(" · ");
 		}
 		case "manual":
 			return detail?.intent
@@ -138,6 +157,32 @@ function eventDetail(kind: string, detail: any): string {
 		default:
 			return "";
 	}
+}
+
+/** A component's `name version`, or "" when absent. */
+function componentName(c?: { name?: string; version?: string }): string {
+	return c ? [c.name, c.version].filter(Boolean).join(" ") : "";
+}
+
+// Who produced an event: the component that recognized, resolved, or flagged it,
+// or the reviewer behind a manual edit or inclusion. "" when the kind names none
+// (a redaction points at its selection instead).
+function eventActor(detail: any): string {
+	const component =
+		detail?.recognizer ??
+		detail?.resolved_by ??
+		detail?.flagged_by ??
+		(typeof detail?.by === "object" ? detail.by : undefined);
+	if (component) return component.name ?? "";
+	return typeof detail?.by === "string" ? reviewerName(detail.by) : "";
+}
+
+// A reviewer reference as a person's name when it matches a workspace member (by
+// account id or username); otherwise the reference as given, e.g. offline or
+// for a member who has since left.
+function reviewerName(ref: string): string {
+	const member = members.value?.find((m) => m.id === ref || m.username === ref);
+	return member ? personLabel(member) : ref;
 }
 
 // Absolute + short relative time for each event.
@@ -209,7 +254,11 @@ function eventTime(ts: string): string {
               {{ eventDetail(event.kind.kind, event.kind.detail) }}
             </p>
             <p class="mt-0.5 text-[11px] text-muted-foreground/60">
-              {{ event.source }} · {{ eventTime(event.timestamp) }}
+              {{
+                [eventActor(event.kind.detail), eventTime(event.timestamp)]
+                  .filter(Boolean)
+                  .join(" · ")
+              }}
             </p>
           </div>
         </li>

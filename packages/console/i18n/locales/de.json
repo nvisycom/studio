@@ -25,7 +25,7 @@
 			},
 			"observability": {
 				"detections": "Erkennungen",
-				"overview": "Übersicht",
+				"analytics": "Analytik",
 				"logs": "Protokolle"
 			}
 		},
@@ -155,8 +155,7 @@
 						"redactedDocuments": "Geschwärzte Dokumente"
 					},
 					"modes": {
-						"persistent": "Für immer behalten",
-						"fixed": "Für Tage behalten",
+						"persistent": "Für Tage behalten",
 						"ephemeral": "Nicht behalten"
 					},
 					"footer": "Gilt für alle Daten in diesem Arbeitsbereich."
@@ -334,28 +333,6 @@
 				"requireApproval": "Genehmigung erforderlich"
 			}
 		},
-		"quickActions": {
-			"title": "Schnellaktionen",
-			"uploadFiles": {
-				"title": "Dateien hochladen",
-				"description": "Dokumente zur Wissensdatenbank hinzufügen"
-			},
-			"askAI": {
-				"description": "Dokumente abfragen"
-			},
-			"manageTeam": {
-				"title": "Team verwalten",
-				"description": "Mitglieder einladen"
-			},
-			"viewAnalytics": {
-				"title": "Analysen anzeigen",
-				"description": "Nutzung überwachen"
-			},
-			"policies": {
-				"title": "Richtlinien",
-				"description": "Schwärzungsregeln verwalten"
-			}
-		},
 		"actions": {
 			"setupProfile": {
 				"description": "Vervollständigen Sie Ihr Profil, um Ihre Erfahrung zu personalisieren und Ihrem Team zu helfen, Sie zu identifizieren."
@@ -395,30 +372,36 @@
 				"description": "Erhalten Sie Hilfe von unserem Team"
 			}
 		},
-		"sections": {
-			"recentActivity": "Letzte Aktivitäten",
-			"recentFiles": "Letzte Dateien",
-			"recentDetections": "Letzte Erkennungen",
-			"viewAll": "Alle anzeigen",
-			"empty": {
-				"activity": "Noch keine Aktivität",
-				"files": "Noch keine Dateien",
-				"detections": "Noch keine Erkennungen",
-				"activityDescription": "Aktionen in diesem Arbeitsbereich erscheinen hier.",
-				"filesDescription": "Laden Sie Dokumente hoch, um sie hier zu sehen.",
-				"detectionsDescription": "Pipeline-Erkennungen erscheinen hier."
+		"viewAll": "Alle anzeigen",
+		"metrics": {
+			"detections": "Erkennungen, letzte 30 Tage",
+			"awaitingReview": "Wartet auf Ihre Prüfung",
+			"awaitingReviewSub": "Ihnen zugewiesene Prüfungen",
+			"documents": "Dokumente",
+			"storage": "Speicher",
+			"files": "{count} Datei | {count} Dateien"
+		},
+		"attention": {
+			"title": "Braucht Ihre Aufmerksamkeit",
+			"empty": "Alles erledigt.",
+			"reason": {
+				"approve": "Wartet auf Ihre Genehmigung",
+				"changes": "Änderungen angefordert"
 			}
 		},
-		"stats": {
-			"detections": {
-				"label": "Pipeline-Erkennungen",
-				"errorRate": "{percent}% Fehlerrate",
-				"noErrorSignal": "Noch keine abgeschlossenen Erkennungen"
-			},
-			"storage": {
-				"label": "Belegter Speicher",
-				"files": "{count} Datei | {count} Dateien"
-			}
+		"recentDetections": {
+			"title": "Letzte Erkennungen",
+			"empty": "Noch keine Erkennungen.",
+			"action": "Studio öffnen"
+		},
+		"recentDocuments": {
+			"title": "Letzte Dokumente",
+			"empty": "Noch keine Dokumente.",
+			"action": "Dokumente hochladen"
+		},
+		"activity": {
+			"title": "Aktivität",
+			"empty": "Noch keine Aktivität."
 		}
 	},
 	"workspace": {
@@ -598,6 +581,7 @@
 			}
 		},
 		"table": {
+			"openInvite": "Jeder mit dem Link",
 			"headers": {
 				"member": "Mitglied",
 				"invite": "Einladung",
@@ -1077,7 +1061,8 @@
 				"save": "Änderungen Speichern",
 				"cancel": "Abbrechen",
 				"updateCredentials": "Zugangsdaten aktualisieren",
-				"credentialsHint": "Geschlossen lassen, um die vorhandenen Zugangsdaten zu behalten."
+				"credentialsHint": "Geschlossen lassen, um die aktuelle Konfiguration zu behalten.",
+				"credentialsReplace": "Dies ersetzt die gespeicherte Konfiguration. Füllen Sie daher alle Felder aus, auch den Stammpfad, falls die Verbindung einen verwendet."
 			},
 			"connect": {
 				"title": "{name} verbinden",
@@ -1105,7 +1090,10 @@
 					"container": "Container",
 					"accessKey": "Zugriffsschlüssel",
 					"sasToken": "SAS-Token",
-					"serviceAccountKeyJson": "Dienstkontoschlüssel (JSON)"
+					"serviceAccountKeyJson": "Dienstkontoschlüssel (JSON)",
+					"azureAuth": "Authentifizierung",
+					"azureAuthAccessKey": "Kontoschlüssel",
+					"azureAuthSasToken": "SAS-Token"
 				},
 				"syncModes": {
 					"import": "Import",
@@ -1225,6 +1213,7 @@
 			"title": "Synchronisierungen",
 			"description": "Alle Synchronisierungsläufe Ihrer Verbindungen.",
 			"allStatus": "Alle Status",
+			"status": "Nach Status filtern",
 			"runsFound": "{count} Synchronisierung | {count} Synchronisierungen",
 			"statusHeader": "Status",
 			"started": "Gestartet",
@@ -1397,19 +1386,35 @@
 				"kind": {
 					"pattern": "Mustertreffer",
 					"model": "Modellerkennung",
-					"deduplication": "Duplikate zusammengeführt",
-					"conflict": "Konflikt gelöst",
+					"fused": "Duplikate zusammengeführt",
+					"resolved": "Konflikt gelöst",
 					"contested": "Als strittig markiert",
-					"calibration": "Konfidenz kalibriert",
-					"refinement": "Verfeinert",
-					"redaction": "Geschwärzt",
-					"selection": "Zur Schwärzung ausgewählt",
-					"manual": "Prüfer-Korrektur"
+					"calibrated": "Konfidenz kalibriert",
+					"dropped": "Verworfen",
+					"refined": "Verfeinert",
+					"annotated": "Annotiert",
+					"flagged": "Versteckter Inhalt gefunden",
+					"included": "Per Regel einbezogen",
+					"manual": "Prüfer-Korrektur",
+					"selected": "Zur Schwärzung ausgewählt",
+					"redacted": "Geschwärzt"
 				},
 				"intent": {
-					"flag": "Übersehene Entität markiert",
 					"suppress": "Behalten (von Schwärzung ausgenommen)",
-					"amend": "Befund geändert"
+					"relabel": "Label geändert",
+					"relocate": "Befund verschoben",
+					"confirm": "Befund bestätigt"
+				},
+				"content": {
+					"metadata": "Metadaten",
+					"collaboration": "Kommentare oder Änderungsverfolgung",
+					"preview": "Eingebettete Vorschau",
+					"external_reference": "Externer Verweis",
+					"active_content": "Aktiver Inhalt",
+					"fingerprint": "Fingerabdruck",
+					"remnant": "Inhaltsreste",
+					"unextracted": "Nicht extrahierter Inhalt",
+					"embedded_object": "Eingebettetes Objekt"
 				}
 			},
 			"redacting": "Schwärzung wird angewendet…",
@@ -1642,7 +1647,7 @@
 				"replace": "Ersetzen",
 				"mask": "Maskieren",
 				"hash": "Hashen",
-				"erase": "Löschen",
+				"remove": "Entfernen",
 				"keep": "Behalten",
 				"hmac_hash": "HMAC-Hash",
 				"truncate": "Kürzen",
@@ -1659,13 +1664,13 @@
 			"imageKind": {
 				"blur": "Weichzeichnen",
 				"pixelate": "Verpixeln",
-				"erase": "Löschen",
+				"cover": "Abdecken",
 				"keep": "Behalten"
 			},
 			"audioKind": {
-				"silence": "Stummschalten",
+				"cover": "Stummschalten",
 				"beep": "Piepton",
-				"erase": "Löschen",
+				"remove": "Entfernen",
 				"keep": "Behalten"
 			},
 			"modality": {
@@ -1878,47 +1883,51 @@
 		"overview": {
 			"title": "Analysen"
 		},
-		"kpis": {
-			"detections": "Pipeline-Erkennungen",
-			"storage": "Belegter Speicher",
-			"usage": "KI-Nutzung",
-			"errorRate": "{percent}% Fehler",
-			"avgDuration": "Ø {duration}",
-			"noSignal": "noch keine Daten",
-			"files": "{count} Datei | {count} Dateien",
-			"tokens": "{count} Tokens",
-			"tokenSplit": "{input} ein · {output} aus",
-			"p95Duration": "p95 {duration}"
-		},
-		"activity": {
-			"title": "Erkennungsaktivität",
-			"totalSuffix": "Erkennungen im letzten Jahr",
-			"cell": "{count} Erkennungen am {date} | {count} Erkennung am {date} | {count} Erkennungen am {date}",
-			"less": "Weniger",
-			"more": "Mehr"
-		},
-		"trends": {
-			"detections": "Erkennungen",
-			"detectionsTitle": "Erkennungen pro Tag",
-			"errorRate": "Fehlerrate",
-			"avgDuration": "Ø Dauer",
-			"errorRateTitle": "Fehlerrate pro Tag",
-			"avgDurationTitle": "Ø Erkennungszeit pro Tag",
-			"noData": "Noch nicht genügend Daten"
-		},
 		"breakdowns": {
 			"detectionsByStatus": "Erkennungen nach Status",
 			"storageByKind": "Speicher nach Art",
-			"usageByModel": "Nutzung nach Modell",
 			"noDetections": "Noch keine Erkennungen.",
 			"noStorage": "Noch keine Dateien gespeichert.",
-			"noUsage": "Noch keine KI-Nutzung."
+			"allTime": "Gesamter Zeitraum"
 		},
-		"sections": {
-			"activity": "Erkennungsaktivität",
-			"trends": "Trends",
-			"breakdowns": "Aufschlüsselungen"
-		}
+		"range": {
+			"7d": "letzten 7 Tage",
+			"30d": "letzten 30 Tage",
+			"90d": "letzten 90 Tage",
+			"12m": "letzten 12 Monate",
+			"short": {
+				"7d": "7T",
+				"30d": "30T",
+				"90d": "90T",
+				"12m": "12M"
+			},
+			"comparison": "Die {range} im Vergleich zum Zeitraum davor."
+		},
+		"metrics": {
+			"detections": "Erkennungen",
+			"errorRate": "Fehlerrate",
+			"avgDuration": "Ø Dauer",
+			"storage": "Speicher",
+			"files": "{count} Datei | {count} Dateien",
+			"p95": "p95 {duration} gesamt",
+			"points": "Pkt."
+		},
+		"chart": {
+			"per": {
+				"day": "Pro Tag",
+				"week": "Pro Woche",
+				"month": "Pro Monat"
+			},
+			"weekOf": "Woche vom {date}",
+			"empty": "In diesem Zeitraum noch nichts."
+		},
+		"empty": {
+			"title": "Noch keine Analysen",
+			"description": "Laden Sie ein Dokument hoch und führen Sie eine Erkennung aus. Volumen, Fehlerrate und Dauer erscheinen dann hier.",
+			"upload": "Dokumente hochladen",
+			"studio": "Studio öffnen"
+		},
+		"loadFailed": "Aktivität für diesen Zeitraum konnte nicht geladen werden. Versuchen Sie es erneut oder wählen Sie einen anderen Zeitraum."
 	},
 	"auth": {
 		"restoring": "Ihre Sitzung wird wiederhergestellt…",
@@ -2090,11 +2099,12 @@
 		"events": {
 			"memberJoined": {
 				"title": "Mitglied beigetreten",
-				"message": "{memberUsername} ist {workspaceSlug} beigetreten"
+				"message": "Ein Mitglied ist dem Arbeitsbereich beigetreten"
 			},
 			"reviewAssigned": {
 				"title": "Prüfung zugewiesen",
-				"message": "{documentName} wurde Ihnen zur Prüfung zugewiesen"
+				"message": "Ihnen wurde ein Dokument zur Prüfung zugewiesen",
+				"messageNamed": "Ihnen wurde {documentName} zur Prüfung zugewiesen"
 			},
 			"commentMentioned": {
 				"title": "Sie wurden erwähnt",
@@ -2102,11 +2112,13 @@
 			},
 			"connectionSyncCompleted": {
 				"title": "Synchronisierung abgeschlossen",
-				"message": "Eine Verbindung wurde synchronisiert ({recordsSynced} Datensätze)"
+				"message": "Die Synchronisierung von {connectionName} wurde abgeschlossen",
+				"messageWithCount": "Die Synchronisierung von {connectionName} wurde abgeschlossen ({recordsSynced} Datensätze)"
 			},
 			"connectionSyncFailed": {
 				"title": "Synchronisierung fehlgeschlagen",
-				"message": "Eine Verbindung konnte nicht synchronisiert werden: {error}"
+				"message": "Die Synchronisierung von {connectionName} ist fehlgeschlagen",
+				"messageWithError": "Die Synchronisierung von {connectionName} ist fehlgeschlagen: {error}"
 			},
 			"unknown": {
 				"title": "Benachrichtigung",
@@ -2114,15 +2126,20 @@
 			},
 			"detectionCompleted": {
 				"title": "Erkennung abgeschlossen",
-				"message": "{inputFileName} wurde in {pipelineSlug} analysiert"
+				"message": "Ein Dokument wurde analysiert",
+				"messageNamed": "{inputDocumentName} wurde analysiert"
 			},
 			"detectionFailed": {
 				"title": "Erkennung fehlgeschlagen",
-				"message": "{inputFileName} ist in {pipelineSlug} fehlgeschlagen: {error}"
+				"message": "Die Dokumentanalyse ist fehlgeschlagen",
+				"messageNamed": "Die Analyse von {inputDocumentName} ist fehlgeschlagen",
+				"messageWithError": "Die Dokumentanalyse ist fehlgeschlagen: {error}",
+				"messageNamedWithError": "Die Analyse von {inputDocumentName} ist fehlgeschlagen: {error}"
 			},
 			"redactionCreated": {
 				"title": "Schwärzung bereit",
-				"message": "Eine geschwärzte Kopie von {inputFileName} ist bereit"
+				"message": "Eine geschwärzte Kopie ist bereit",
+				"messageNamed": "Eine geschwärzte Kopie von {inputDocumentName} ist bereit"
 			}
 		}
 	},
@@ -2130,43 +2147,47 @@
 		"events": {
 			"workspaceCreated": {
 				"title": "Workspace erstellt",
-				"message": "Workspace {workspaceSlug} wurde erstellt"
+				"message": "Ein Arbeitsbereich wurde erstellt"
 			},
 			"workspaceUpdated": {
 				"title": "Workspace aktualisiert",
-				"message": "Workspace {workspaceSlug} wurde aktualisiert"
+				"message": "Die Einstellungen des Arbeitsbereichs wurden aktualisiert"
 			},
 			"workspaceDeleted": {
 				"title": "Workspace gelöscht",
-				"message": "Workspace {workspaceSlug} wurde gelöscht"
+				"message": "Ein Arbeitsbereich wurde gelöscht"
 			},
 			"memberAdded": {
 				"title": "Mitglied hinzugefügt",
-				"message": "{memberUsername} wurde zum Workspace hinzugefügt"
+				"message": "Ein Mitglied wurde dem Arbeitsbereich hinzugefügt"
 			},
 			"memberUpdated": {
 				"title": "Mitglied aktualisiert",
-				"message": "Die Mitgliedschaft von {memberUsername} wurde aktualisiert"
+				"message": "Die Mitgliedschaft eines Mitglieds wurde aktualisiert"
 			},
 			"memberDeleted": {
 				"title": "Mitglied entfernt",
-				"message": "{memberUsername} wurde aus dem Workspace entfernt"
+				"message": "Ein Mitglied wurde aus dem Arbeitsbereich entfernt"
 			},
 			"inviteCreated": {
 				"title": "Einladung gesendet",
-				"message": "Eine Einladung wurde an {email} gesendet"
+				"message": "Eine Einladung wurde an {email} gesendet",
+				"messageGeneric": "Eine Einladung wurde gesendet"
 			},
 			"inviteAccepted": {
 				"title": "Einladung angenommen",
-				"message": "{email} hat die Einladung angenommen"
+				"message": "{email} hat die Einladung angenommen",
+				"messageGeneric": "Eine Einladung wurde angenommen"
 			},
 			"inviteDeclined": {
 				"title": "Einladung abgelehnt",
-				"message": "{email} hat die Einladung abgelehnt"
+				"message": "{email} hat die Einladung abgelehnt",
+				"messageGeneric": "Eine Einladung wurde abgelehnt"
 			},
 			"inviteCanceled": {
 				"title": "Einladung zurückgezogen",
-				"message": "Die Einladung für {email} wurde zurückgezogen"
+				"message": "Die Einladung für {email} wurde zurückgezogen",
+				"messageGeneric": "Eine Einladung wurde storniert"
 			},
 			"connectionCreated": {
 				"title": "Verbindung erstellt",
@@ -2202,15 +2223,15 @@
 			},
 			"fileCreated": {
 				"title": "Datei hochgeladen",
-				"message": "{fileName} wurde hochgeladen"
+				"message": "{documentName} wurde hochgeladen"
 			},
 			"fileUpdated": {
 				"title": "Datei aktualisiert",
-				"message": "{fileName} wurde aktualisiert"
+				"message": "{documentName} wurde aktualisiert"
 			},
 			"fileDeleted": {
 				"title": "Datei gelöscht",
-				"message": "{fileName} wurde gelöscht"
+				"message": "{documentName} wurde gelöscht"
 			},
 			"policyCreated": {
 				"title": "Richtlinie erstellt",
@@ -2247,6 +2268,58 @@
 			"redactionCreated": {
 				"title": "Schwärzung erstellt",
 				"message": "Eine geschwärzte Kopie wurde erstellt"
+			},
+			"providerCreated": {
+				"title": "Anbieter erstellt",
+				"message": "Anbieter {providerName} wurde erstellt"
+			},
+			"providerUpdated": {
+				"title": "Anbieter aktualisiert",
+				"message": "Anbieter {providerName} wurde aktualisiert"
+			},
+			"providerDeleted": {
+				"title": "Anbieter gelöscht",
+				"message": "Anbieter {providerName} wurde gelöscht"
+			},
+			"reviewOpened": {
+				"title": "Prüfung eröffnet",
+				"message": "Prüfung eröffnet"
+			},
+			"reviewReopened": {
+				"title": "Prüfung wieder geöffnet",
+				"message": "Prüfung wieder geöffnet"
+			},
+			"reviewRenamed": {
+				"title": "Prüfung umbenannt",
+				"message": "Prüfung umbenannt"
+			},
+			"reviewDeleted": {
+				"title": "Prüfung gelöscht",
+				"message": "Prüfung gelöscht"
+			},
+			"reviewSubmitted": {
+				"title": "Prüfung eingereicht",
+				"message": "Prüfung eingereicht"
+			},
+			"reviewChangesRequested": {
+				"title": "Änderungen angefordert",
+				"message": "Änderungen angefordert"
+			},
+			"reviewApproved": {
+				"title": "Prüfung genehmigt",
+				"message": "Prüfung genehmigt"
+			},
+			"reviewAssigned": {
+				"title": "Prüfer zugewiesen",
+				"message": "Prüfer zugewiesen"
+			},
+			"reviewUnassigned": {
+				"title": "Prüfer entfernt",
+				"message": "Prüfer entfernt"
+			},
+			"reviewCommentCreated": {
+				"title": "Prüfungskommentar hinzugefügt",
+				"message": "Prüfungskommentar hinzugefügt"
 			}
 		},
 		"category": {
@@ -2259,7 +2332,9 @@
 			"policy": "Richtlinien",
 			"unknown": "Sonstiges",
 			"detection": "Erkennungen",
-			"redaction": "Schwärzungen"
+			"redaction": "Schwärzungen",
+			"provider": "Anbieter",
+			"review": "Prüfungen"
 		}
 	},
 	"userMenu": {
@@ -2383,7 +2458,6 @@
 				"review": {
 					"opened": "hat diesen Review eröffnet",
 					"renamed": "hat diesen Review umbenannt",
-					"redetected": "hat die Erkennung erneut ausgeführt",
 					"assigned": "hat einen Prüfer zugewiesen",
 					"unassigned": "hat einen Prüfer entfernt",
 					"submitted": "zur Prüfung eingereicht",
@@ -2449,11 +2523,18 @@
 			"approved": "Genehmigt"
 		},
 		"filter": {
-			"all": "Alle"
+			"all": "Alle",
+			"assignee": "Nach zugewiesener Person filtern",
+			"clearAssignee": "Personenfilter zurücksetzen",
+			"allAssignees": "Alle zugewiesenen Personen",
+			"status": "Nach Status filtern",
+			"allStatuses": "Alle Status",
+			"searchStatuses": "Status suchen…",
+			"noStatuses": "Keine Status gefunden"
 		},
 		"empty": {
 			"title": "Keine Prüfungen",
-			"hint": "Ihnen zur Prüfung zugewiesene Dokumente erscheinen hier."
+			"hint": "Prüfungen dieses Arbeitsbereichs, die Ihren Filtern entsprechen, erscheinen hier."
 		},
 		"picker": {
 			"search": "Mitglieder suchen…",
@@ -2476,7 +2557,8 @@
 			"unassignFailed": "Zuweisung konnte nicht aufgehoben werden. Bitte versuchen Sie es erneut.",
 			"updateFailed": "Prüfung konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
 			"createFailed": "Prüfung konnte nicht eröffnet werden. Bitte erneut versuchen.",
-			"deleteFailed": "Prüfung konnte nicht gelöscht werden. Bitte erneut versuchen."
+			"deleteFailed": "Prüfung konnte nicht gelöscht werden. Bitte erneut versuchen.",
+			"noRedaction": "Schwärzen Sie das Dokument, bevor Sie die Prüfung genehmigen."
 		}
 	},
 	"detections": {
@@ -2514,12 +2596,39 @@
 			"detectionId": "Erkennungs-ID",
 			"copy": "Erkennungs-ID kopieren",
 			"copied": "Erkennungs-ID kopiert",
-			"tags": "Tags",
 			"downloadJson": "JSON herunterladen",
 			"downloadCsv": "CSV herunterladen",
 			"none": "-",
 			"copyFailed": "Erkennungs-ID konnte nicht kopiert werden"
 		},
 		"openInStudioFailed": "Die Datei konnte nicht im Studio geöffnet werden."
+	},
+	"table": {
+		"filters": {
+			"label": "Tabellenfilter",
+			"clear": "Filter {filter} zurücksetzen",
+			"search": "{filter} suchen…",
+			"loading": "Optionen werden geladen…",
+			"empty": "Keine passenden Optionen",
+			"reset": "Filter zurücksetzen",
+			"button": "Filter"
+		},
+		"loadingMore": "Weitere Zeilen werden geladen…",
+		"view": {
+			"title": "Ansicht",
+			"columns": "Spalten",
+			"density": "Zeilendichte",
+			"comfortable": "Standard",
+			"compact": "Kompakt"
+		},
+		"resize": "Breite von {column} ändern",
+		"loaded": "{count} Zeilen geladen",
+		"clearSelection": "Auswahl aufheben ({count})",
+		"details": {
+			"title": "Zeilendetails",
+			"description": "Details zur ausgewählten Zeile.",
+			"previous": "Vorherige Zeile",
+			"next": "Nächste Zeile"
+		}
 	}
 }

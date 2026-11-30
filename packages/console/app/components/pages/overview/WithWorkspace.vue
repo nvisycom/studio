@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import {
-	ArrowRight,
 	Check,
-	CircleSlash,
 	ClipboardCheck,
 	Clock,
 	EyeOff,
@@ -10,100 +8,181 @@ import {
 	Link2,
 	Loader2,
 	Mail,
-	Play,
+	MessageSquareWarning,
 	ScanSearch,
 	Settings2,
 	ShieldCheck,
-	Upload,
 	Users,
 	Webhook as WebhookIcon,
 	X,
 } from "@lucide/vue";
-import type { DetectionStatus } from "@nvisy/sdk/datatypes";
-import {
-	Card,
-	CardContent,
-	CardHeader,
-	CardTitle,
-} from "#console/components/ui/card";
+import type { DetectionStatus, WorkspaceReview } from "@nvisy/sdk/datatypes";
+import type { Component } from "vue";
 import { EntityAvatar } from "#console/components/avatar";
+import MetricBlock from "#console/components/pages/analytics/MetricBlock.vue";
 import { ActivityIcon } from "#console/components/shared";
-import { personLabel } from "#console/utils/naming";
-import { getFileIcon, getFileIconForExtension } from "#console/utils/file";
+import { Skeleton } from "#console/components/ui/skeleton";
 import { activityContent } from "#console/utils/activities";
-import OverviewStats from "./OverviewStats.vue";
+import { relativeDelta } from "#console/utils/analytics";
+import { getFileIcon, getFileIconForExtension } from "#console/utils/file";
+import { personLabel } from "#console/utils/naming";
+import OverviewList from "./OverviewList.vue";
 
+/**
+ * The workspace home: what needs you, then what happened. A metric strip of
+ * headline numbers (each opening the list behind it), the reviews waiting on
+ * you, recent detections and documents, and the activity feed.
+ *
+ * A local (folder) workspace has no server analytics, reviews, or activity, so
+ * it shows only its detections and documents.
+ */
 const { t } = useI18n();
 const { wLink } = useWorkspaceLink();
 const { relativeTime } = useRelativeTime();
 const { resolveAvatarUrl } = useAvatarUrl();
-const { documents } = useDocuments();
-const { activities } = useActivities({ pageSize: 8 });
-const { detections } = useDetections();
+const { currentWorkspaceIsLocal: isLocal } = useWorkspaces();
+const { accountId } = useAccount();
 
-// Each activity carries a typed, optional payload; the client localizes it via
-// `activityContent`. Map the resulting category to an icon here.
-const ACTIVITY_ICON: Record<string, Component> = {
-	workspace: Settings2,
-	member: Users,
-	invite: Mail,
-	connection: Link2,
-	webhook: WebhookIcon,
-	file: FileText,
-	detection: ScanSearch,
-	redaction: EyeOff,
-	policy: ShieldCheck,
-};
-function activityIcon(category: string): Component {
-	return ACTIVITY_ICON[category] ?? Settings2;
-}
+const { analytics, isLoading: isLoadingAnalytics } = useAnalytics();
+const trend = useDetectionTrend("30d");
+const { documents, isLoading: isLoadingDocuments } = useDocuments({
+	pageSize: 5,
+});
+const { detections, isLoading: isLoadingDetections } = useDetections();
+const { activities, isLoading: isLoadingActivities } = useActivities({
+	pageSize: 8,
+});
 
-// View-models for the recent-activity list. Activities whose payload didn't
-// decode (undefined) carry no localizable copy, so we drop them.
-// Cap at 5 like the recent files/detections cards. We fetch a few extra (pageSize: 8)
-// so undecoded payloads (dropped below) still leave enough to fill 5.
-const recentActivities = computed(() =>
-	(activities.value ?? [])
-		.flatMap((activity) => {
-			if (!activity.payload) return [];
-			const c = activityContent(activity.payload);
-			return [
-				{
-					id: activity.id,
-					icon: activityIcon(c.category),
-					action: c.action,
-					text: t(c.messageKey, c.params),
-					performedBy: activity.performedBy,
-					createdAt: activity.createdAt,
-				},
-			];
-		})
-		.slice(0, 5),
+// ── Needs your attention ────────────────────────────────────────────────────
+// Reviews assigned to you that still need your approval, and your own reviews
+// a reviewer sent back with changes requested.
+const {
+	reviews: assigned,
+	isLoading: isLoadingAssigned,
+	hasMore: assignedHasMore,
+	loadMore: loadMoreAssigned,
+	isLoadingMore: isLoadingMoreAssigned,
+} = useReviews(
+	computed(() =>
+		accountId.value ? { assignee: accountId.value, limit: 50 } : undefined,
+	),
+);
+const {
+	reviews: authored,
+	isLoading: isLoadingAuthored,
+	hasMore: authoredHasMore,
+	loadMore: loadMoreAuthored,
+	isLoadingMore: isLoadingMoreAuthored,
+} = useReviews(
+	computed(() =>
+		accountId.value
+			? {
+					author: accountId.value,
+					reviewStatus: "changes_requested",
+					limit: 50,
+				}
+			: undefined,
+	),
 );
 
-const recentDocuments = computed(() => (documents.value ?? []).slice(0, 5));
+// The list can't filter "awaiting my approval" server-side, so read every page:
+// the count and the empty state must cover all of them, not just the first.
+watchEffect(() => {
+	if (assignedHasMore.value && !isLoadingMoreAssigned.value) loadMoreAssigned();
+	if (authoredHasMore.value && !isLoadingMoreAuthored.value) loadMoreAuthored();
+});
 
-// Most-recent detections, newest first. Each is shown by the document
-// it analyzes (mirroring the Recent files card): a file-icon tile carrying a
-// small status badge in its corner, when it ran as secondary detail, and the
-// account that triggered it.
+// Pending until both lists are fully read the first time; later background
+// refetches keep showing the last result instead of flashing the skeleton.
+const attentionBusy = computed(
+	() =>
+		!accountId.value ||
+		isLoadingAssigned.value ||
+		isLoadingAuthored.value ||
+		assignedHasMore.value ||
+		authoredHasMore.value,
+);
+const attentionSettled = ref(false);
+watch(
+	attentionBusy,
+	(busy) => {
+		if (!busy) attentionSettled.value = true;
+	},
+	{ immediate: true },
+);
+const isLoadingAttention = computed(
+	() => attentionBusy.value && !attentionSettled.value,
+);
+
+type AttentionReason = "approve" | "changes";
+interface AttentionItem {
+	review: WorkspaceReview;
+	reason: AttentionReason;
+}
+
+const awaitingApproval = computed(() => {
+	const me = accountId.value;
+	if (!me) return [];
+	return assigned.value.filter(
+		(r) =>
+			(r.reviewStatus === "in_review" ||
+				r.reviewStatus === "partially_approved") &&
+			r.assignees.some((a) => a.id === me) &&
+			!r.approvals.some((a) => a.accountId === me),
+	);
+});
+
+const attention = computed<AttentionItem[]>(() => {
+	const me = accountId.value;
+	if (!me) return [];
+	const items: AttentionItem[] = [
+		...awaitingApproval.value.map((review) => ({
+			review,
+			reason: "approve" as const,
+		})),
+		...authored.value
+			.filter(
+				(r) => r.reviewStatus === "changes_requested" && r.author.id === me,
+			)
+			.map((review) => ({ review, reason: "changes" as const })),
+	];
+	return items
+		.sort((a, b) => b.review.updatedAt.localeCompare(a.review.updatedAt))
+		.slice(0, 6);
+});
+
+const ATTENTION_ICON: Record<AttentionReason, Component> = {
+	approve: ClipboardCheck,
+	changes: MessageSquareWarning,
+};
+
+// ── Metric strip ────────────────────────────────────────────────────────────
+// Without a snapshot (the request failed) the numbers are unknown, not zero.
+const originalDocuments = computed(() =>
+	analytics.value
+		? (
+				analytics.value.storage.byKind.find((k) => k.kind === "original")
+					?.fileCount ?? 0
+			).toLocaleString()
+		: "—",
+);
+
+const isLoadingMetrics = computed(
+	() =>
+		(isLoadingAnalytics.value && !analytics.value) ||
+		(!trend.hasData.value && !trend.error.value),
+);
+
+// ── Recent detections, documents, activity ──────────────────────────────────
 const recentDetections = computed(() =>
 	[...(detections.value ?? [])]
 		.sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-		.slice(0, 5)
-		.map((detection) => ({
-			id: detection.id,
-			status: detection.status,
-			startedAt: detection.startedAt,
-			triggeredBy: detection.triggeredBy,
-			// The source document; fall back to the id when the name is absent.
-			fileName: detection.inputDocumentName || detection.inputDocumentId,
-		})),
+		.slice(0, 5),
 );
+const recentDocuments = computed(() => (documents.value ?? []).slice(0, 5));
 
-// Corner status glyph on the file tile. Restrained color: failure is
-// destructive, a complete detection reads as foreground, everything in-between
-// stays muted (no rainbow) in keeping with the monochrome system.
+// Restrained status color: failure is destructive, complete reads as
+// foreground, everything in between stays muted.
 const DETECTION_STATUS_ICON: Record<
 	DetectionStatus,
 	{ icon: Component; class: string; spin?: boolean }
@@ -114,288 +193,251 @@ const DETECTION_STATUS_ICON: Record<
 	failed: { icon: X, class: "text-destructive" },
 };
 
-// Quick actions (always available)
-const quickActions = [
-	{
-		title: t("overview.quickActions.uploadFiles.title"),
-		icon: Upload,
-		href: wLink("/documents"),
-	},
-	{
-		title: t("overview.quickActions.manageTeam.title"),
-		icon: Users,
-		href: wLink("/team"),
-	},
-	{
-		title: t("overview.quickActions.policies.title"),
-		icon: ShieldCheck,
-		href: wLink("/policies"),
-	},
-];
+const ACTIVITY_ICON: Record<string, Component> = {
+	workspace: Settings2,
+	member: Users,
+	invite: Mail,
+	connection: Link2,
+	webhook: WebhookIcon,
+	file: FileText,
+	detection: ScanSearch,
+	redaction: EyeOff,
+	policy: ShieldCheck,
+	provider: Settings2,
+	review: ClipboardCheck,
+};
+
+// Activities whose payload didn't decode carry no localizable copy, so they're
+// dropped; a few extra are fetched so the list still fills.
+const recentActivities = computed(() =>
+	(activities.value ?? [])
+		.flatMap((activity) => {
+			if (!activity.payload) return [];
+			const c = activityContent(activity.payload);
+			return [
+				{
+					id: activity.id,
+					icon: ACTIVITY_ICON[c.category] ?? Settings2,
+					action: c.action,
+					text: t(c.messageKey, c.params),
+					performedBy: activity.performedBy,
+					createdAt: activity.createdAt,
+				},
+			];
+		})
+		.slice(0, 6),
+);
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8">
-    <!-- Workspace stat totals (detections, storage). -->
-    <OverviewStats />
-
-    <!-- Recent activity -->
-    <div class="grid gap-6">
-      <Card class="rounded-xl border-border/50 py-0 pt-6">
-        <CardHeader>
-          <div class="flex items-start justify-between">
-            <CardTitle
-              class="text-xs font-medium uppercase tracking-wide text-muted-foreground"
-            >
-              {{ t("overview.sections.recentActivity") }}
-            </CardTitle>
-            <NuxtLink
-              v-if="recentActivities.length"
-              :to="wLink('/analytics/logs')"
-              class="text-xs text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {{ t("overview.sections.viewAll") }}
-            </NuxtLink>
-          </div>
-        </CardHeader>
-        <CardContent class="pb-6">
-          <div v-if="recentActivities.length" class="-my-1 flex flex-col">
-            <div
-              v-for="activity in recentActivities"
-              :key="activity.id"
-              class="flex min-h-14 items-center gap-3 py-2.5"
-            >
-              <ActivityIcon :icon="activity.icon" :action="activity.action" />
-              <p class="min-w-0 flex-1 truncate text-sm text-foreground">
-                {{ activity.text }}
-              </p>
-              <div class="flex min-w-0 shrink items-center gap-2">
-                <EntityAvatar
-                  size="sm"
-                  class="shrink-0"
-                  :name="personLabel(activity.performedBy)"
-                  :src="resolveAvatarUrl(activity.performedBy.avatarUrl)"
-                />
-                <span class="truncate text-sm text-muted-foreground">
-                  {{ personLabel(activity.performedBy) }}
-                </span>
-              </div>
-              <span class="w-16 shrink-0 whitespace-nowrap text-right text-xs text-muted-foreground">
-                {{ relativeTime(activity.createdAt) }}
-              </span>
-            </div>
-          </div>
-          <div v-else class="py-10 text-center">
-            <div
-              class="mx-auto mb-4 flex size-10 items-center justify-center rounded-lg bg-muted/50"
-            >
-              <Settings2 class="size-5 text-muted-foreground" />
-            </div>
-            <p class="mb-1 text-sm text-foreground">
-              {{ t("overview.sections.empty.activity") }}
-            </p>
-            <p class="text-xs text-muted-foreground">
-              {{ t("overview.sections.empty.activityDescription") }}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
+  <div class="flex w-full flex-1 flex-col gap-5">
+    <!-- Headline numbers; each opens the list behind it. -->
+    <div v-if="!isLocal" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <template v-if="isLoadingMetrics">
+        <Skeleton v-for="i in 4" :key="i" class="h-[92px] rounded-xl" />
+      </template>
+      <template v-else>
+        <MetricBlock
+          :label="t('overview.metrics.detections')"
+          :value="
+            trend.hasData.value
+              ? trend.current.value.detections.toLocaleString()
+              : '—'
+          "
+          :delta="
+            relativeDelta(
+              trend.current.value.detections,
+              trend.previous.value.detections,
+              null,
+            )
+          "
+          :spark="trend.buckets.value.map((b) => b.detections)"
+          :to="wLink('/analytics')"
+        />
+        <MetricBlock
+          :label="t('overview.metrics.awaitingReview')"
+          :value="awaitingApproval.length.toLocaleString()"
+          :sub="t('overview.metrics.awaitingReviewSub')"
+          :to="wLink('/reviews')"
+        />
+        <MetricBlock
+          :label="t('overview.metrics.documents')"
+          :value="originalDocuments"
+          :to="wLink('/documents')"
+        />
+        <MetricBlock
+          :label="t('overview.metrics.storage')"
+          :value="analytics ? formatFileSize(analytics.storage.totalBytes) : '—'"
+          :sub="
+            analytics
+              ? t('overview.metrics.files', {
+                  count: analytics.storage.fileCount,
+                })
+              : undefined
+          "
+          :to="wLink('/analytics')"
+        />
+      </template>
     </div>
 
-    <!-- Recent files + recent detections -->
-    <div class="grid gap-6 lg:grid-cols-2">
-        <!-- Recent files -->
-        <Card class="rounded-xl border-border/50 py-0 pt-6">
-          <CardHeader>
-            <div class="flex items-start justify-between">
-              <CardTitle
-                class="text-xs font-medium uppercase tracking-wide text-muted-foreground"
-              >
-                {{ t("overview.sections.recentFiles") }}
-              </CardTitle>
-              <NuxtLink
-                v-if="recentDocuments.length"
-                :to="wLink('/documents')"
-                class="text-xs text-muted-foreground transition-colors hover:text-foreground"
-              >
-                {{ t("overview.sections.viewAll") }}
-              </NuxtLink>
-            </div>
-          </CardHeader>
-          <CardContent class="pb-6">
-            <div v-if="recentDocuments.length" class="-my-1 flex flex-col">
-              <NuxtLink
-                v-for="file in recentDocuments"
-                :key="file.id"
-                :to="wLink('/documents')"
-                class="group flex min-h-14 items-center gap-3 py-2.5"
-              >
-                <div
-                  class="flex size-8 shrink-0 items-center justify-center rounded-md border border-border/60 bg-muted/40 text-muted-foreground"
-                >
-                  <component
-                    :is="getFileIconForExtension(file.extension)"
-                    :size="16"
-                    :stroke-width="1.75"
-                  />
-                </div>
-                <p class="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                  {{ file.displayName }}
-                </p>
-                <div class="flex min-w-0 shrink items-center gap-2">
-                  <EntityAvatar
-                    size="sm"
-                    class="shrink-0"
-                    :name="personLabel(file.uploadedBy)"
-                    :src="resolveAvatarUrl(file.uploadedBy.avatarUrl)"
-                  />
-                  <span class="truncate text-sm text-muted-foreground">
-                    {{ personLabel(file.uploadedBy) }}
-                  </span>
-                </div>
-                <span class="w-16 shrink-0 whitespace-nowrap text-right text-xs text-muted-foreground">
-                  {{ relativeTime(file.createdAt) }}
-                </span>
-              </NuxtLink>
-            </div>
-            <div v-else class="py-10 text-center">
-              <div
-                class="mx-auto mb-4 flex size-10 items-center justify-center rounded-lg bg-muted/50"
-              >
-                <FileText class="size-5 text-muted-foreground" />
-              </div>
-              <p class="mb-1 text-sm text-foreground">
-                {{ t("overview.sections.empty.files") }}
-              </p>
-              <p class="text-xs text-muted-foreground">
-                {{ t("overview.sections.empty.filesDescription") }}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <!-- Recent detections -->
-        <Card class="rounded-xl border-border/50 py-0 pt-6">
-          <CardHeader>
-            <div class="flex items-start justify-between">
-              <CardTitle
-                class="text-xs font-medium uppercase tracking-wide text-muted-foreground"
-              >
-                {{ t("overview.sections.recentDetections") }}
-              </CardTitle>
-              <NuxtLink
-                v-if="recentDetections.length"
-                :to="wLink('/detections')"
-                class="text-xs text-muted-foreground transition-colors hover:text-foreground"
-              >
-                {{ t("overview.sections.viewAll") }}
-              </NuxtLink>
-            </div>
-          </CardHeader>
-          <CardContent class="pb-6">
-            <div v-if="recentDetections.length" class="-my-1 flex flex-col">
-              <NuxtLink
-                v-for="detection in recentDetections"
-                :key="detection.id"
-                :to="wLink('/detections')"
-                class="flex min-h-14 items-center gap-3 py-2.5"
-              >
-                <div class="relative shrink-0">
-                  <div
-                    class="flex size-8 items-center justify-center rounded-md border border-border/60 bg-muted/40 text-muted-foreground"
-                  >
-                    <component
-                      :is="getFileIcon(detection.fileName)"
-                      :size="16"
-                      :stroke-width="1.75"
-                    />
-                  </div>
-                  <span
-                    :title="t(`detections.detectionStatus.${detection.status}`)"
-                    class="absolute -bottom-1 -right-1 flex size-[18px] items-center justify-center rounded-full border border-border bg-background ring-2 ring-background"
-                  >
-                    <component
-                      :is="DETECTION_STATUS_ICON[detection.status].icon"
-                      :size="11"
-                      :stroke-width="2.5"
-                      :class="[
-                        DETECTION_STATUS_ICON[detection.status].class,
-                        DETECTION_STATUS_ICON[detection.status].spin && 'animate-spin',
-                      ]"
-                    />
-                  </span>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <p class="truncate text-sm font-medium text-foreground">
-                    {{ detection.fileName }}
-                  </p>
-                  <p class="truncate text-xs text-muted-foreground">
-                    {{ relativeTime(detection.startedAt) }}
-                  </p>
-                </div>
-                <div class="flex min-w-0 shrink items-center gap-2">
-                  <EntityAvatar
-                    size="sm"
-                    class="shrink-0"
-                    :name="personLabel(detection.triggeredBy)"
-                    :src="resolveAvatarUrl(detection.triggeredBy.avatarUrl)"
-                  />
-                  <span class="truncate text-sm text-muted-foreground">
-                    {{ personLabel(detection.triggeredBy) }}
-                  </span>
-                </div>
-                <!-- Fixed width + right-aligned so a shorter time ("3h ago")
-                     doesn't let the avatar/name drift right of a longer one. -->
-                <span class="w-16 shrink-0 whitespace-nowrap text-right text-xs text-muted-foreground">
-                  {{ relativeTime(detection.startedAt) }}
-                </span>
-              </NuxtLink>
-            </div>
-            <div v-else class="py-10 text-center">
-              <div
-                class="mx-auto mb-4 flex size-10 items-center justify-center rounded-lg bg-muted/50"
-              >
-                <Play class="size-5 text-muted-foreground" />
-              </div>
-              <p class="mb-1 text-sm text-foreground">
-                {{ t("overview.sections.empty.detections") }}
-              </p>
-              <p class="text-xs text-muted-foreground">
-                {{ t("overview.sections.empty.detectionsDescription") }}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-    <!-- Quick actions -->
-    <div>
-      <h3
-        class="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground"
-      >
-        {{ t("overview.quickActions.title") }}
-      </h3>
-      <div class="grid gap-3 sm:grid-cols-3">
-        <NuxtLink
-          v-for="action in quickActions"
-          :key="action.title"
-          :to="action.href"
-          class="group flex items-center gap-3 rounded-lg border border-border/50 p-3 transition-colors hover:border-border hover:bg-muted/30"
+    <div class="grid items-start gap-5" :class="!isLocal && 'lg:grid-cols-3'">
+      <div class="flex flex-col gap-5" :class="!isLocal && 'lg:col-span-2'">
+        <!-- Reviews waiting on you. -->
+        <OverviewList
+          v-if="!isLocal"
+          :title="t('overview.attention.title')"
+          :count="attention.length"
+          :view-all-to="wLink('/reviews')"
+          :is-empty="!attention.length"
+          :is-loading="isLoadingAttention"
+          :empty-text="t('overview.attention.empty')"
         >
-          <div
-            class="rounded-md bg-muted/50 p-2 transition-colors group-hover:bg-muted"
-          >
-            <component :is="action.icon" class="size-4 text-muted-foreground" />
-          </div>
-          <p class="flex-1 text-sm font-medium text-foreground">
-            {{ action.title }}
-          </p>
-          <ArrowRight
-            class="size-4 -translate-x-2 text-muted-foreground/50 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100"
-          />
-        </NuxtLink>
+          <li v-for="item in attention" :key="item.review.id">
+            <NuxtLink
+              :to="wLink(`/reviews/${item.review.id}`)"
+              class="flex h-11 items-center gap-3 px-4 text-sm transition-colors hover:bg-muted/30"
+            >
+              <component
+                :is="ATTENTION_ICON[item.reason]"
+                :size="16"
+                class="shrink-0 text-muted-foreground"
+              />
+              <span class="min-w-0 flex-1 truncate text-foreground">
+                {{ item.review.displayName }}
+              </span>
+              <span class="hidden shrink-0 text-xs text-muted-foreground sm:inline">
+                {{ t(`overview.attention.reason.${item.reason}`) }}
+              </span>
+              <span
+                class="w-16 shrink-0 text-right text-xs text-muted-foreground"
+              >
+                {{ relativeTime(item.review.updatedAt) }}
+              </span>
+            </NuxtLink>
+          </li>
+        </OverviewList>
+
+        <OverviewList
+          :title="t('overview.recentDetections.title')"
+          :view-all-to="wLink('/detections')"
+          :is-empty="!recentDetections.length"
+          :is-loading="isLoadingDetections && !detections?.length"
+          :empty-text="t('overview.recentDetections.empty')"
+          :empty-action="{
+            label: t('overview.recentDetections.action'),
+            to: wLink('/studio'),
+          }"
+        >
+          <li v-for="detection in recentDetections" :key="detection.id">
+            <NuxtLink
+              :to="wLink('/detections')"
+              class="flex h-11 items-center gap-3 px-4 text-sm transition-colors hover:bg-muted/30"
+            >
+              <component
+                :is="DETECTION_STATUS_ICON[detection.status].icon"
+                :size="16"
+                :title="t(`detections.detectionStatus.${detection.status}`)"
+                class="shrink-0"
+                :class="[
+                  DETECTION_STATUS_ICON[detection.status].class,
+                  DETECTION_STATUS_ICON[detection.status].spin && 'animate-spin',
+                ]"
+              />
+              <component
+                :is="
+                  getFileIcon(
+                    detection.inputDocumentName || detection.inputDocumentId,
+                  )
+                "
+                :size="14"
+                class="shrink-0 text-muted-foreground"
+              />
+              <span class="min-w-0 flex-1 truncate text-foreground">
+                {{ detection.inputDocumentName || detection.inputDocumentId }}
+              </span>
+              <EntityAvatar
+                v-if="!isLocal"
+                size="sm"
+                class="shrink-0"
+                :name="personLabel(detection.triggeredBy)"
+                :src="resolveAvatarUrl(detection.triggeredBy.avatarUrl)"
+              />
+              <span
+                class="w-16 shrink-0 text-right text-xs text-muted-foreground"
+              >
+                {{ relativeTime(detection.startedAt) }}
+              </span>
+            </NuxtLink>
+          </li>
+        </OverviewList>
+
+        <OverviewList
+          :title="t('overview.recentDocuments.title')"
+          :view-all-to="wLink('/documents')"
+          :is-empty="!recentDocuments.length"
+          :is-loading="isLoadingDocuments && !recentDocuments.length"
+          :empty-text="t('overview.recentDocuments.empty')"
+          :empty-action="{
+            label: t('overview.recentDocuments.action'),
+            to: wLink('/documents'),
+          }"
+        >
+          <li v-for="file in recentDocuments" :key="file.id">
+            <NuxtLink
+              :to="wLink('/documents')"
+              class="flex h-11 items-center gap-3 px-4 text-sm transition-colors hover:bg-muted/30"
+            >
+              <component
+                :is="getFileIconForExtension(file.extension)"
+                :size="16"
+                class="shrink-0 text-muted-foreground"
+              />
+              <span class="min-w-0 flex-1 truncate text-foreground">
+                {{ file.displayName }}
+              </span>
+              <EntityAvatar
+                v-if="!isLocal"
+                size="sm"
+                class="shrink-0"
+                :name="personLabel(file.uploadedBy)"
+                :src="resolveAvatarUrl(file.uploadedBy.avatarUrl)"
+              />
+              <span
+                class="w-16 shrink-0 text-right text-xs text-muted-foreground"
+              >
+                {{ relativeTime(file.createdAt) }}
+              </span>
+            </NuxtLink>
+          </li>
+        </OverviewList>
       </div>
+
+      <!-- What happened in the workspace. -->
+      <OverviewList
+        v-if="!isLocal"
+        :title="t('overview.activity.title')"
+        :view-all-to="wLink('/analytics/logs')"
+        :is-empty="!recentActivities.length"
+        :is-loading="isLoadingActivities && !activities?.length"
+        :empty-text="t('overview.activity.empty')"
+      >
+        <li
+          v-for="activity in recentActivities"
+          :key="activity.id"
+          class="flex gap-3 px-4 py-3"
+        >
+          <ActivityIcon :icon="activity.icon" :action="activity.action" />
+          <div class="min-w-0 flex-1">
+            <p class="line-clamp-2 text-sm text-foreground">
+              {{ activity.text }}
+            </p>
+            <p class="mt-0.5 truncate text-xs text-muted-foreground">
+              {{ personLabel(activity.performedBy) }} ·
+              {{ relativeTime(activity.createdAt) }}
+            </p>
+          </div>
+        </li>
+      </OverviewList>
     </div>
   </div>
 </template>

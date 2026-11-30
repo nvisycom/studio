@@ -22,6 +22,52 @@ export interface CredentialField {
 	multiline?: boolean;
 	/** Mask the input (secrets). */
 	secret?: boolean;
+	/**
+	 * Render as a select over these choices instead of a text input. Each label
+	 * resolves under the same prefix as field labels.
+	 */
+	options?: { value: string; labelKey: string }[];
+	/** The value a select field takes before the user picks one. */
+	default?: string;
+	/**
+	 * Show (and validate) this field only while another field holds `value`, for
+	 * credentials that are one of several shapes (e.g. Azure key vs. SAS token).
+	 */
+	showWhen?: { key: string; value: string };
+}
+
+/** A field's current value, falling back to its default. */
+export function credentialValue(
+	field: CredentialField,
+	values: Record<string, string>,
+): string | undefined {
+	return values[field.key] ?? field.default;
+}
+
+/** The fields to render and validate for the current values. */
+export function visibleCredentialFields(
+	fields: CredentialField[],
+	values: Record<string, string>,
+): CredentialField[] {
+	return fields.filter((field) => {
+		if (!field.showWhen) return true;
+		const { key, value } = field.showWhen;
+		const controller = fields.find((f) => f.key === key);
+		const current = controller
+			? credentialValue(controller, values)
+			: values[key];
+		return current === value;
+	});
+}
+
+/** Whether every visible required field has a value. */
+export function credentialsComplete(
+	fields: CredentialField[],
+	values: Record<string, string>,
+): boolean {
+	return visibleCredentialFields(fields, values).every(
+		(f) => !f.required || !!credentialValue(f, values)?.trim(),
+	);
 }
 
 /** Icon path for a provider tag (LLM, storage, or file service), or null. */
