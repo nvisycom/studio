@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import type { WorkspaceDetection, DetectionStatus } from "@nvisy/sdk/datatypes";
+import type {
+	WorkspaceDetectionSummary,
+	DetectionStatus,
+} from "@nvisy/sdk/datatypes";
 import type { DetectionsFilter } from "#console/composables/studio/useDetections";
 import {
 	History,
@@ -32,9 +35,9 @@ const { resolveAvatarUrl } = useAvatarUrl();
 const { openDocument } = useStudioDocuments();
 
 // Detection-detail sheet: opened from a row click or the "See details" action.
-const detailDetection = ref<WorkspaceDetection | null>(null);
+const detailDetection = ref<WorkspaceDetectionSummary | null>(null);
 const isDetailOpen = ref(false);
-function openDetails(detection: WorkspaceDetection) {
+function openDetails(detection: WorkspaceDetectionSummary) {
 	detailDetection.value = detection;
 	isDetailOpen.value = true;
 }
@@ -119,8 +122,18 @@ definePageMeta({
 });
 
 // Filters are applied server-side via listDetections (status, document, policy).
+// `?status=` seeds the status filter, so analytics can link straight to e.g.
+// the failed detections.
 const ALL = "all";
-const statusFilter = ref<DetectionStatus | typeof ALL>(ALL);
+const DETECTION_STATUSES: DetectionStatus[] = [
+	"pending",
+	"executing",
+	"complete",
+	"failed",
+];
+const route = useRoute();
+const initialStatus = DETECTION_STATUSES.find((s) => s === route.query.status);
+const statusFilter = ref<DetectionStatus | typeof ALL>(initialStatus ?? ALL);
 const fileFilter = ref<string | null>(null);
 
 const detectionsFilter = computed<DetectionsFilter>(() => ({
@@ -130,13 +143,6 @@ const detectionsFilter = computed<DetectionsFilter>(() => ({
 
 const { detections, isLoading, downloadAudit } =
 	useDetections(detectionsFilter);
-
-const DETECTION_STATUSES: DetectionStatus[] = [
-	"pending",
-	"executing",
-	"complete",
-	"failed",
-];
 
 // The API filters; we only ensure newest-first ordering.
 const sortedDetections = computed(() =>

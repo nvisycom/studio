@@ -17,7 +17,7 @@ const hasWorkspace = computed(() => !!currentWorkspaceSlug.value);
 
 <template>
   <div class="flex flex-1 flex-col gap-6 p-4 pt-4 pb-6">
-    <div class="max-w-7xl mx-auto w-full">
+    <div class="mx-auto w-full max-w-6xl">
       <WithoutWorkspace v-if="!hasWorkspace" />
       <WithWorkspace v-else />
     </div>

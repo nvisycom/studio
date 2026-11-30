@@ -90,8 +90,8 @@ export function useSectionTabs() {
 			to: "/detections",
 		},
 		{
-			value: "overview",
-			label: t("header.tabs.observability.overview"),
+			value: "analytics",
+			label: t("header.tabs.observability.analytics"),
 			icon: BarChart3,
 			to: "/analytics",
 		},

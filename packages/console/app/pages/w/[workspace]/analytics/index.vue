@@ -1,24 +1,29 @@
 <script setup lang="ts">
-import { Play, Database, Cpu, AlertTriangle, Timer } from "@lucide/vue";
-import type { AreaChartSpec } from "#console/components/pages/analytics/charts";
+import { AlertTriangle, BarChart3, ScanSearch, Upload } from "@lucide/vue";
 import type { BreakdownRow } from "#console/components/pages/analytics/AnalyticsBreakdown.vue";
-import DetectionActivityGrid from "#console/components/pages/analytics/DetectionActivityGrid.vue";
 import AnalyticsBreakdown from "#console/components/pages/analytics/AnalyticsBreakdown.vue";
-import AnalyticsAreaChart from "#console/components/pages/analytics/AnalyticsAreaChartLazy.vue";
-import {
-	Card,
-	CardContent,
-	CardHeader,
-	CardTitle,
-} from "#console/components/ui/card";
+import MetricBlock from "#console/components/pages/analytics/MetricBlock.vue";
+import TrendChart from "#console/components/pages/analytics/TrendChartLazy.vue";
+import { EmptyState } from "#console/components/shared";
+import { Button } from "#console/components/ui/button";
+import { Skeleton } from "#console/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "#console/components/ui/tabs";
 import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
+import {
+	ANALYTICS_RANGES,
+	type AnalyticsRange,
+	type PeriodTotals,
+	pointDelta,
+	relativeDelta,
+} from "#console/utils/analytics";
 
 definePageMeta({
 	pageCategory: "header.category.analytics",
 	hideCategory: true,
 });
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const { wLink } = useWorkspaceLink();
 
 // Server-only: hidden from the nav for a local workspace; redirect out if its
 // route is reached directly (bookmark / command menu) while local.
@@ -26,116 +31,119 @@ useServerOnlyPage();
 const sectionTabs = useSectionTabs();
 useHead({ title: () => t("analytics.overview.title") });
 
-const { analytics, isLoading, timeSeries, isLoadingTimeSeries } =
-	useAnalytics();
+// The range lives in the URL (`?range=30d`), so a view can be shared or reloaded.
+const route = useRoute();
+const router = useRouter();
+const range = ref<AnalyticsRange>(
+	ANALYTICS_RANGES.find((r) => r === route.query.range) ?? "30d",
+);
+watch(range, (next) =>
+	router.replace({ query: { ...route.query, range: next } }),
+);
 
-// Usage is metered per-unit (`tokensTotal`, `tokensInput`, `seconds`, …), and the
-// server includes only meters that were actually reported — an absent meter means
-// zero. Read one by name, defaulting to 0.
-function meter(meters: Record<string, number>, name: string): number {
-	return meters[name] ?? 0;
-}
+const { analytics, isLoading } = useAnalytics();
+const trend = useDetectionTrend(range);
 
-// ── KPI tiles: detection health + storage + usage, from the snapshot ────────
-const kpis = computed(() => {
-	const a = analytics.value;
-	if (!a) return [];
-	const errorRate =
-		a.detections.errorRate === undefined
-			? t("analytics.kpis.noSignal")
-			: t("analytics.kpis.errorRate", {
-					percent: (a.detections.errorRate * 100).toFixed(1),
-				});
-	const avg =
-		a.detections.avgDurationMs === undefined
-			? t("analytics.kpis.noSignal")
-			: t("analytics.kpis.avgDuration", {
-					duration: formatDurationMs(a.detections.avgDurationMs),
-				});
-	// p95 (tail latency) only when a detection has completed.
-	const p95 =
-		a.detections.p95DurationMs === undefined
-			? null
-			: t("analytics.kpis.p95Duration", {
-					duration: formatDurationMs(a.detections.p95DurationMs),
-				});
+// ── Measures: what a metric block shows and the chart plots ────────────────
+type Measure = "detections" | "errorRate" | "avgDuration";
+const measure = ref<Measure>("detections");
+
+const percent = (v: number) => `${(v * 100).toFixed(1)}%`;
+const count = (v: number) => Math.round(v).toLocaleString();
+
+const MEASURES: Record<
+	Measure,
+	{
+		kind: "bar" | "line";
+		of: (p: PeriodTotals) => number | undefined;
+		format: (v: number) => string;
+	}
+> = {
+	detections: { kind: "bar", of: (p) => p.detections, format: count },
+	errorRate: { kind: "line", of: (p) => p.errorRate, format: percent },
+	avgDuration: {
+		kind: "line",
+		of: (p) => p.avgDurationMs,
+		format: formatDurationMs,
+	},
+};
+
+const measureLabel = (m: Measure) => t(`analytics.metrics.${m}`);
+
+const metrics = computed(() => {
+	const cur = trend.current.value;
+	const prev = trend.previous.value;
+	const spark = (m: Measure) =>
+		trend.buckets.value.map((b) => MEASURES[m].of(b) ?? null);
+	const show = (m: Measure, v: number | undefined) =>
+		v === undefined ? "—" : MEASURES[m].format(v);
+	const p95 = analytics.value?.detections.p95DurationMs;
 	return [
 		{
-			key: "detections",
-			icon: Play,
-			label: t("analytics.kpis.detections"),
-			value: a.detections.total.toLocaleString(),
-			sub: [errorRate, avg, p95].filter(Boolean).join(" · "),
+			key: "detections" as const,
+			value: show("detections", cur.detections),
+			delta: relativeDelta(cur.detections, prev.detections, null),
+			spark: spark("detections"),
+			sub: undefined,
 		},
 		{
-			key: "storage",
-			icon: Database,
-			label: t("analytics.kpis.storage"),
-			value: formatFileSize(a.storage.totalBytes),
-			sub: t("analytics.kpis.files", { count: a.storage.fileCount }),
+			key: "errorRate" as const,
+			value: show("errorRate", cur.errorRate),
+			delta: pointDelta(
+				cur.errorRate,
+				prev.errorRate,
+				false,
+				t("analytics.metrics.points"),
+			),
+			spark: spark("errorRate"),
+			sub: undefined,
 		},
 		{
-			key: "usage",
-			icon: Cpu,
-			label: t("analytics.kpis.usage"),
-			value: t("analytics.kpis.tokens", {
-				count: meter(a.usage.meters, "tokensTotal").toLocaleString(),
-			}),
-			sub: t("analytics.kpis.tokenSplit", {
-				input: meter(a.usage.meters, "tokensInput").toLocaleString(),
-				output: meter(a.usage.meters, "tokensOutput").toLocaleString(),
-			}),
+			key: "avgDuration" as const,
+			value: show("avgDuration", cur.avgDurationMs),
+			delta: relativeDelta(cur.avgDurationMs, prev.avgDurationMs, false),
+			spark: spark("avgDuration"),
+			sub:
+				p95 === undefined
+					? undefined
+					: t("analytics.metrics.p95", { duration: formatDurationMs(p95) }),
 		},
 	];
 });
 
-// ── Trend charts: real daily time-series -> AreaChartSpec ───────────────────
-// Duration is charted in seconds and error rate as a percentage, so the axes
-// read naturally; days without a completed detection contribute 0.
-const trendData = computed(() =>
-	(timeSeries.value?.points ?? []).map((p) => ({
-		date: new Date(p.date),
-		detections: p.detections,
-		errorPct: (p.errorRate ?? 0) * 100,
-		avgSeconds: (p.avgDurationMs ?? 0) / 1000,
+// ── Chart ───────────────────────────────────────────────────────────────────
+const chartPoints = computed(() =>
+	trend.buckets.value.map((b) => ({
+		start: b.start,
+		value: MEASURES[measure.value].of(b) ?? null,
 	})),
 );
-
-function trendSpec(
-	key: string,
-	label: string,
-	color: string,
-	icon: typeof Play,
-): AreaChartSpec {
-	return { series: [{ key, label, color, icon }], data: trendData.value };
-}
-
-const detectionsTrend = computed(() =>
-	trendSpec(
-		"detections",
-		t("analytics.trends.detections"),
-		"var(--chart-1)",
-		Play,
-	),
-);
-const errorTrend = computed(() =>
-	trendSpec(
-		"errorPct",
-		t("analytics.trends.errorRate"),
-		"var(--chart-5)",
-		AlertTriangle,
-	),
-);
-const durationTrend = computed(() =>
-	trendSpec(
-		"avgSeconds",
-		t("analytics.trends.avgDuration"),
-		"var(--chart-3)",
-		Timer,
-	),
+const chartHasData = computed(() =>
+	chartPoints.value.some((p) => (p.value ?? 0) > 0),
 );
 
-// ── Breakdown cards: detections-by-status, storage-by-kind, usage-by-model ──
+const fmt = (opts: Intl.DateTimeFormatOptions) =>
+	new Intl.DateTimeFormat(locale.value, opts);
+const tickLabel = (start: Date) =>
+	trend.bucket.value === "month"
+		? fmt({ month: "short" }).format(start)
+		: fmt({ month: "short", day: "numeric" }).format(start);
+const bucketLabel = (start: Date) => {
+	switch (trend.bucket.value) {
+		case "month":
+			return fmt({ month: "long", year: "numeric" }).format(start);
+		case "week":
+			return t("analytics.chart.weekOf", {
+				date: fmt({ month: "short", day: "numeric" }).format(start),
+			});
+		default:
+			return fmt({ weekday: "short", month: "short", day: "numeric" }).format(
+				start,
+			);
+	}
+};
+
+// ── Breakdowns (all time; the snapshot isn't range-scoped) ─────────────────
 function toRows<T>(
 	items: T[],
 	spec: {
@@ -144,17 +152,20 @@ function toRows<T>(
 		format: (i: T) => string;
 		keyOf: (i: T) => string;
 		sub?: (i: T) => string;
+		to?: (i: T) => string;
 	},
 ): BreakdownRow[] {
 	const total = items.reduce((s, i) => s + spec.value(i), 0);
 	return items
 		.filter((i) => spec.value(i) > 0)
+		.sort((a, b) => spec.value(b) - spec.value(a))
 		.map((i) => ({
 			key: spec.keyOf(i),
 			label: spec.label(i),
 			value: spec.format(i),
 			sub: spec.sub?.(i),
 			fraction: total > 0 ? spec.value(i) / total : 0,
+			to: spec.to?.(i),
 		}));
 }
 
@@ -164,6 +175,7 @@ const detectionsByStatus = computed<BreakdownRow[]>(() =>
 		label: (e) => t(`detections.detectionStatus.${e.status}`),
 		format: (e) => e.count.toLocaleString(),
 		keyOf: (e) => e.status,
+		to: (e) => wLink(`/detections?status=${e.status}`),
 	}),
 );
 
@@ -173,181 +185,170 @@ const storageByKind = computed<BreakdownRow[]>(() =>
 		label: (e) => t(`documents.kind.${e.kind}`),
 		format: (e) => formatFileSize(e.totalBytes),
 		keyOf: (e) => e.kind,
-		sub: (e) => t("analytics.kpis.files", { count: e.fileCount }),
+		sub: (e) => t("analytics.metrics.files", { count: e.fileCount }),
 	}),
 );
 
-const usageByModel = computed<BreakdownRow[]>(() =>
-	toRows(analytics.value?.usage.byModel ?? [], {
-		value: (e) => meter(e.meters, "tokensTotal"),
-		label: (e) => e.model,
-		format: (e) =>
-			t("analytics.kpis.tokens", {
-				count: meter(e.meters, "tokensTotal").toLocaleString(),
-			}),
-		keyOf: (e) => e.model,
-		sub: (e) =>
-			t("analytics.kpis.tokenSplit", {
-				input: meter(e.meters, "tokensInput").toLocaleString(),
-				output: meter(e.meters, "tokensOutput").toLocaleString(),
-			}),
-	}),
+// A workspace that has never run a detection or stored a file gets one empty
+// state instead of a page of empty charts.
+const isEmpty = computed(
+	() =>
+		!!analytics.value &&
+		analytics.value.detections.total === 0 &&
+		analytics.value.storage.fileCount === 0,
+);
+// Still fetching the first snapshot or the first range; a failed range request
+// shows the error instead of loading forever.
+const isLoadingFirst = computed(
+	() =>
+		(isLoading.value && !analytics.value) ||
+		(!trend.hasData.value && !trend.error.value),
 );
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-6 p-4 pt-4 pb-6">
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-6">
-      <!-- Section tabs in the app-header socket. -->
+  <div class="flex flex-1 flex-col p-4 pt-4 pb-6">
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-5">
       <HeaderSocket>
         <SectionTabs :tabs="sectionTabs.observability.value" />
       </HeaderSocket>
 
-      <!-- KPI tiles: the primary metric (detections) leads with the ink accent;
-           storage and usage sit alongside as quieter supporting figures. -->
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <template v-if="isLoading && !analytics">
-          <Card
-            v-for="i in 3"
-            :key="i"
-            class="flex h-[104px] items-center justify-center rounded-xl border-border/50 py-0"
-          >
-            <div
-              class="size-5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground"
-            />
-          </Card>
-        </template>
-        <Card
-          v-for="(kpi, i) in kpis"
-          v-else
-          :key="kpi.key"
-          class="rounded-xl border-border/50 px-4 py-3.5"
-          :class="i === 0 && 'bg-primary/[0.03] ring-1 ring-primary/10'"
-        >
-          <div class="flex items-center gap-2">
-            <div
-              class="flex size-6 shrink-0 items-center justify-center rounded-md"
-              :class="
-                i === 0
-                  ? 'bg-primary/10 text-primary'
-                  : 'border border-border/60 bg-muted/40 text-muted-foreground'
-              "
-            >
-              <component :is="kpi.icon" :size="14" :stroke-width="1.75" />
-            </div>
-            <p
-              class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
-            >
-              {{ kpi.label }}
-            </p>
-          </div>
-          <p
-            class="mt-2 font-mono text-2xl font-semibold leading-none tabular-nums text-foreground"
-          >
-            {{ kpi.value }}
-          </p>
-          <p class="mt-1.5 truncate text-xs text-muted-foreground">
-            {{ kpi.sub }}
-          </p>
-        </Card>
+      <!-- Range: drives the metrics and the chart; breakdowns are all time.
+           Nothing to range over while the workspace is empty. -->
+      <div
+        v-if="!isEmpty"
+        class="flex flex-wrap items-center justify-between gap-3"
+      >
+        <p class="text-sm text-muted-foreground">
+          {{
+            t("analytics.range.comparison", {
+              range: t(`analytics.range.${range}`),
+            })
+          }}
+        </p>
+        <Tabs v-model="range">
+          <TabsList>
+            <TabsTrigger v-for="r in ANALYTICS_RANGES" :key="r" :value="r">
+              {{ t(`analytics.range.short.${r}`) }}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
-      <!-- Activity -->
-      <section class="flex flex-col gap-3">
-        <h2 class="analytics-section-title">
-          {{ t("analytics.sections.activity") }}
-        </h2>
-        <DetectionActivityGrid
-          :time-series="timeSeries"
-          :is-loading="isLoadingTimeSeries"
-        />
-      </section>
-
-      <!-- Trends: detections lead as the hero chart; the rest are supporting. -->
-      <section class="flex flex-col gap-3">
-        <h2 class="analytics-section-title">
-          {{ t("analytics.sections.trends") }}
-        </h2>
-
-        <Card class="rounded-xl border-border/50">
-          <CardHeader class="pb-2">
-            <CardTitle class="text-sm font-medium">
-              {{ t("analytics.trends.detectionsTitle") }}
-            </CardTitle>
-          </CardHeader>
-          <CardContent class="pt-2">
-            <AnalyticsAreaChart :spec="detectionsTrend" />
-          </CardContent>
-        </Card>
-
-        <div class="grid gap-4 md:grid-cols-2">
-          <Card class="rounded-xl border-border/50">
-            <CardHeader class="pb-2">
-              <CardTitle class="text-sm font-medium">
-                {{ t("analytics.trends.errorRateTitle") }}
-              </CardTitle>
-            </CardHeader>
-            <CardContent class="pt-2">
-              <AnalyticsAreaChart :spec="errorTrend" compact />
-            </CardContent>
-          </Card>
-
-          <Card class="rounded-xl border-border/50">
-            <CardHeader class="pb-2">
-              <CardTitle class="text-sm font-medium">
-                {{ t("analytics.trends.avgDurationTitle") }}
-              </CardTitle>
-            </CardHeader>
-            <CardContent class="pt-2">
-              <AnalyticsAreaChart :spec="durationTrend" compact />
-            </CardContent>
-          </Card>
+      <!-- Unframed, like the tables' empty states across the app. -->
+      <EmptyState
+        v-if="isEmpty"
+        :icon="BarChart3"
+        :title="t('analytics.empty.title')"
+        :description="t('analytics.empty.description')"
+      >
+        <div class="flex flex-wrap justify-center gap-2">
+          <Button as-child size="sm">
+            <NuxtLink :to="wLink('/documents')">
+              <Upload :size="14" />
+              {{ t("analytics.empty.upload") }}
+            </NuxtLink>
+          </Button>
+          <Button as-child size="sm" variant="outline">
+            <NuxtLink :to="wLink('/studio')">
+              <ScanSearch :size="14" />
+              {{ t("analytics.empty.studio") }}
+            </NuxtLink>
+          </Button>
         </div>
-      </section>
+      </EmptyState>
 
-      <!-- Breakdowns -->
-      <section class="flex flex-col gap-3">
-        <h2 class="analytics-section-title">
-          {{ t("analytics.sections.breakdowns") }}
-        </h2>
-        <div class="grid gap-4 md:grid-cols-3">
-        <AnalyticsBreakdown
-          :title="t('analytics.breakdowns.detectionsByStatus')"
-          :rows="detectionsByStatus"
-          :empty-text="t('analytics.breakdowns.noDetections')"
-        />
-        <AnalyticsBreakdown
-          :title="t('analytics.breakdowns.storageByKind')"
-          :rows="storageByKind"
-          :empty-text="t('analytics.breakdowns.noStorage')"
-        />
-        <AnalyticsBreakdown
-          :title="t('analytics.breakdowns.usageByModel')"
-          :rows="usageByModel"
-          :empty-text="t('analytics.breakdowns.noUsage')"
-        />
+      <template v-else>
+        <div
+          v-if="trend.error.value && !trend.hasData.value"
+          role="alert"
+          class="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          <AlertTriangle :size="16" class="shrink-0" />
+          {{ t("analytics.loadFailed") }}
         </div>
-      </section>
+
+        <template v-else>
+          <!-- Metric blocks: pick one to chart it. -->
+          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <template v-if="isLoadingFirst">
+              <Skeleton v-for="i in 4" :key="i" class="h-[92px] rounded-xl" />
+            </template>
+            <template v-else>
+              <MetricBlock
+                v-for="m in metrics"
+                :key="m.key"
+                :label="measureLabel(m.key)"
+                :value="m.value"
+                :delta="m.delta"
+                :spark="m.spark"
+                :sub="m.sub"
+                :active="measure === m.key"
+                selectable
+                @select="measure = m.key"
+              />
+              <MetricBlock
+                :label="t('analytics.metrics.storage')"
+                :value="formatFileSize(analytics?.storage.totalBytes ?? 0)"
+                :sub="
+                  t('analytics.metrics.files', {
+                    count: analytics?.storage.fileCount ?? 0,
+                  })
+                "
+                :to="wLink('/documents')"
+              />
+            </template>
+          </div>
+
+          <!-- The selected measure over the range. -->
+          <section class="rounded-xl border border-border/60 bg-card">
+            <header
+              class="flex items-baseline justify-between gap-3 border-b border-border/60 px-4 py-3"
+            >
+              <h3 class="text-sm font-medium text-foreground">
+                {{ measureLabel(measure) }}
+              </h3>
+              <span class="text-xs text-muted-foreground">
+                {{ t(`analytics.chart.per.${trend.bucket.value}`) }}
+              </span>
+            </header>
+            <div class="px-2 pt-3 pb-2">
+              <Skeleton v-if="isLoadingFirst" class="h-[240px] w-full" />
+              <div
+                v-else-if="!chartHasData"
+                class="flex h-[240px] items-center justify-center text-sm text-muted-foreground"
+              >
+                {{ t("analytics.chart.empty") }}
+              </div>
+              <TrendChart
+                v-else
+                :points="chartPoints"
+                :kind="MEASURES[measure].kind"
+                :label="measureLabel(measure)"
+                :format="MEASURES[measure].format"
+                :tick-label="tickLabel"
+                :bucket-label="bucketLabel"
+              />
+            </div>
+          </section>
+
+        </template>
+
+        <div class="grid gap-3 md:grid-cols-2">
+          <AnalyticsBreakdown
+            :title="t('analytics.breakdowns.detectionsByStatus')"
+            :caption="t('analytics.breakdowns.allTime')"
+            :rows="detectionsByStatus"
+            :empty-text="t('analytics.breakdowns.noDetections')"
+          />
+          <AnalyticsBreakdown
+            :title="t('analytics.breakdowns.storageByKind')"
+            :caption="t('analytics.breakdowns.allTime')"
+            :rows="storageByKind"
+            :empty-text="t('analytics.breakdowns.noStorage')"
+          />
+        </div>
+      </template>
     </div>
   </div>
 </template>
-
-<style scoped>
-/* Section heading: a small ink tick + a quiet label, so the page reads as
-   grouped sections rather than a flat stack of cards. */
-.analytics-section-title {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-	font-size: 0.8125rem;
-	font-weight: 600;
-	color: var(--foreground);
-}
-.analytics-section-title::before {
-	content: "";
-	width: 3px;
-	height: 0.85em;
-	border-radius: 1px;
-	background: var(--primary);
-}
-</style>
