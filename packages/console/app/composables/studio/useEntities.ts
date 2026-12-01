@@ -255,7 +255,6 @@ export function clusterItems<T extends BaseEntityView>(
 			order.push(key);
 		}
 	}
-	// biome-ignore lint/style/noNonNullAssertion: keys come straight from the map.
 	return order.map((k) => map.get(k)!);
 }
 
