@@ -26,7 +26,7 @@
 			"observability": {
 				"detections": "Erkennungen",
 				"analytics": "Analytik",
-				"logs": "Protokolle"
+				"logs": "Aktivitätsprotokoll"
 			}
 		},
 		"category": {
@@ -149,7 +149,7 @@
 					"label": "Aufbewahrung",
 					"description": "Wie lange die jeweiligen Daten aufbewahrt werden.",
 					"targets": {
-						"auditLogs": "Audit-Protokolle",
+						"auditLogs": "Audit-Trails",
 						"intermediates": "Anreicherungsdaten",
 						"originalDocuments": "Originaldokumente",
 						"redactedDocuments": "Geschwärzte Dokumente"
@@ -316,18 +316,16 @@
 			"title": "Willkommen zurück",
 			"titleFirst": "Willkommen",
 			"subtitle": "Das passiert gerade in {workspace}",
-			"description": "Erstellen Sie Ihren ersten Arbeitsbereich, um Dokumente zu organisieren, mit Ihrem Team zusammenzuarbeiten und KI-gestützte Einblicke zu nutzen.",
-			"createWorkspace": "Arbeitsbereich Erstellen",
-			"setupProfile": "Profil Einrichten",
+			"description": "Erstellen Sie Ihren ersten Arbeitsbereich, um mit Ihrem Team sensible Daten zu erkennen und zu schwärzen.",
+			"createWorkspace": "Arbeitsbereich erstellen",
+			"setupProfile": "Profil einrichten",
 			"localDescription": "Öffnen Sie einen Ordner, um zu beginnen. Seine Dateien werden zu Ihren Dokumenten – auf Ihrem Gerät erkannt und anonymisiert, nichts verlässt Ihren Rechner.",
 			"openFolder": "Ordner öffnen",
 			"openFolderFailed": "Dieser Ordner konnte nicht geöffnet werden"
 		},
 		"workspace": {
 			"members": "Mitglieder",
-			"files": "Dateien",
 			"policies": "Richtlinien",
-			"pipelines": "Pipelines",
 			"created": "Erstellt",
 			"badges": {
 				"requireApproval": "Genehmigung erforderlich"
@@ -338,7 +336,7 @@
 				"description": "Vervollständigen Sie Ihr Profil, um Ihre Erfahrung zu personalisieren und Ihrem Team zu helfen, Sie zu identifizieren."
 			},
 			"createWorkspace": {
-				"description": "Arbeitsbereiche helfen Ihnen, Dokumente zu organisieren, Teamzugriff zu verwalten und Projekte getrennt zu halten."
+				"description": "Arbeitsbereiche halten Dokumente, Richtlinien und Teamzugriff getrennt."
 			},
 			"apiTokens": {
 				"description": "Erstellen Sie einen API-Token, um Nvisy in Ihre Anwendungen zu integrieren und Workflows zu automatisieren."
@@ -400,18 +398,18 @@
 			"action": "Dokumente hochladen"
 		},
 		"activity": {
-			"title": "Aktivität",
+			"title": "Letzte Aktivität",
 			"empty": "Noch keine Aktivität."
 		}
 	},
 	"workspace": {
-		"select": "Arbeitsbereich Auswählen",
-		"addWorkspace": "Arbeitsbereich Hinzufügen",
+		"select": "Arbeitsbereich auswählen",
+		"addWorkspace": "Arbeitsbereich hinzufügen",
 		"localGroup": "Lokal",
 		"serverGroup": "Arbeitsbereiche",
 		"localLabel": "Lokal",
 		"create": {
-			"title": "Neuen Arbeitsbereich Erstellen",
+			"title": "Arbeitsbereich erstellen",
 			"description": "Richten Sie einen neuen Arbeitsbereich ein, um Ihre Dokumente und Workflows zu organisieren.",
 			"typeLocalTitle": "Lokaler Ordner",
 			"typeLocalHint": "Auf diesem Gerät, kein Konto",
@@ -433,8 +431,8 @@
 			"error": "Arbeitsbereich konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
 			"folderError": "Dieser Ordner konnte nicht geöffnet werden",
 			"cancelButton": "Abbrechen",
-			"submitButton": "Arbeitsbereich Erstellen",
-			"submitLocalButton": "Lokalen Arbeitsbereich Erstellen"
+			"submitButton": "Arbeitsbereich erstellen",
+			"submitLocalButton": "Lokalen Arbeitsbereich erstellen"
 		}
 	},
 	"documents": {
@@ -490,7 +488,7 @@
 				"description": "Aktualisieren Sie den Dateinamen und andere Eigenschaften.",
 				"nameLabel": "Dokumentname",
 				"namePlaceholder": "Dateinamen eingeben",
-				"save": "Änderungen Speichern",
+				"save": "Änderungen speichern",
 				"cancel": "Abbrechen"
 			},
 			"upload": {
@@ -540,7 +538,7 @@
 		"kind": {
 			"original": "Original",
 			"redacted": "Geschwärzt",
-			"audit": "Audit",
+			"audit": "Audit-Trail",
 			"review": "Prüfung",
 			"intermediate": "Zwischenergebnis"
 		},
@@ -559,11 +557,11 @@
 		},
 		"forms": {
 			"invite": {
-				"title": "Mitglieder Einladen",
+				"title": "Mitglieder einladen",
 				"description": "Senden Sie Einladungen an neue Teammitglieder",
 				"emailPlaceholder": "email{'@'}beispiel.com",
-				"button": "Einladung Senden",
-				"createLink": "Einladungslink Erstellen",
+				"button": "Einladung senden",
+				"createLink": "Einladungslink erstellen",
 				"expiry": {
 					"label": "Läuft ab in",
 					"24hours": "24 Stunden",
@@ -594,10 +592,10 @@
 			"actions": {
 				"edit": "Bearbeiten",
 				"delete": "Löschen",
-				"deleteSelected": "Ausgewählte Löschen",
+				"deleteSelected": "Ausgewählte löschen",
 				"cancel": "Abbrechen",
-				"cancelSelected": "Ausgewählte Abbrechen",
-				"copyLink": "Link Kopieren"
+				"cancelSelected": "Ausgewählte abbrechen",
+				"copyLink": "Link kopieren"
 			},
 			"status": {
 				"enabled": "Aktiviert",
@@ -613,7 +611,7 @@
 			}
 		},
 		"messages": {
-			"inviteFooter": "Eingeladene Mitglieder erhalten eine E-Mail mit Anweisungen zum Beitritt zu Ihrem Projekt.",
+			"inviteFooter": "Eingeladene Mitglieder erhalten eine E-Mail mit Anweisungen zum Beitritt zum Arbeitsbereich.",
 			"inviteSent": "Einladung erfolgreich gesendet",
 			"linkCopied": "Einladungslink in die Zwischenablage kopiert",
 			"memberRemoved": "Mitglied erfolgreich entfernt",
@@ -655,33 +653,33 @@
 		},
 		"modals": {
 			"delete": {
-				"title": "Mitglied Löschen",
+				"title": "Mitglied löschen",
 				"description": "Sind Sie sicher, dass Sie {name} aus Ihrem Team löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
 				"role": "Rolle",
 				"cancelButton": "Abbrechen",
-				"confirmButton": "Mitglied Löschen"
+				"confirmButton": "Mitglied löschen"
 			},
 			"deleteMultiple": {
-				"title": "Mitglieder Löschen",
+				"title": "Mitglieder löschen",
 				"description": "Sind Sie sicher, dass Sie {count} Mitglied aus Ihrem Team löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden. | Sind Sie sicher, dass Sie {count} Mitglieder aus Ihrem Team löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
 				"cancelButton": "Abbrechen",
-				"confirmButton": "Mitglieder Löschen"
+				"confirmButton": "Mitglieder löschen"
 			},
 			"cancelInvite": {
-				"title": "Einladung Abbrechen",
+				"title": "Einladung abbrechen",
 				"description": "Sind Sie sicher, dass Sie diese Einladung abbrechen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
 				"role": "Rolle",
-				"keepButton": "Einladung Behalten",
-				"confirmButton": "Einladung Abbrechen"
+				"keepButton": "Einladung behalten",
+				"confirmButton": "Einladung abbrechen"
 			},
 			"cancelMultiple": {
-				"title": "Einladungen Abbrechen",
+				"title": "Einladungen abbrechen",
 				"description": "Sind Sie sicher, dass Sie {count} Einladung abbrechen möchten? Diese Aktion kann nicht rückgängig gemacht werden. | Sind Sie sicher, dass Sie {count} Einladungen abbrechen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
 				"keepButton": "Behalten",
-				"confirmButton": "Einladungen Abbrechen"
+				"confirmButton": "Einladungen abbrechen"
 			},
 			"edit": {
-				"title": "Mitglied Bearbeiten",
+				"title": "Mitglied bearbeiten",
 				"description": "Ändern Sie die Rolle für dieses Teammitglied.",
 				"memberLabel": "Mitglied",
 				"roleLabel": "Rolle"
@@ -711,12 +709,12 @@
 			"description": "Verwalten Sie Ihre API-Tokens und Zugangsdaten"
 		},
 		"create": {
-			"title": "Neuen Token Erstellen",
+			"title": "Token erstellen",
 			"description": "Generieren Sie einen neuen API-Token für den Zugriff auf Ihr Konto",
 			"nameLabel": "Token-Name",
 			"namePlaceholder": "z.B. Produktions-API",
 			"expirationLabel": "Ablauf",
-			"button": "Token Generieren",
+			"button": "Token generieren",
 			"footer": "Bewahren Sie Ihren Token sicher auf. Er wird nicht erneut angezeigt."
 		},
 		"expiration": {
@@ -748,7 +746,7 @@
 			"actions": {
 				"rename": "Umbenennen",
 				"revoke": "Widerrufen",
-				"revokeSelected": "Ausgewählte Widerrufen",
+				"revokeSelected": "Ausgewählte widerrufen",
 				"cannotRevoke": "Aktuelle Sitzung kann nicht widerrufen werden",
 				"cannotRename": "Sitzungs-Token kann nicht umbenannt werden"
 			}
@@ -764,25 +762,25 @@
 				"doneButton": "Fertig"
 			},
 			"rename": {
-				"title": "Token Umbenennen",
+				"title": "Token umbenennen",
 				"description": "Geben Sie einen neuen Namen für diesen Token ein.",
 				"nameLabel": "Token-Name",
 				"cancelButton": "Abbrechen",
 				"saveButton": "Speichern"
 			},
 			"delete": {
-				"title": "Token Widerrufen",
+				"title": "Token widerrufen",
 				"description": "Sind Sie sicher, dass Sie den Token \"{name}\" widerrufen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
 				"lastUsed": "Zuletzt verwendet",
 				"never": "Nie",
 				"cancelButton": "Abbrechen",
-				"confirmButton": "Token Widerrufen"
+				"confirmButton": "Token widerrufen"
 			},
 			"deleteMultiple": {
-				"title": "Tokens Widerrufen",
+				"title": "Tokens widerrufen",
 				"description": "Sind Sie sicher, dass Sie {count} Token widerrufen möchten? Diese Aktion kann nicht rückgängig gemacht werden. | Sind Sie sicher, dass Sie {count} Tokens widerrufen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
 				"cancelButton": "Abbrechen",
-				"confirmButton": "Tokens Widerrufen"
+				"confirmButton": "Tokens widerrufen"
 			}
 		},
 		"messages": {
@@ -843,7 +841,7 @@
 			"createWebhook": "Webhook erstellen",
 			"back": "Zurück",
 			"backToConnections": "Zurück zu Verbindungen",
-			"viewRuns": "Ausführungen Anzeigen",
+			"viewRuns": "Ausführungen anzeigen",
 			"notConfigured": "Nicht eingerichtet"
 		},
 		"explore": {
@@ -931,12 +929,12 @@
 				},
 				"chatgpt": {
 					"name": "ChatGPT",
-					"description": "Entitäten mit OpenAI-Modellen erkennen",
+					"description": "Sensible Daten mit OpenAI-Modellen erkennen",
 					"shortDescription": "OpenAI-Modelle"
 				},
 				"claude": {
 					"name": "Claude",
-					"description": "Entitäten mit Anthropic-Claude-Modellen erkennen",
+					"description": "Sensible Daten mit Anthropic-Claude-Modellen erkennen",
 					"shortDescription": "Anthropic-Modelle"
 				},
 				"javascriptSdk": {
@@ -956,7 +954,7 @@
 				},
 				"ollama": {
 					"name": "Ollama",
-					"description": "Entitäten mit einem selbst gehosteten Ollama-Server erkennen",
+					"description": "Sensible Daten mit einem selbst gehosteten Ollama-Server erkennen",
 					"shortDescription": "Selbst gehostete Modelle"
 				}
 			},
@@ -1058,7 +1056,7 @@
 				"description": "Aktualisieren Sie die Integrationseinstellungen und Konfiguration.",
 				"nameLabel": "Integrationsname",
 				"namePlaceholder": "Meine Integration",
-				"save": "Änderungen Speichern",
+				"save": "Änderungen speichern",
 				"cancel": "Abbrechen",
 				"updateCredentials": "Zugangsdaten aktualisieren",
 				"credentialsHint": "Geschlossen lassen, um die aktuelle Konfiguration zu behalten.",
@@ -1129,7 +1127,7 @@
 			"deleteWebhook": {
 				"title": "{name} löschen?",
 				"description": "Diese Aktion kann nicht rückgängig gemacht werden. Dies wird den Webhook dauerhaft löschen und alle Ereigniszustellungen stoppen.",
-				"confirm": "Webhook Löschen",
+				"confirm": "Webhook löschen",
 				"cancel": "Abbrechen"
 			},
 			"llm": {
@@ -1253,7 +1251,7 @@
 		"description": "{count} Anbieter konfiguriert | {count} Anbieter konfiguriert",
 		"types": {
 			"llm": "Sprachmodell",
-			"ner": "Entitätserkennung"
+			"ner": "Named-Entity-Erkennung"
 		},
 		"empty": {
 			"title": "Keine Inferenz-Anbieter",
@@ -1318,7 +1316,7 @@
 		"policies": "Richtlinien",
 		"observability": "Beobachtbarkeit",
 		"analytics": "Analytik",
-		"logs": "Protokolle",
+		"logs": "Aktivitätsprotokoll",
 		"billing": "Abrechnung",
 		"settings": "Einstellungen",
 		"support": "Support",
@@ -1342,7 +1340,7 @@
 		"notify": {
 			"detectionComplete": {
 				"title": "Erkennung abgeschlossen",
-				"body": "Keine Entitäten in {name} gefunden | {count} Entität in {name} gefunden | {count} Entitäten in {name} gefunden"
+				"body": "Keine Befunde in {name} | {count} Befund in {name} | {count} Befunde in {name}"
 			},
 			"detectionFailed": {
 				"title": "Erkennung fehlgeschlagen",
@@ -1355,7 +1353,7 @@
 		},
 		"audit": {
 			"revealInDocument": "Im Dokument anzeigen",
-			"running": "Entitäten werden erkannt…",
+			"running": "Sensible Daten werden erkannt…",
 			"occurrences": "{n} Vorkommen",
 			"run": "Erkennung ausführen",
 			"runAgain": "Erneut ausführen",
@@ -1363,17 +1361,17 @@
 			"bytes": "Bytes {start}–{end}",
 			"timeSpan": "{start}–{end}",
 			"idleTitle": "Noch keine Erkennungen",
-			"idleHint": "Führe eine Erkennung aus, um sensible Daten zu finden.",
+			"idleHint": "Führen Sie eine Erkennung aus, um sensible Daten zu finden.",
 			"noFile": "Kein Dokument geöffnet",
-			"noFileHint": "Öffne ein Dokument, um die Erkennung auszuführen.",
-			"emptyTitle": "Keine Entitäten gefunden",
-			"emptyHint": "Diese Pipeline hat im Dokument nichts erkannt.",
+			"noFileHint": "Öffnen Sie ein Dokument, um die Erkennung auszuführen.",
+			"emptyTitle": "Keine Befunde",
+			"emptyHint": "Diese Erkennung hat im Dokument nichts gefunden.",
 			"apply": "Schwärzung anwenden",
 			"applyCount": "Schwärzung anwenden ({n} von {total})",
 			"keep": "Behalten (von Schwärzung ausschließen)",
 			"pickLabel": "Label auswählen",
 			"addEntity": "Hinzufügen",
-			"addedByYou": "Von dir hinzugefügt",
+			"addedByYou": "Von Ihnen hinzugefügt",
 			"removeAdded": "Entfernen",
 			"imageRegion": "Bildbereich",
 			"redactThis": "Schwärzen",
@@ -1381,7 +1379,7 @@
 			"viewDetails": "Details anzeigen",
 			"trail": {
 				"kept": "Behalten",
-				"empty": "Kein Prüfprotokoll für diese Entität.",
+				"empty": "Kein Audit-Trail für diesen Befund.",
 				"competing": "vs. {label} ({confidence})",
 				"kind": {
 					"pattern": "Mustertreffer",
@@ -1461,7 +1459,7 @@
 				"hint": "Kräftige Markierungen im Dokument umschalten"
 			},
 			"locationUnavailable": "Position nicht verfügbar",
-			"locationUnavailableHint": "Die Position dieser Entität im Dokument ist ungültig und kann daher nicht angezeigt oder an Ort und Stelle redigiert werden.",
+			"locationUnavailableHint": "Die Position dieses Befunds im Dokument ist ungültig, daher kann er nicht angezeigt oder an Ort und Stelle geschwärzt werden.",
 			"nothingToRedact": "Nichts zu schwärzen",
 			"runFirst": "Zuerst eine Erkennung ausführen"
 		},
@@ -1470,7 +1468,7 @@
 			"parsing": "Dokument wird verarbeitet …",
 			"rendering": "Dokument wird gerendert …",
 			"emptyTitle": "Kein Dokument ausgewählt",
-			"emptyDescription": "Wählen Sie auf der Seite „Dokumente“ eine Datei zur Vorschau aus",
+			"emptyDescription": "Wählen Sie auf der Seite „Dokumente“ ein Dokument zur Vorschau aus",
 			"unsupported": "Dieser Dateityp wird in der Vorschau nicht unterstützt",
 			"table": "Tabelle",
 			"raw": "Roh",
@@ -1491,12 +1489,12 @@
 			"audioHint": "Ziehen zum Auswählen · Scrollen zum Zoomen",
 			"audioZoomReset": "Einpassen",
 			"audioClearSelection": "Auswahl aufheben",
-			"audioAddEntity": "Entität hinzufügen",
+			"audioAddEntity": "Befund hinzufügen",
 			"showInspector": "Inspektor einblenden",
 			"hideInspector": "Inspektor ausblenden",
 			"ocr": "OCR",
 			"imageRegion": "Bereich",
-			"addNeedsDetection": "Führen Sie zuerst die Erkennung aus, um Entitäten hinzuzufügen.",
+			"addNeedsDetection": "Führen Sie zuerst eine Erkennung aus, um Befunde hinzuzufügen.",
 			"transcript": "Transkript",
 			"transcriptUnavailableTitle": "Kein Transkript verfügbar",
 			"transcriptUnavailableDescription": "Für diese Datei gibt es kein Transkript. Es wurde nie erstellt oder wurde entfernt.",
@@ -1512,9 +1510,8 @@
 		},
 		"detections": {
 			"none": "Noch keine Erkennungen",
-			"auditTab": "Audit",
+			"auditTab": "Audit-Trail",
 			"source": {
-				"pipeline": "Pipeline",
 				"labels": "Label",
 				"policies": "Richtlinien"
 			},
@@ -1537,11 +1534,11 @@
 				"deleteTitle": "Diesen Review löschen?",
 				"deleteDescription": "Dies entfernt den Review und die gesamte Diskussion dauerhaft.",
 				"emptyTitle": "Noch keine Prüfungen",
-				"emptyHint": "Öffne eine Prüfung, um dieses Dokument zu besprechen und freizugeben."
+				"emptyHint": "Öffnen Sie eine Prüfung, um dieses Dokument zu besprechen und freizugeben."
 			},
 			"emptyPolicies": {
 				"title": "Noch keine Richtlinien",
-				"description": "Erstelle eine Richtlinie oder erkenne stattdessen über Labels."
+				"description": "Erstellen Sie eine Richtlinie oder erkennen Sie stattdessen über Labels."
 			},
 			"scope": {
 				"countriesPlaceholder": "Ländercode suchen oder eingeben (z. B. US)",
@@ -1569,7 +1566,7 @@
 			"createPolicy": "Neue Richtlinie",
 			"createApiToken": "Neues API-Token",
 			"exploreIntegrations": "Integrationen erkunden",
-			"uploadFile": "Datei hochladen",
+			"uploadFile": "Dokumente hochladen",
 			"inviteMember": "Mitglied einladen",
 			"createInviteCode": "Einladungscode erstellen",
 			"inviteCodeCreated": "Einladungslink in die Zwischenablage kopiert",
@@ -1605,7 +1602,7 @@
 		},
 		"editor": {
 			"save": "Änderungen speichern",
-			"description": "Definieren Sie Regeln, die festlegen, wie erkannte Entitäten behandelt werden.",
+			"description": "Definieren Sie Regeln, die festlegen, wie Befunde behandelt werden.",
 			"nameLabel": "Name",
 			"namePlaceholder": "PII-Schwärzung",
 			"slugLabel": "Slug",
@@ -1693,7 +1690,7 @@
 			},
 			"labels": {
 				"label": "Benutzerdefinierte Labels",
-				"hint": "Entitäts-Labels, die diese Richtlinie erkennt.",
+				"hint": "Labels, die diese Richtlinie erkennt.",
 				"add": "Label hinzufügen",
 				"namePlaceholder": "LABEL_NAME",
 				"descriptionPlaceholder": "Was dieses Label bedeutet (optional)",
@@ -1735,7 +1732,7 @@
 			"moreOperators": "Weitere Operatoren",
 			"matchers": {
 				"label": "Eigene Matcher",
-				"hint": "Selbst definierte Erkenner, die Entitäten finden, die die integrierten übersehen, und jede Übereinstimmung mit einem Label versehen.",
+				"hint": "Eigene Erkenner für das, was die integrierten übersehen; jede Übereinstimmung erhält ein Label.",
 				"add": "Matcher hinzufügen",
 				"namePlaceholder": "internal_id",
 				"kind": {
@@ -1836,7 +1833,7 @@
 		},
 		"promote": {
 			"title": "Diese Richtlinie bearbeitbar machen",
-			"description": "Diese Richtlinie wurde aus Labels abgeleitet und ist schreibgeschützt. Gib ihr einen Namen, um sie in eine bearbeitbare, wiederverwendbare Richtlinie umzuwandeln, die du auch an Pipelines anhängen kannst.",
+			"description": "Diese Richtlinie wurde aus Labels abgeleitet und ist schreibgeschützt. Geben Sie ihr einen Namen, um sie in eine bearbeitbare Richtlinie umzuwandeln, die Sie in späteren Erkennungen wiederverwenden können.",
 			"nameLabel": "Richtlinienname",
 			"namePlaceholder": "z. B. Kontaktdaten",
 			"confirm": "Speichern"
@@ -1872,7 +1869,7 @@
 				"invite": "Einladungen",
 				"connection": "Verbindungen",
 				"webhook": "Webhooks",
-				"file": "Dateien"
+				"file": "Dokumente"
 			},
 			"emptyDescription": "Aktionen in diesem Arbeitsbereich erscheinen hier.",
 			"filters": {
@@ -2029,7 +2026,7 @@
 		"avatar": {
 			"label": "Avatar",
 			"description": "Zum Hochladen klicken. Empfohlen: 256×256px. PNG, JPG oder GIF.",
-			"footer": "Dein Profilbild ist für andere Teammitglieder sichtbar.",
+			"footer": "Ihr Profilbild ist für andere Teammitglieder sichtbar.",
 			"remove": "Avatar entfernen",
 			"uploaded": "Avatar aktualisiert",
 			"removed": "Avatar entfernt",
@@ -2039,19 +2036,19 @@
 		"profile": {
 			"nameLabel": "Anzeigename",
 			"namePlaceholder": "John Doe",
-			"nameHint": "Dein Name, wie er plattformweit erscheint. Max. 64 Zeichen.",
+			"nameHint": "Ihr Name, wie er plattformweit erscheint. Max. 64 Zeichen.",
 			"usernameLabel": "Benutzername",
 			"usernamePlaceholder": "john-doe",
-			"usernameHint": "Dein öffentlicher Handle. Kleinbuchstaben, Zahlen und einzelne Bindestriche.",
+			"usernameHint": "Ihr öffentlicher Handle. Kleinbuchstaben, Zahlen und einzelne Bindestriche.",
 			"usernameRequired": "Benutzername ist erforderlich.",
 			"usernameInvalid": "Verwende Kleinbuchstaben, Zahlen und einzelne Bindestriche zwischen Zeichen.",
-			"footer": "Diese Informationen werden in allen deinen Arbeitsbereichen verwendet.",
+			"footer": "Diese Informationen werden in allen Ihren Arbeitsbereichen verwendet.",
 			"saved": "Profil aktualisiert",
 			"saveFailed": "Profil konnte nicht aktualisiert werden"
 		},
 		"email": {
 			"label": "E-Mail-Adresse",
-			"hint": "Um deine E-Mail-Adresse zu ändern, kontaktiere bitte den Support."
+			"hint": "Um Ihre E-Mail-Adresse zu ändern, wenden Sie sich bitte an den Support."
 		},
 		"password": {
 			"currentLabel": "Aktuelles Passwort",
@@ -2068,7 +2065,7 @@
 			"saved": "Passwort aktualisiert",
 			"saveFailed": "Passwort konnte nicht aktualisiert werden. Bitte erneut versuchen.",
 			"button": "Passwort aktualisieren",
-			"footer": "Nach der Änderung deines Passworts musst du dich erneut anmelden.",
+			"footer": "Nach der Änderung Ihres Passworts müssen Sie sich erneut anmelden.",
 			"label": "Passwort",
 			"noneHint": "Ihr Konto meldet sich über einen verbundenen Anbieter an. Legen Sie ein Passwort fest, um sich auch per E-Mail anzumelden.",
 			"setButton": "Passwort festlegen",
@@ -2222,15 +2219,15 @@
 				"message": "Ein Webhook wurde gelöscht"
 			},
 			"fileCreated": {
-				"title": "Datei hochgeladen",
+				"title": "Dokument hochgeladen",
 				"message": "{documentName} wurde hochgeladen"
 			},
 			"fileUpdated": {
-				"title": "Datei aktualisiert",
+				"title": "Dokument aktualisiert",
 				"message": "{documentName} wurde aktualisiert"
 			},
 			"fileDeleted": {
-				"title": "Datei gelöscht",
+				"title": "Dokument gelöscht",
 				"message": "{documentName} wurde gelöscht"
 			},
 			"policyCreated": {
@@ -2328,7 +2325,7 @@
 			"invite": "Einladungen",
 			"connection": "Verbindungen",
 			"webhook": "Webhooks",
-			"file": "Dateien",
+			"file": "Dokumente",
 			"policy": "Richtlinien",
 			"unknown": "Sonstiges",
 			"detection": "Erkennungen",
@@ -2565,7 +2562,7 @@
 		"status": "Status",
 		"allStatus": "Alle Status",
 		"statusHeader": "Status",
-		"file": "Datei",
+		"file": "Dokument",
 		"started": "Gestartet",
 		"runsFound": "{count} Erkennung | {count} Erkennungen",
 		"noRunsFound": "Keine Erkennungen gefunden",
@@ -2575,13 +2572,13 @@
 			"complete": "Abgeschlossen",
 			"failed": "Fehlgeschlagen"
 		},
-		"noRunsDescription": "Erkennungen erscheinen hier, sobald dieser Arbeitsbereich Dateien verarbeitet.",
+		"noRunsDescription": "Erkennungen erscheinen hier, sobald dieser Arbeitsbereich Dokumente verarbeitet.",
 		"triggeredBy": "Ausgelöst von",
 		"openInStudio": "In Studio öffnen",
 		"menu": "Erkennungsaktionen",
-		"downloadAuditJson": "Audit herunterladen (JSON)",
-		"downloadAuditCsv": "Audit herunterladen (CSV)",
-		"auditDownloadFailed": "Audit konnte nicht heruntergeladen werden",
+		"downloadAuditJson": "Audit-Trail herunterladen (JSON)",
+		"downloadAuditCsv": "Audit-Trail herunterladen (CSV)",
+		"auditDownloadFailed": "Der Audit-Trail konnte nicht heruntergeladen werden",
 		"seeDetails": "Details anzeigen",
 		"detail": {
 			"status": "Status",
@@ -2591,7 +2588,7 @@
 			"running": "Läuft noch",
 			"detectionLoading": "Erkennungen werden geladen.",
 			"detectionUnavailable": "Erkennungen nicht verfügbar.",
-			"detections": "{count} Entitäten erkannt | {count} Entität erkannt | {count} Entitäten erkannt",
+			"detections": "Keine Befunde | {count} Befund | {count} Befunde",
 			"input": "Eingabe",
 			"detectionId": "Erkennungs-ID",
 			"copy": "Erkennungs-ID kopieren",
@@ -2601,7 +2598,7 @@
 			"none": "-",
 			"copyFailed": "Erkennungs-ID konnte nicht kopiert werden"
 		},
-		"openInStudioFailed": "Die Datei konnte nicht im Studio geöffnet werden."
+		"openInStudioFailed": "Das Dokument konnte nicht im Studio geöffnet werden."
 	},
 	"table": {
 		"filters": {

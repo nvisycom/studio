@@ -26,7 +26,7 @@
 			"observability": {
 				"detections": "Detections",
 				"analytics": "Analytics",
-				"logs": "Logs"
+				"logs": "Activity log"
 			}
 		},
 		"category": {
@@ -108,8 +108,8 @@
 				"remove": "Remove"
 			},
 			"name": {
-				"label": "Workspace Name",
-				"placeholder": "My Workspace"
+				"label": "Workspace name",
+				"placeholder": "My workspace"
 			},
 			"description": {
 				"label": "Description",
@@ -125,15 +125,15 @@
 				"footer": "Changes will apply to all team members."
 			},
 			"options": {
-				"title": "Workspace Options",
+				"title": "Workspace options",
 				"description": "Configure how your workspace handles documents and collaboration.",
 				"footer": "These settings affect all documents in this workspace.",
 				"autoCleanup": {
-					"label": "Auto Cleanup",
+					"label": "Auto cleanup",
 					"description": "Automatically delete processed files after their expiration period."
 				},
 				"enableComments": {
-					"label": "Enable Comments",
+					"label": "Enable comments",
 					"description": "Allow team members to add comments on documents."
 				},
 				"raster": {
@@ -149,7 +149,7 @@
 					"label": "Retention",
 					"description": "How long to keep each kind of data.",
 					"targets": {
-						"auditLogs": "Audit logs",
+						"auditLogs": "Audit trails",
 						"intermediates": "Enrichment data",
 						"originalDocuments": "Original documents",
 						"redactedDocuments": "Redacted documents"
@@ -162,22 +162,22 @@
 				}
 			},
 			"leave": {
-				"title": "Leave Workspace",
+				"title": "Leave workspace",
 				"description": "Remove yourself from this workspace. You won't be able to access it anymore.",
 				"content": "This action will remove you from the workspace immediately.",
 				"warning": "This action cannot be undone. You'll need to be re-invited to access this workspace.",
-				"button": "Leave Workspace",
+				"button": "Leave workspace",
 				"dialog": {
 					"title": "Leave Workspace?",
 					"description": "Are you sure you want to leave this workspace? You will lose access to all documents and resources in this workspace."
 				}
 			},
 			"delete": {
-				"title": "Delete Workspace",
+				"title": "Delete workspace",
 				"description": "Permanently delete this workspace and all of its data. This action cannot be undone.",
 				"content": "This will permanently delete everything including documents, integrations, and configurations.",
 				"warning": "This will permanently delete everything. This action is irreversible.",
-				"button": "Delete Workspace",
+				"button": "Delete workspace",
 				"dialog": {
 					"title": "Delete Workspace?",
 					"description": "This action cannot be undone. This will permanently delete the workspace \"{name}\" and all associated data.",
@@ -217,15 +217,15 @@
 		"notifications": {
 			"noSettings": "Unable to load notification settings",
 			"channels": {
-				"title": "Notification Channels",
+				"title": "Notification channels",
 				"description": "Choose where you want to receive notifications",
 				"footer": "Web notifications are always enabled to ensure you don't miss important updates.",
 				"web": {
-					"label": "Web Notifications",
+					"label": "Web notifications",
 					"description": "Always enabled for in-app notifications"
 				},
 				"email": {
-					"label": "Email Notifications",
+					"label": "Email notifications",
 					"description": "Receive notifications via email"
 				},
 				"desktop": {
@@ -235,7 +235,7 @@
 				}
 			},
 			"events": {
-				"title": "Notification Events",
+				"title": "Notification events",
 				"description": "Choose which events you want to be notified about",
 				"footer": "Select the events you want to receive notifications for in each channel.",
 				"headers": {
@@ -245,46 +245,46 @@
 			},
 			"categories": {
 				"members": {
-					"name": "Team Members",
+					"name": "Team members",
 					"joined": {
-						"name": "Member Joined",
+						"name": "Member joined",
 						"description": "When an invited member joins the workspace"
 					}
 				},
 				"reviews": {
 					"name": "Reviews",
 					"assigned": {
-						"name": "Review Assigned",
+						"name": "Review assigned",
 						"description": "When a document is assigned to you for review"
 					},
 					"mentioned": {
-						"name": "Mentioned in a Comment",
+						"name": "Mentioned in a comment",
 						"description": "When someone mentions you in a review comment"
 					}
 				},
 				"connections": {
 					"name": "Connections",
 					"syncCompleted": {
-						"name": "Sync Completed",
+						"name": "Sync completed",
 						"description": "When a connection finishes syncing"
 					},
 					"syncFailed": {
-						"name": "Sync Failed",
+						"name": "Sync failed",
 						"description": "When a connection sync fails"
 					}
 				},
 				"detections": {
 					"name": "Detections",
 					"detectionCompleted": {
-						"name": "Detection Completed",
+						"name": "Detection completed",
 						"description": "When a detection finishes analysis"
 					},
 					"detectionFailed": {
-						"name": "Detection Failed",
+						"name": "Detection failed",
 						"description": "When a detection fails"
 					},
 					"redactionCreated": {
-						"name": "Redaction Ready",
+						"name": "Redaction ready",
 						"description": "When a redacted copy is created"
 					}
 				}
@@ -316,21 +316,19 @@
 			"title": "Welcome back",
 			"titleFirst": "Welcome",
 			"subtitle": "Here's what's happening in {workspace}",
-			"description": "Create your first workspace to start organizing documents, collaborating with your team, and leveraging AI-powered insights.",
-			"createWorkspace": "Create Workspace",
-			"setupProfile": "Setup Profile",
+			"description": "Create your first workspace to start detecting and redacting sensitive data with your team.",
+			"createWorkspace": "Create workspace",
+			"setupProfile": "Set up profile",
 			"localDescription": "Open a folder to start. Its files become your documents — detected and redacted on your device, nothing leaving your machine.",
 			"openFolder": "Open a folder",
 			"openFolderFailed": "Couldn't open that folder"
 		},
 		"workspace": {
 			"members": "Members",
-			"files": "Files",
 			"policies": "Policies",
-			"pipelines": "Pipelines",
 			"created": "Created",
 			"badges": {
-				"requireApproval": "Requires Approval"
+				"requireApproval": "Requires approval"
 			}
 		},
 		"actions": {
@@ -338,7 +336,7 @@
 				"description": "Complete your profile to personalize your experience and help your team identify you."
 			},
 			"createWorkspace": {
-				"description": "Workspaces help you organize documents, manage team access, and keep projects separate."
+				"description": "Workspaces keep documents, policies, and team access separate."
 			},
 			"apiTokens": {
 				"description": "Create an API token to integrate Nvisy with your applications and automate workflows."
@@ -400,18 +398,18 @@
 			"action": "Upload documents"
 		},
 		"activity": {
-			"title": "Activity",
+			"title": "Recent activity",
 			"empty": "No activity yet."
 		}
 	},
 	"workspace": {
-		"select": "Select Workspace",
-		"addWorkspace": "Add Workspace",
+		"select": "Select workspace",
+		"addWorkspace": "Add workspace",
 		"localGroup": "Local",
 		"serverGroup": "Workspaces",
 		"localLabel": "Local",
 		"create": {
-			"title": "Create New Workspace",
+			"title": "Create workspace",
 			"description": "Set up a new workspace to organize your documents and workflows.",
 			"typeLocalTitle": "Local folder",
 			"typeLocalHint": "On this device, no account",
@@ -422,8 +420,8 @@
 			"folderChange": "Change",
 			"folderHint": "Its files become this workspace's documents. Nothing leaves your machine.",
 			"localDescription": "A local workspace is a folder on your device.",
-			"nameLabel": "Workspace Name",
-			"namePlaceholder": "My Workspace",
+			"nameLabel": "Workspace name",
+			"namePlaceholder": "My workspace",
 			"slugLabel": "Slug",
 			"slugPlaceholder": "auto-generated",
 			"slugHint": "Generated from the name. URL-safe and permanent.",
@@ -433,8 +431,8 @@
 			"error": "Failed to create workspace. Please try again.",
 			"folderError": "Couldn't open that folder",
 			"cancelButton": "Cancel",
-			"submitButton": "Create Workspace",
-			"submitLocalButton": "Create Local Workspace"
+			"submitButton": "Create workspace",
+			"submitLocalButton": "Create local workspace"
 		}
 	},
 	"documents": {
@@ -471,30 +469,30 @@
 			"open": "Open",
 			"openInStudio": "Open in Studio",
 			"delete": "Delete",
-			"clearFilters": "Clear Filters",
+			"clearFilters": "Clear filters",
 			"export": "Export",
 			"import": "Import",
 			"assign": "Assign"
 		},
 		"dialogs": {
 			"delete": {
-				"title": "Delete Document",
-				"titleMultiple": "Delete Documents",
+				"title": "Delete document",
+				"titleMultiple": "Delete documents",
 				"description": "Are you sure you want to delete this document? This action cannot be undone.",
 				"descriptionMultiple": "Are you sure you want to delete {count} documents? This action cannot be undone.",
 				"confirm": "Delete",
 				"cancel": "Cancel"
 			},
 			"edit": {
-				"title": "Edit Document",
+				"title": "Edit document",
 				"description": "Update the document name and other properties.",
-				"nameLabel": "Document Name",
+				"nameLabel": "Document name",
 				"namePlaceholder": "Enter document name",
-				"save": "Save Changes",
+				"save": "Save changes",
 				"cancel": "Cancel"
 			},
 			"upload": {
-				"title": "Upload Documents",
+				"title": "Upload documents",
 				"subtitle": "Add documents to your workspace. Up to {max} per file.",
 				"subtitleNoLimit": "Add documents to your workspace.",
 				"description": "Drag and drop files here",
@@ -540,7 +538,7 @@
 		"kind": {
 			"original": "Original",
 			"redacted": "Redacted",
-			"audit": "Audit",
+			"audit": "Audit trail",
 			"review": "Review",
 			"intermediate": "Intermediate"
 		},
@@ -553,22 +551,22 @@
 		"page": {
 			"description": "Manage your team members and invitations",
 			"tabs": {
-				"teamMembers": "Team Members",
-				"pendingInvites": "Pending Invites"
+				"teamMembers": "Team members",
+				"pendingInvites": "Pending invites"
 			}
 		},
 		"forms": {
 			"invite": {
-				"title": "Invite Members",
+				"title": "Invite members",
 				"description": "Send invitations to new team members",
 				"emailPlaceholder": "email{'@'}example.com",
-				"button": "Send Invite",
-				"createLink": "Create Invite Link",
+				"button": "Send invite",
+				"createLink": "Create invite link",
 				"expiry": {
-					"label": "Expires In",
-					"24hours": "24 Hours",
-					"7days": "7 Days",
-					"30days": "30 Days"
+					"label": "Expires in",
+					"24hours": "24 hours",
+					"7days": "7 days",
+					"30days": "30 days"
 				},
 				"expiryShort": {
 					"24hours": "in 24h",
@@ -594,16 +592,16 @@
 			"actions": {
 				"edit": "Edit",
 				"delete": "Delete",
-				"deleteSelected": "Delete Selected",
+				"deleteSelected": "Delete selected",
 				"cancel": "Cancel",
-				"cancelSelected": "Cancel Selected",
-				"copyLink": "Copy Link"
+				"cancelSelected": "Cancel selected",
+				"copyLink": "Copy link"
 			},
 			"status": {
 				"enabled": "Enabled",
 				"disabled": "Disabled",
-				"emailInvite": "Email Invitation",
-				"linkInvite": "Open Invitation"
+				"emailInvite": "Email invitation",
+				"linkInvite": "Open invitation"
 			},
 			"empty": {
 				"noMembers": "No members found",
@@ -613,7 +611,7 @@
 			}
 		},
 		"messages": {
-			"inviteFooter": "Invited members will receive an email with instructions to join your project.",
+			"inviteFooter": "Invited members will receive an email with instructions to join the workspace.",
 			"inviteSent": "Invitation sent successfully",
 			"linkCopied": "Invite link copied to clipboard",
 			"memberRemoved": "Member removed successfully",
@@ -645,43 +643,43 @@
 		},
 		"filters": {
 			"sortBy": "Sort by",
-			"anyRole": "Any Role",
+			"anyRole": "Any role",
 			"sorting": {
 				"nameAsc": "Name (A-Z)",
 				"nameDesc": "Name (Z-A)",
-				"dateNewest": "Date (Newest)",
-				"dateOldest": "Date (Oldest)"
+				"dateNewest": "Date (newest)",
+				"dateOldest": "Date (oldest)"
 			}
 		},
 		"modals": {
 			"delete": {
-				"title": "Delete Member",
+				"title": "Delete member",
 				"description": "Are you sure you want to delete {name} from your team? This action cannot be undone.",
 				"role": "Role",
 				"cancelButton": "Cancel",
-				"confirmButton": "Delete Member"
+				"confirmButton": "Delete member"
 			},
 			"deleteMultiple": {
-				"title": "Delete Members",
+				"title": "Delete members",
 				"description": "Are you sure you want to delete {count} member from your team? This action cannot be undone. | Are you sure you want to delete {count} members from your team? This action cannot be undone.",
 				"cancelButton": "Cancel",
-				"confirmButton": "Delete Members"
+				"confirmButton": "Delete members"
 			},
 			"cancelInvite": {
-				"title": "Cancel Invitation",
+				"title": "Cancel invitation",
 				"description": "Are you sure you want to cancel this invitation? This action cannot be undone.",
 				"role": "Role",
-				"keepButton": "Keep Invitation",
-				"confirmButton": "Cancel Invitation"
+				"keepButton": "Keep invitation",
+				"confirmButton": "Cancel invitation"
 			},
 			"cancelMultiple": {
-				"title": "Cancel Invitations",
+				"title": "Cancel invitations",
 				"description": "Are you sure you want to cancel {count} invitation? This action cannot be undone. | Are you sure you want to cancel {count} invitations? This action cannot be undone.",
 				"keepButton": "Keep",
-				"confirmButton": "Cancel Invitations"
+				"confirmButton": "Cancel invitations"
 			},
 			"edit": {
-				"title": "Edit Member",
+				"title": "Edit member",
 				"description": "Change the role for this team member.",
 				"memberLabel": "Member",
 				"roleLabel": "Role"
@@ -706,17 +704,17 @@
 		}
 	},
 	"tokens": {
-		"title": "API Tokens",
+		"title": "API tokens",
 		"page": {
 			"description": "Manage your API tokens and access credentials"
 		},
 		"create": {
-			"title": "Create New Token",
+			"title": "Create token",
 			"description": "Generate a new API token for accessing your account",
-			"nameLabel": "Token Name",
+			"nameLabel": "Token name",
 			"namePlaceholder": "e.g., Production API",
 			"expirationLabel": "Expiration",
-			"button": "Generate Token",
+			"button": "Generate token",
 			"footer": "Store your token securely. It won't be shown again."
 		},
 		"expiration": {
@@ -727,15 +725,15 @@
 			"never": "Never"
 		},
 		"list": {
-			"title": "Active Tokens",
+			"title": "Active tokens",
 			"description": "{count} token in use | {count} tokens in use",
 			"footer": "Tokens provide access to your account. Keep them secure and rotate them regularly."
 		},
 		"table": {
 			"headers": {
 				"name": "Name",
-				"createdAt": "Created At",
-				"lastUsed": "Last Used"
+				"createdAt": "Created at",
+				"lastUsed": "Last used"
 			},
 			"info": {
 				"expires": "Expires",
@@ -748,7 +746,7 @@
 			"actions": {
 				"rename": "Rename",
 				"revoke": "Revoke",
-				"revokeSelected": "Revoke Selected",
+				"revokeSelected": "Revoke selected",
 				"cannotRevoke": "Cannot revoke current session",
 				"cannotRename": "Cannot rename session token"
 			}
@@ -759,30 +757,30 @@
 		},
 		"modals": {
 			"created": {
-				"title": "Token Created",
+				"title": "Token created",
 				"description": "Copy your new API token now. You won't be able to see it again.",
 				"doneButton": "Done"
 			},
 			"rename": {
-				"title": "Rename Token",
+				"title": "Rename token",
 				"description": "Enter a new name for this token.",
-				"nameLabel": "Token Name",
+				"nameLabel": "Token name",
 				"cancelButton": "Cancel",
 				"saveButton": "Save"
 			},
 			"delete": {
-				"title": "Revoke Token",
+				"title": "Revoke token",
 				"description": "Are you sure you want to revoke the token \"{name}\"? This action cannot be undone.",
 				"lastUsed": "Last used",
 				"never": "Never",
 				"cancelButton": "Cancel",
-				"confirmButton": "Revoke Token"
+				"confirmButton": "Revoke token"
 			},
 			"deleteMultiple": {
-				"title": "Revoke Tokens",
+				"title": "Revoke tokens",
 				"description": "Are you sure you want to revoke {count} token? This action cannot be undone. | Are you sure you want to revoke {count} tokens? This action cannot be undone.",
 				"cancelButton": "Cancel",
-				"confirmButton": "Revoke Tokens"
+				"confirmButton": "Revoke tokens"
 			}
 		},
 		"messages": {
@@ -801,11 +799,11 @@
 		}
 	},
 	"invite": {
-		"title": "You're Invited",
+		"title": "You're invited",
 		"subtitle": "You've been invited to join a workspace",
 		"loading": "Loading invite details...",
 		"yourRole": "Your role",
-		"expired": "Invite Expired",
+		"expired": "Invite expired",
 		"expiredDescription": "This invitation has expired. Please request a new invite from the workspace administrator.",
 		"expiresInHours": "Expires in {hours} hours",
 		"expiresInDays": "Expires in {days} days",
@@ -815,7 +813,7 @@
 		"joinError": "Failed to join workspace. Please try again.",
 		"footer": "By accepting this invite, you agree to the workspace's terms and policies.",
 		"error": {
-			"title": "Invalid Invite",
+			"title": "Invalid invite",
 			"description": "This invite link is invalid or has been revoked. Please check the link or request a new invite."
 		}
 	},
@@ -836,36 +834,36 @@
 			}
 		},
 		"actions": {
-			"explore": "Explore Providers",
+			"explore": "Explore providers",
 			"connect": "Connect",
 			"visitName": "Visit {name}",
-			"comingSoon": "Coming Soon",
-			"createWebhook": "Create Webhook",
+			"comingSoon": "Coming soon",
+			"createWebhook": "Create webhook",
 			"back": "Back",
-			"backToConnections": "Back to Connections",
-			"viewRuns": "View Runs",
+			"backToConnections": "Back to connections",
+			"viewRuns": "View runs",
 			"notConfigured": "Not configured"
 		},
 		"explore": {
 			"allCategories": "All",
 			"noResults": "No integrations found",
 			"noResultsHint": "Try adjusting your search or filters",
-			"clearFilters": "Clear Filters",
+			"clearFilters": "Clear filters",
 			"categories": {
 				"cloudStorage": {
 					"name": "Cloud Storage"
 				},
 				"productivity": {
-					"name": "Productivity & Collaboration"
+					"name": "Productivity & collaboration"
 				},
 				"dataAnalytics": {
-					"name": "Data & Analytics"
+					"name": "Data & analytics"
 				},
 				"ai": {
-					"name": "AI & Enhancements"
+					"name": "AI & enhancements"
 				},
 				"sdk": {
-					"name": "SDKs & Libraries"
+					"name": "SDKs & libraries"
 				}
 			},
 			"items": {
@@ -931,12 +929,12 @@
 				},
 				"chatgpt": {
 					"name": "ChatGPT",
-					"description": "Detect entities with OpenAI models",
+					"description": "Detect sensitive data with OpenAI models",
 					"shortDescription": "OpenAI models"
 				},
 				"claude": {
 					"name": "Claude",
-					"description": "Detect entities with Anthropic Claude models",
+					"description": "Detect sensitive data with Anthropic Claude models",
 					"shortDescription": "Anthropic models"
 				},
 				"javascriptSdk": {
@@ -956,14 +954,14 @@
 				},
 				"ollama": {
 					"name": "Ollama",
-					"description": "Detect entities with a self-hosted Ollama server",
+					"description": "Detect sensitive data with a self-hosted Ollama server",
 					"shortDescription": "Self-hosted models"
 				}
 			},
 			"filters": {
-				"allStatus": "All Status",
-				"availableOnly": "Available Only",
-				"unavailableOnly": "Unavailable Only"
+				"allStatus": "All statuses",
+				"availableOnly": "Available only",
+				"unavailableOnly": "Unavailable only"
 			},
 			"sorting": {
 				"label": "Sort",
@@ -975,7 +973,7 @@
 				"popular": "Popular"
 			},
 			"tags": {
-				"fileSync": "File Sync",
+				"fileSync": "File sync",
 				"import": "Import",
 				"export": "Export",
 				"notifications": "Notifications",
@@ -1008,7 +1006,7 @@
 				"enabled": "Enabled",
 				"events": "Events",
 				"created": "Created",
-				"lastDelivery": "Last Delivery",
+				"lastDelivery": "Last delivery",
 				"syncMode": "Sync",
 				"schedule": "Schedule",
 				"lastSynced": "Last synced"
@@ -1056,9 +1054,9 @@
 			"configure": {
 				"title": "Configure {name}",
 				"description": "Update the integration settings and configuration.",
-				"nameLabel": "Integration Name",
-				"namePlaceholder": "My Integration",
-				"save": "Save Changes",
+				"nameLabel": "Integration name",
+				"namePlaceholder": "My integration",
+				"save": "Save changes",
 				"cancel": "Cancel",
 				"updateCredentials": "Update credentials",
 				"credentialsHint": "Leave closed to keep the current configuration.",
@@ -1115,13 +1113,13 @@
 				"cancel": "Cancel"
 			},
 			"createWebhook": {
-				"title": "Create Webhook",
+				"title": "Create webhook",
 				"description": "Configure a new webhook endpoint to receive real-time notifications about events in your workspace.",
 				"save": "Create",
 				"cancel": "Cancel"
 			},
 			"editWebhook": {
-				"title": "Edit Webhook",
+				"title": "Edit webhook",
 				"description": "Update the webhook endpoint configuration.",
 				"save": "Save changes",
 				"cancel": "Cancel"
@@ -1129,7 +1127,7 @@
 			"deleteWebhook": {
 				"title": "Delete {name}?",
 				"description": "This action cannot be undone. This will permanently delete the webhook and stop all event deliveries.",
-				"confirm": "Delete Webhook",
+				"confirm": "Delete webhook",
 				"cancel": "Cancel"
 			},
 			"llm": {
@@ -1212,7 +1210,7 @@
 		"runs": {
 			"title": "Sync runs",
 			"description": "Every sync run across your connections.",
-			"allStatus": "All Status",
+			"allStatus": "All statuses",
 			"status": "Filter by status",
 			"runsFound": "{count} sync | {count} syncs",
 			"statusHeader": "Status",
@@ -1253,7 +1251,7 @@
 		"description": "{count} provider configured | {count} providers configured",
 		"types": {
 			"llm": "Language model",
-			"ner": "Entity recognition"
+			"ner": "Named-entity recognition"
 		},
 		"empty": {
 			"title": "No inference providers",
@@ -1318,7 +1316,7 @@
 		"policies": "Policies",
 		"observability": "Observability",
 		"analytics": "Analytics",
-		"logs": "Logs",
+		"logs": "Activity log",
 		"billing": "Billing",
 		"settings": "Settings",
 		"support": "Support",
@@ -1342,7 +1340,7 @@
 		"notify": {
 			"detectionComplete": {
 				"title": "Detection complete",
-				"body": "No entities found in {name} | {count} entity found in {name} | {count} entities found in {name}"
+				"body": "No findings in {name} | {count} finding in {name} | {count} findings in {name}"
 			},
 			"detectionFailed": {
 				"title": "Detection failed",
@@ -1355,7 +1353,7 @@
 		},
 		"audit": {
 			"revealInDocument": "Reveal in document",
-			"running": "Detecting entities…",
+			"running": "Detecting sensitive data…",
 			"occurrences": "{n} occurrences",
 			"run": "Run detection",
 			"runAgain": "Run again",
@@ -1363,11 +1361,11 @@
 			"bytes": "bytes {start}–{end}",
 			"timeSpan": "{start}–{end}",
 			"idleTitle": "No detections yet",
-			"idleHint": "Run a detection to find sensitive entities.",
+			"idleHint": "Run a detection to find sensitive data.",
 			"noFile": "No document open",
 			"noFileHint": "Open a document to run detection.",
-			"emptyTitle": "No entities found",
-			"emptyHint": "This pipeline detected nothing in the document.",
+			"emptyTitle": "No findings",
+			"emptyHint": "This detection found nothing in the document.",
 			"apply": "Apply redaction",
 			"applyCount": "Apply redaction ({n} of {total})",
 			"keep": "Keep (exclude from redaction)",
@@ -1381,7 +1379,7 @@
 			"viewDetails": "View details",
 			"trail": {
 				"kept": "Kept",
-				"empty": "No audit trail for this entity.",
+				"empty": "No audit trail for this finding.",
 				"competing": "vs {label} ({confidence})",
 				"kind": {
 					"pattern": "Pattern match",
@@ -1461,7 +1459,7 @@
 				"hint": "Toggle bold highlight fill in the document"
 			},
 			"locationUnavailable": "Location unavailable",
-			"locationUnavailableHint": "This entity’s position in the document is invalid, so it can’t be shown or redacted in place.",
+			"locationUnavailableHint": "This finding’s position in the document is invalid, so it can’t be shown or redacted in place.",
 			"nothingToRedact": "Nothing to redact",
 			"runFirst": "Run a detection first"
 		},
@@ -1470,7 +1468,7 @@
 			"parsing": "Parsing document...",
 			"rendering": "Rendering document...",
 			"emptyTitle": "No document selected",
-			"emptyDescription": "Select a file from the Documents page to preview",
+			"emptyDescription": "Select a document from the Documents page to preview",
 			"unsupported": "This file type is not supported for preview",
 			"table": "Table",
 			"raw": "Raw",
@@ -1491,12 +1489,12 @@
 			"audioHint": "Drag to select a span · scroll to zoom",
 			"audioZoomReset": "Fit",
 			"audioClearSelection": "Clear selection",
-			"audioAddEntity": "Add entity",
+			"audioAddEntity": "Add finding",
 			"showInspector": "Show inspector",
 			"hideInspector": "Hide inspector",
 			"ocr": "OCR",
 			"imageRegion": "Region",
-			"addNeedsDetection": "Run detection first to add entities.",
+			"addNeedsDetection": "Run a detection first to add findings.",
 			"transcript": "Transcript",
 			"transcriptUnavailableTitle": "No transcript available",
 			"transcriptUnavailableDescription": "This file has no transcript. It was never generated, or it has been removed.",
@@ -1512,9 +1510,8 @@
 		},
 		"detections": {
 			"none": "No detections yet",
-			"auditTab": "Audit",
+			"auditTab": "Audit trail",
 			"source": {
-				"pipeline": "Pipeline",
 				"labels": "Labels",
 				"policies": "Policies"
 			},
@@ -1552,11 +1549,11 @@
 		}
 	},
 	"commandMenu": {
-		"title": "Command Menu",
+		"title": "Command menu",
 		"placeholder": "Type a command or search...",
 		"noResults": "No results found.",
 		"noResultsHint": "Try a different search term.",
-		"homePage": "Home Page",
+		"homePage": "Home page",
 		"settings": "Settings",
 		"footer": {
 			"navigate": "Navigate",
@@ -1564,23 +1561,23 @@
 			"close": "Close"
 		},
 		"actions": {
-			"title": "Quick Actions",
-			"createWorkspace": "Create Workspace",
-			"createPolicy": "New Policy",
-			"createApiToken": "New API Token",
-			"exploreIntegrations": "Explore Integrations",
-			"uploadFile": "Upload File",
-			"inviteMember": "Invite Member",
-			"createInviteCode": "Create Invite Code",
+			"title": "Quick actions",
+			"createWorkspace": "Create workspace",
+			"createPolicy": "New policy",
+			"createApiToken": "New API token",
+			"exploreIntegrations": "Explore integrations",
+			"uploadFile": "Upload documents",
+			"inviteMember": "Invite member",
+			"createInviteCode": "Create invite code",
 			"inviteCodeCreated": "Invite link copied to clipboard",
 			"inviteCodeFailed": "Failed to create invite code",
-			"toggleTheme": "Toggle Theme",
-			"openSupport": "Open Support"
+			"toggleTheme": "Toggle theme",
+			"openSupport": "Open support"
 		},
 		"account": {
 			"title": "Account",
 			"profile": "Profile",
-			"tokens": "API Tokens",
+			"tokens": "API tokens",
 			"logout": "Log out"
 		}
 	},
@@ -1605,7 +1602,7 @@
 		},
 		"editor": {
 			"save": "Save changes",
-			"description": "Define rules that decide how detected entities are handled.",
+			"description": "Define rules that decide how findings are handled.",
 			"nameLabel": "Name",
 			"namePlaceholder": "PII redaction",
 			"slugLabel": "Slug",
@@ -1693,7 +1690,7 @@
 			},
 			"labels": {
 				"label": "Custom labels",
-				"hint": "Entity labels this policy recognizes.",
+				"hint": "Labels this policy recognizes.",
 				"add": "Add label",
 				"namePlaceholder": "LABEL_NAME",
 				"descriptionPlaceholder": "What this label means (optional)",
@@ -1708,9 +1705,9 @@
 				"addEntry": "Add label",
 				"removeEntry": "Remove label"
 			},
-			"createTitle": "Create Policy",
+			"createTitle": "Create policy",
 			"createDescription": "Define detection rules and how matches are redacted.",
-			"editTitle": "Edit Policy",
+			"editTitle": "Edit policy",
 			"editDescription": "Update detection rules and how matches are redacted.",
 			"slugPlaceholder": "auto-generated",
 			"scopes": {
@@ -1735,7 +1732,7 @@
 			"moreOperators": "More operators",
 			"matchers": {
 				"label": "Custom matchers",
-				"hint": "Caller-defined recognizers that detect entities the built-in ones miss, tagging each match with a label.",
+				"hint": "Your own recognizers for what the built-in ones miss, tagging each match with a label.",
 				"add": "Add matcher",
 				"namePlaceholder": "internal_id",
 				"kind": {
@@ -1836,7 +1833,7 @@
 		},
 		"promote": {
 			"title": "Make this policy editable",
-			"description": "This policy was derived from labels and is read-only. Give it a name to turn it into an editable, reusable policy you can also attach to pipelines.",
+			"description": "This policy was derived from labels and is read-only. Give it a name to turn it into an editable policy you can reuse in later detections.",
 			"nameLabel": "Policy name",
 			"namePlaceholder": "e.g. Contact details",
 			"confirm": "Save"
@@ -1872,7 +1869,7 @@
 				"invite": "Invites",
 				"connection": "Connections",
 				"webhook": "Webhooks",
-				"file": "Files"
+				"file": "Documents"
 			},
 			"emptyDescription": "Actions in this workspace will show up here.",
 			"filters": {
@@ -1948,7 +1945,7 @@
 			"desktopHandoffFailed": "Couldn't hand off your sign-in to the app. Please try again."
 		},
 		"login": {
-			"title": "Sign In",
+			"title": "Sign in",
 			"heading": "Welcome back",
 			"subtitle": "Sign in to your account to continue",
 			"identifier": "Email or username",
@@ -1967,7 +1964,7 @@
 			}
 		},
 		"signup": {
-			"title": "Sign Up",
+			"title": "Sign up",
 			"heading": "Create an account",
 			"subtitle": "Get started with your free account",
 			"username": "Username",
@@ -1985,7 +1982,7 @@
 			"hasAccount": "Already have an account?"
 		},
 		"forgotPassword": {
-			"title": "Forgot Password",
+			"title": "Forgot password",
 			"backToLogin": "Back to login",
 			"heading": "Forgot password?",
 			"subtitle": "Enter your email and we'll send you a reset link",
@@ -1998,7 +1995,7 @@
 			"tryAgain": "Try again"
 		},
 		"resetPassword": {
-			"title": "Reset Password",
+			"title": "Reset password",
 			"heading": "Set new password",
 			"subtitle": "Choose a strong password for your account",
 			"newPassword": "New password",
@@ -2222,15 +2219,15 @@
 				"message": "A webhook was deleted"
 			},
 			"fileCreated": {
-				"title": "File uploaded",
+				"title": "Document uploaded",
 				"message": "{documentName} was uploaded"
 			},
 			"fileUpdated": {
-				"title": "File updated",
+				"title": "Document updated",
 				"message": "{documentName} was updated"
 			},
 			"fileDeleted": {
-				"title": "File deleted",
+				"title": "Document deleted",
 				"message": "{documentName} was deleted"
 			},
 			"policyCreated": {
@@ -2328,7 +2325,7 @@
 			"invite": "Invites",
 			"connection": "Connections",
 			"webhook": "Webhooks",
-			"file": "Files",
+			"file": "Documents",
 			"policy": "Policies",
 			"unknown": "Other",
 			"detection": "Detections",
@@ -2357,23 +2354,23 @@
 			"addonsSubtitle": "Enhance your workspace with additional features"
 		},
 		"badges": {
-			"mostPopular": "Most Popular",
+			"mostPopular": "Most popular",
 			"alpha": "ALPHA"
 		},
 		"price": {
 			"perMonth": "/month",
-			"custom": "Custom Pricing"
+			"custom": "Custom pricing"
 		},
 		"cta": {
-			"currentPlan": "Current Plan",
+			"currentPlan": "Current plan",
 			"upgradeToPro": "Upgrade to Pro",
-			"contactSales": "Contact Sales"
+			"contactSales": "Contact sales"
 		},
 		"plans": {
 			"free": {
 				"name": "Free",
 				"description": "For individuals and small teams getting started",
-				"cta": "Current Plan",
+				"cta": "Current plan",
 				"features": {
 					"teamMembers": "Up to 3 team members",
 					"documents": "100 documents",
@@ -2399,7 +2396,7 @@
 			"enterprise": {
 				"name": "Enterprise",
 				"description": "For large organizations with custom needs",
-				"cta": "Contact Sales",
+				"cta": "Contact sales",
 				"features": {
 					"teamMembers": "Unlimited team members",
 					"documents": "Unlimited documents",
@@ -2565,7 +2562,7 @@
 		"status": "Status",
 		"allStatus": "All statuses",
 		"statusHeader": "Status",
-		"file": "File",
+		"file": "Document",
 		"started": "Started",
 		"runsFound": "{count} detection | {count} detections",
 		"noRunsFound": "No detections found",
@@ -2575,13 +2572,13 @@
 			"complete": "Complete",
 			"failed": "Failed"
 		},
-		"noRunsDescription": "Detections will appear here once this workspace processes files.",
+		"noRunsDescription": "Detections will appear here once this workspace processes documents.",
 		"triggeredBy": "Triggered by",
 		"openInStudio": "Open in Studio",
 		"menu": "Detection actions",
-		"downloadAuditJson": "Download audit (JSON)",
-		"downloadAuditCsv": "Download audit (CSV)",
-		"auditDownloadFailed": "Couldn't download the audit",
+		"downloadAuditJson": "Download audit trail (JSON)",
+		"downloadAuditCsv": "Download audit trail (CSV)",
+		"auditDownloadFailed": "Couldn't download the audit trail",
 		"seeDetails": "See details",
 		"detail": {
 			"status": "Status",
@@ -2591,7 +2588,7 @@
 			"running": "Still running",
 			"detectionLoading": "Loading detections.",
 			"detectionUnavailable": "Detections unavailable.",
-			"detections": "{count} entities detected | {count} entity detected | {count} entities detected",
+			"detections": "No findings | {count} finding | {count} findings",
 			"input": "Input",
 			"detectionId": "Detection ID",
 			"copy": "Copy detection ID",
@@ -2601,7 +2598,7 @@
 			"none": "-",
 			"copyFailed": "Couldn't copy the detection id"
 		},
-		"openInStudioFailed": "Couldn't open the file in the studio."
+		"openInStudioFailed": "Couldn't open the document in Studio."
 	},
 	"table": {
 		"filters": {
