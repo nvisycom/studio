@@ -23,6 +23,9 @@ export default defineNuxtRouteMiddleware((to) => {
 		// must always render its launcher, never redirect to login (which would
 		// otherwise show "Welcome back" inside the quick-command window).
 		"/spotlight",
+		// Certificate verification: a recipient checks a redaction certificate by
+		// its reference, with no account.
+		"/verify",
 	];
 
 	const isAuthRoute = authRoutes.some(
