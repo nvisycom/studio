@@ -1,6 +1,6 @@
 import { NvisyApiError } from "@nvisy/sdk";
 import type {
-	ArtifactSet,
+	Artifacts,
 	Audit,
 	WorkspaceDetectionSummary,
 	WorkspaceDetectionsQuery,
@@ -76,7 +76,7 @@ export function useDetections(filter?: MaybeRefOrGetter<DetectionsFilter>) {
 	 */
 	async function getIntermediates(
 		detectionId: string,
-	): Promise<ArtifactSet | null> {
+	): Promise<Artifacts | null> {
 		const { client, workspaceId } = requireContext();
 		try {
 			return await client.detections.getIntermediates(workspaceId, detectionId);

@@ -75,7 +75,12 @@ export function createLocalRedactionProvider(
 			// WebKitGTK fallback), so one call covers both.
 			const bytes = new Uint8Array(raw);
 
-			return { kind: "local", bytes, fileName: redacted.name };
+			return {
+				kind: "local",
+				bytes,
+				fileName: redacted.name,
+				redactedAt: new Date().toISOString(),
+			};
 		},
 
 		// A local run has no persisted redaction output to restore — redaction is

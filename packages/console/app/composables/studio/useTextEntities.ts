@@ -4,6 +4,7 @@ import {
 	type BaseEntityView,
 	type CategorizedGroup,
 	categorize,
+	isDropped,
 	provenance,
 } from "#console/composables/studio/useEntities";
 import {
@@ -148,118 +149,122 @@ export function useTextEntities(
 		if (group?.modality === "text") {
 			// Slice the matched value straight from the flat document by its
 			// byte-offset span (converted to char indices for JS strings).
-			views = group.entities.map((e) => {
-				// `location` is a tagged union of where the entity sits. A `Detected`
-				// location (what the pipeline finds over text) always carries a decoded
-				// `span`, with a `kind` saying where that text physically lives: `inline`
-				// (the span is its own source — plain text), `source` (raw-byte refs it
-				// decoded from — DOCX/XML), or `rendered` (a page + normalized boxes —
-				// PDF). A `Marked` location is a reviewer's rendered-medium selection
-				// with NO decoded span, located only by refs/rects; it has no offset, so
-				// `start`/`end` stay 0 and its position is carried by `sourceRefs`.
-				const loc = e.location;
-				const decoded = "span" in loc;
-				const start = decoded ? loc.span.start : 0;
-				const end = decoded ? loc.span.end : 0;
-				// Raw-source spans (DOCX/XML): the source bytes the decoded span came
-				// from, per container part. The preview maps document-body spans onto
-				// rendered runs; other parts (metadata) provide the value only.
-				const sourceRefs: DocxSourceRef[] | undefined =
-					loc.kind === "source"
-						? loc.refs.map((ref) => ({
-								part: ref.part,
-								start: ref.range.start,
-								end: ref.range.end,
-							}))
-						: undefined;
-				// Rendered geometry (PDF): page-normalized boxes to overlay, scoped to a
-				// 1-based page. Painted directly, no offset→glyph mapping.
-				const page = loc.kind === "rendered" ? loc.page : undefined;
-				const rects = loc.kind === "rendered" ? loc.rects : undefined;
-				// Matched value. For a `source` location the decoded `span` indexes the
-				// decoded stream, which for XML differs from the raw text we show, so
-				// slice the raw `doc` by the single-file source byte span instead. DOCX
-				// has no flat `doc`, so it slices from the part bytes. A `rendered` (PDF)
-				// value never rides in the audit, so there's nothing to slice there.
-				const rawRef = sourceRefs?.find((r) => !r.part);
-				let matched: string | undefined;
-				if (doc && decoded)
-					matched = rawRef
-						? sliceBytes(doc, rawRef.start, rawRef.end)
-						: sliceBytes(doc, start, end);
-				else if (parts && sourceRefs?.length)
-					matched = docxMatchedText(parts, sourceRefs);
-				// Locatable unless the entity has source refs and none target a
-				// rendered part (document body, header, footer, notes) — i.e. it's
-				// metadata-only (a DOCX hyperlink target in `.rels`). No source refs
-				// means a plain body / rendered position, so plain-text/JSON/PDF
-				// entities stay locatable regardless of fetch state.
-				//
-				// A rendered (PDF) entity also needs usable geometry: if it carries a
-				// page + rects but none are valid unit boxes (upstream sent raw points
-				// or negative coordinates), it can't be placed on the document, so it's
-				// not locatable — the audit row flags it and no highlight/popover is
-				// attempted.
-				const hasUsableGeometry =
-					loc.kind !== "rendered" || !rects?.length || rects.some(isUnitRect);
-				const locatable =
-					hasUsableGeometry &&
-					(!sourceRefs?.length ||
-						sourceRefs.some((r) => isRenderedDocxPart(r.part)));
-				return {
-					id: e.id,
-					modality: "text",
-					label: e.label,
-					category: resolveLabel(e.label)?.category ?? null,
-					start,
-					end,
-					decoded,
-					confidence: e.confidence,
-					locatable,
-					...provenance(e),
-					audit: e.audit,
-					...(sourceRefs?.length ? { sourceRefs } : {}),
-					...(matched ? { text: matched } : {}),
-					// Page + boxes for the paginated (PDF) highlight; the offsets above
-					// are page-local there.
-					...(page != null ? { page } : {}),
-					...(rects?.length ? { rects } : {}),
-				} satisfies TextEntityView;
-			});
+			views = group.entities
+				.filter((e) => !isDropped(e))
+				.map((e) => {
+					// `location` is a tagged union of where the entity sits. A `Detected`
+					// location (what the pipeline finds over text) always carries a decoded
+					// `span`, with a `kind` saying where that text physically lives: `inline`
+					// (the span is its own source — plain text), `source` (raw-byte refs it
+					// decoded from — DOCX/XML), or `rendered` (a page + normalized boxes —
+					// PDF). A `Marked` location is a reviewer's rendered-medium selection
+					// with NO decoded span, located only by refs/rects; it has no offset, so
+					// `start`/`end` stay 0 and its position is carried by `sourceRefs`.
+					const loc = e.location;
+					const decoded = "span" in loc;
+					const start = decoded ? loc.span.start : 0;
+					const end = decoded ? loc.span.end : 0;
+					// Raw-source spans (DOCX/XML): the source bytes the decoded span came
+					// from, per container part. The preview maps document-body spans onto
+					// rendered runs; other parts (metadata) provide the value only.
+					const sourceRefs: DocxSourceRef[] | undefined =
+						loc.kind === "source"
+							? loc.refs.map((ref) => ({
+									part: ref.part,
+									start: ref.range.start,
+									end: ref.range.end,
+								}))
+							: undefined;
+					// Rendered geometry (PDF): page-normalized boxes to overlay, scoped to a
+					// 1-based page. Painted directly, no offset→glyph mapping.
+					const page = loc.kind === "rendered" ? loc.page : undefined;
+					const rects = loc.kind === "rendered" ? loc.rects : undefined;
+					// Matched value. For a `source` location the decoded `span` indexes the
+					// decoded stream, which for XML differs from the raw text we show, so
+					// slice the raw `doc` by the single-file source byte span instead. DOCX
+					// has no flat `doc`, so it slices from the part bytes. A `rendered` (PDF)
+					// value never rides in the audit, so there's nothing to slice there.
+					const rawRef = sourceRefs?.find((r) => !r.part);
+					let matched: string | undefined;
+					if (doc && decoded)
+						matched = rawRef
+							? sliceBytes(doc, rawRef.start, rawRef.end)
+							: sliceBytes(doc, start, end);
+					else if (parts && sourceRefs?.length)
+						matched = docxMatchedText(parts, sourceRefs);
+					// Locatable unless the entity has source refs and none target a
+					// rendered part (document body, header, footer, notes) — i.e. it's
+					// metadata-only (a DOCX hyperlink target in `.rels`). No source refs
+					// means a plain body / rendered position, so plain-text/JSON/PDF
+					// entities stay locatable regardless of fetch state.
+					//
+					// A rendered (PDF) entity also needs usable geometry: if it carries a
+					// page + rects but none are valid unit boxes (upstream sent raw points
+					// or negative coordinates), it can't be placed on the document, so it's
+					// not locatable — the audit row flags it and no highlight/popover is
+					// attempted.
+					const hasUsableGeometry =
+						loc.kind !== "rendered" || !rects?.length || rects.some(isUnitRect);
+					const locatable =
+						hasUsableGeometry &&
+						(!sourceRefs?.length ||
+							sourceRefs.some((r) => isRenderedDocxPart(r.part)));
+					return {
+						id: e.id,
+						modality: "text",
+						label: e.label,
+						category: resolveLabel(e.label)?.category ?? null,
+						start,
+						end,
+						decoded,
+						confidence: e.confidence,
+						locatable,
+						...provenance(e),
+						audit: e.audit,
+						...(sourceRefs?.length ? { sourceRefs } : {}),
+						...(matched ? { text: matched } : {}),
+						// Page + boxes for the paginated (PDF) highlight; the offsets above
+						// are page-local there.
+						...(page != null ? { page } : {}),
+						...(rects?.length ? { rects } : {}),
+					} satisfies TextEntityView;
+				});
 		} else if (group?.modality === "tabular") {
 			// Tabular locations are a cell (row/column) plus an optional byte span
 			// *within* that cell. Carry the cell coords so the preview can place
 			// the span on the flat text; no span means the whole cell. The
 			// matched value slices from the cell's own text, so parse once.
 			const rows = doc ? parseCsv(doc).rows : null;
-			views = group.entities.map((e) => {
-				const loc = e.location;
-				const start = loc.span?.start ?? 0;
-				const end = loc.span?.end ?? Number.POSITIVE_INFINITY;
-				const cellValue = rows?.[loc.row_index]?.[loc.column_index];
-				return {
-					id: e.id,
-					modality: "tabular",
-					label: e.label,
-					category: resolveLabel(e.label)?.category ?? null,
-					start,
-					end,
-					// In-cell offsets are real (decoded from the cell text); the cell
-					// coords below disambiguate them across cells.
-					decoded: true,
-					cell: {
-						row: loc.row_index,
-						column: loc.column_index,
-						columnName: loc.column_name,
-					},
-					confidence: e.confidence,
-					...provenance(e),
-					audit: e.audit,
-					...(cellValue !== undefined
-						? { text: sliceBytes(cellValue, start, end) }
-						: {}),
-				} satisfies TextEntityView;
-			});
+			views = group.entities
+				.filter((e) => !isDropped(e))
+				.map((e) => {
+					const loc = e.location;
+					const start = loc.span?.start ?? 0;
+					const end = loc.span?.end ?? Number.POSITIVE_INFINITY;
+					const cellValue = rows?.[loc.row_index]?.[loc.column_index];
+					return {
+						id: e.id,
+						modality: "tabular",
+						label: e.label,
+						category: resolveLabel(e.label)?.category ?? null,
+						start,
+						end,
+						// In-cell offsets are real (decoded from the cell text); the cell
+						// coords below disambiguate them across cells.
+						decoded: true,
+						cell: {
+							row: loc.row_index,
+							column: loc.column_index,
+							columnName: loc.column_name,
+						},
+						confidence: e.confidence,
+						...provenance(e),
+						audit: e.audit,
+						...(cellValue !== undefined
+							? { text: sliceBytes(cellValue, start, end) }
+							: {}),
+					} satisfies TextEntityView;
+				});
 		} else {
 			return [];
 		}

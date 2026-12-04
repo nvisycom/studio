@@ -1,6 +1,5 @@
 import type { ConnectorCapabilities } from "@nvisy/sdk/datatypes";
 import type { FileProvider } from "#console/utils/connections";
-import { FILE_PROVIDER_CATALOG_KEY } from "#console/utils/connections";
 
 /**
  * Which connector families and providers this deployment can actually create,
@@ -52,9 +51,7 @@ export function useConnectorCatalog() {
 
 	/** Whether a specific OAuth file-service provider can be connected here. */
 	function fileServiceAvailable(provider: FileProvider): boolean {
-		const flags = catalog.value?.fileServices;
-		if (!flags) return false;
-		return flags[FILE_PROVIDER_CATALOG_KEY[provider]] ?? false;
+		return catalog.value?.fileServices.includes(provider) ?? false;
 	}
 
 	return {

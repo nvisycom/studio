@@ -65,9 +65,13 @@ const raster = ref<RasterPolicy>("auto");
 const retention = ref(defaultRetentionForm());
 
 // Review approval policy: how many distinct reviewers must approve before a
-// review reaches `approved`, and whether the author may cast one of them.
+// review reaches `approved`, whether the author may cast one of them, whether
+// every redaction needs an approved review, and whether a redacted file waits
+// for one before it can be downloaded.
 const minApprovals = ref(1);
 const authorCanApprove = ref(true);
+const reviewRequired = ref(false);
+const gateDownloads = ref(false);
 
 // Whether the form has been populated from a loaded workspace (change detection
 // stays off until then).
@@ -87,10 +91,13 @@ watch(
 		raster.value = workspace.settings.raster ?? "auto";
 		retention.value = retentionToForm(workspace.settings.retention);
 		// Review settings are optional in the SDK; fall back to the defaults (one
-		// approval required; the author may approve).
+		// approval required; the author may approve; reviews optional; downloads
+		// not held).
 		minApprovals.value = workspace.settings.review?.minApprovals ?? 1;
 		authorCanApprove.value =
 			workspace.settings.review?.authorCanApprove ?? true;
+		reviewRequired.value = workspace.settings.review?.required ?? false;
+		gateDownloads.value = workspace.settings.review?.gateDownloads ?? false;
 		formInitialized.value = true;
 	},
 	{ immediate: true },
@@ -107,6 +114,8 @@ const editedSettings = computed<WorkspaceSettings>(() => ({
 	review: {
 		minApprovals: minApprovals.value,
 		authorCanApprove: authorCanApprove.value,
+		required: reviewRequired.value,
+		gateDownloads: gateDownloads.value,
 	},
 }));
 
@@ -137,7 +146,9 @@ const hasReviewChanges = computed(() => {
 	// Normalize the saved values against the same defaults the form fell back to.
 	return (
 		minApprovals.value !== (ws.settings.review?.minApprovals ?? 1) ||
-		authorCanApprove.value !== (ws.settings.review?.authorCanApprove ?? true)
+		authorCanApprove.value !== (ws.settings.review?.authorCanApprove ?? true) ||
+		reviewRequired.value !== (ws.settings.review?.required ?? false) ||
+		gateDownloads.value !== (ws.settings.review?.gateDownloads ?? false)
 	);
 });
 
@@ -270,6 +281,18 @@ async function saveWorkspaceSettings() {
             }}</CardDescription>
           </CardHeader>
           <CardContent class="space-y-6">
+            <!-- Every redaction needs an approved review. -->
+            <div class="flex items-center justify-between gap-4">
+              <div class="space-y-0.5">
+                <Label for="review-required" class="text-sm">
+                  {{ t("settings.workspace.reviews.required.label") }}
+                </Label>
+                <p class="text-sm text-muted-foreground">
+                  {{ t("settings.workspace.reviews.required.description") }}
+                </p>
+              </div>
+              <Switch id="review-required" v-model="reviewRequired" class="shrink-0" />
+            </div>
             <!-- Minimum approvals. -->
             <div class="flex items-center justify-between gap-4">
               <div class="space-y-0.5">
@@ -308,6 +331,18 @@ async function saveWorkspaceSettings() {
                 v-model="authorCanApprove"
                 class="shrink-0"
               />
+            </div>
+            <!-- Hold redacted files until a review approves them. -->
+            <div class="flex items-center justify-between gap-4">
+              <div class="space-y-0.5">
+                <Label for="gate-downloads" class="text-sm">
+                  {{ t("settings.workspace.reviews.gateDownloads.label") }}
+                </Label>
+                <p class="text-sm text-muted-foreground">
+                  {{ t("settings.workspace.reviews.gateDownloads.description") }}
+                </p>
+              </div>
+              <Switch id="gate-downloads" v-model="gateDownloads" class="shrink-0" />
             </div>
           </CardContent>
           <CardFooter

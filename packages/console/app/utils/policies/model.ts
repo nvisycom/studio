@@ -2,7 +2,7 @@ import type {
 	AudioRedaction,
 	ImageRedaction,
 	LocalizedText,
-	PolicyRule,
+	ModalityRedactions,
 	Predicate,
 	TextRedaction,
 } from "@nvisy/sdk/datatypes";
@@ -10,17 +10,16 @@ import type {
 /**
  * The policy editor's model: a flattened, editable representation of the SDK
  * policy schema. It covers AND-only predicate conditions (confidence / label /
- * tag / labelInScope / coRef), per-modality redaction operators (text / image /
+ * tag / label_in_scope / co_ref), per-modality redaction operators (text / image /
  * audio / tabular), table rules, a fallback action, custom labels, and label
  * scopes. Recursive predicate trees (`any` / `not`) are not yet exposed; the
  * build/parse steps preserve or degrade those.
  */
 
-// 0.16 merged the rule variants into one `PolicyRule` discriminated by `kind`.
-// The predicated arm (predicate + action) is what most builders reference.
-export type PredicatedRule = Extract<PolicyRule, { kind: "predicated" }>;
-export type SdkPredicate = PredicatedRule["predicate"];
-export type SdkAction = PredicatedRule["action"];
+// A rule's `dispatch` is either predicated (a predicate plus one action) or a
+// per-label table; these name the predicated arm's parts.
+export type SdkPredicate = Predicate;
+export type SdkAction = ModalityRedactions;
 
 // Leaf predicates the editor exposes: every SDK predicate kind except the
 // recursive combinators (`all` / `any` / `not`), which the flat editor can't
@@ -34,8 +33,8 @@ export interface EditablePredicate {
 	/** For `confidence`: minimum in [0,1]. */
 	min?: number;
 	/**
-	 * For `labelOneOf` / `tagOneOf`: comma-separated values. For `labelInScope`
-	 * (a scope name) / `coRef` (a cluster id): a single value.
+	 * For `label_one_of` / `tag_one_of`: comma-separated values. For `label_in_scope`
+	 * (a scope name) / `co_ref` (a cluster id): a single value.
 	 */
 	values?: string;
 }
@@ -174,7 +173,7 @@ export interface EditableLabel {
 	localizations: LocalizedText;
 }
 
-/** A named set of labels a policy detects; a rule matches it via `labelInScope`. */
+/** A named set of labels a policy detects; a rule matches it via `label_in_scope`. */
 export interface EditableScope {
 	key: string;
 	name: string;

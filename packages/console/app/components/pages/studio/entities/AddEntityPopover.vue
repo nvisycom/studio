@@ -32,6 +32,7 @@ const label = defineModel<string>("label", { default: "" });
 const emit = defineEmits<{ confirm: []; cancel: [] }>();
 
 const { t } = useI18n();
+const formatConfidence = useConfidenceFormat();
 
 // Anchor that survives the close animation (see useFrozenAnchor): driving open
 // straight off `rect` would drop the anchor mid-close and teleport the popover.
@@ -63,7 +64,9 @@ function onOpenChange(next: boolean) {
             <dt class="shrink-0 text-muted-foreground">
               {{ t("studio.audit.detail.confidence") }}
             </dt>
-            <dd class="font-medium tabular-nums text-foreground">100%</dd>
+            <dd class="font-medium tabular-nums text-foreground">
+              {{ formatConfidence(1) }}
+            </dd>
           </div>
           <div class="flex justify-between gap-3">
             <dt class="shrink-0 text-muted-foreground">

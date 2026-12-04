@@ -494,7 +494,7 @@ export function useStudioRedaction(target: RedactionTarget) {
 						: entity.modality === "audio"
 							? audio
 							: text;
-			bucket.push({ op: "suppress", id: entity.id });
+			bucket.push({ kind: "suppress", id: entity.id });
 		}
 		for (const a of addedTexts.value) {
 			// A DOCX add is a source-only `Marked` location (no decoded stream on the
@@ -503,7 +503,7 @@ export function useStudioRedaction(target: RedactionTarget) {
 			const location: TextLocation = a.source
 				? sourceLocation(a.source)
 				: inlineLocation(a.byteStart, a.byteEnd);
-			text.push({ op: "add", label: a.label, location });
+			text.push({ kind: "add", label: a.label, location });
 		}
 		for (const a of addedImages.value) {
 			// A drawn box is an image `add` located by its bounding box in the image's
@@ -514,7 +514,7 @@ export function useStudioRedaction(target: RedactionTarget) {
 					max: { x: a.box.maxX, y: a.box.maxY },
 				},
 			};
-			image.push({ op: "add", label: a.label, location });
+			image.push({ kind: "add", label: a.label, location });
 		}
 		// The API's TimeSpan is microseconds; the reviewer's spans are in seconds.
 		const audioLocation = (span: AddAudioSpan): AudioLocation => ({
@@ -526,14 +526,14 @@ export function useStudioRedaction(target: RedactionTarget) {
 		for (const a of addedAudios.value) {
 			// A selected span is an audio `add` located by its time span.
 			audio.push({
-				op: "add",
+				kind: "add",
 				label: a.label,
 				location: audioLocation(a.span),
 			});
 		}
 		for (const [id, span] of audioSpanOverrides.value) {
 			// A dragged edge on a *detected* entity is a `retag` correcting its location.
-			audio.push({ op: "retag", id, location: audioLocation(span) });
+			audio.push({ kind: "retag", id, location: audioLocation(span) });
 		}
 		const set: EditSet = {};
 		if (text.length) set.text = text;
@@ -611,8 +611,12 @@ export function useStudioRedaction(target: RedactionTarget) {
 		} catch (err) {
 			// On desktop the native save can fail after the panel closes (e.g. the
 			// target dir is unwritable); surface it instead of an unhandled reject.
+			// A 403 here is the workspace holding the file until a review
+			// approves the redaction.
 			toast.error(t("studio.audit.downloadFailed"), {
-				description: getErrorMessage(err, t("common.errors.tryAgain")),
+				description: isForbidden(err)
+					? t("studio.audit.downloadHeld")
+					: getErrorMessage(err, t("common.errors.tryAgain")),
 			});
 		}
 	}

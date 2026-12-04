@@ -4,6 +4,7 @@ import {
 	type BaseEntityView,
 	type CategorizedGroup as CategorizedGroupBase,
 	categorize,
+	isDropped,
 	provenance,
 } from "#console/composables/studio/useEntities";
 
@@ -44,22 +45,24 @@ export function useAudioEntities(audit: MaybeRefOrGetter<Audit | null>) {
 	const entities = computed<AudioEntityView[]>(() => {
 		const body = soleReportPart(toValue(audit)?.report);
 		if (body?.modality !== "audio") return [];
-		return body.entities.map((e) => ({
-			id: e.id,
-			modality: "audio" as const,
-			label: e.label,
-			category: resolveLabel(e.label)?.category ?? null,
-			confidence: e.confidence,
-			span: {
-				start: e.location.span.start_us / 1e6,
-				end: e.location.span.end_us / 1e6,
-			},
-			...(e.location.speaker_id !== undefined
-				? { speaker: e.location.speaker_id }
-				: {}),
-			...provenance(e),
-			audit: e.audit,
-		}));
+		return body.entities
+			.filter((e) => !isDropped(e))
+			.map((e) => ({
+				id: e.id,
+				modality: "audio" as const,
+				label: e.label,
+				category: resolveLabel(e.label)?.category ?? null,
+				confidence: e.confidence,
+				span: {
+					start: e.location.span.start_us / 1e6,
+					end: e.location.span.end_us / 1e6,
+				},
+				...(e.location.speaker_id !== undefined
+					? { speaker: e.location.speaker_id }
+					: {}),
+				...provenance(e),
+				audit: e.audit,
+			}));
 	});
 
 	const count = computed(() => entities.value.length);

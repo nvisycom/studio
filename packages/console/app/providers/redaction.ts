@@ -8,10 +8,20 @@ import type { Audit, EditSet } from "@nvisy/sdk/datatypes";
  * `RedactionOutput` is a union, and the studio routes the download accordingly.
  */
 
-/** A redaction's output: a server file id, or local bytes to save directly. */
+/**
+ * A redaction's output: a server file id (with the redaction behind it, whose
+ * certificate vouches for the file), or local bytes to save directly. Either
+ * way, `redactedAt` is when it was made.
+ */
 export type RedactionOutput =
-	| { kind: "server"; fileId: string; fileName: string }
-	| { kind: "local"; bytes: Uint8Array; fileName: string };
+	| {
+			kind: "server";
+			redactionId: string;
+			fileId: string;
+			fileName: string;
+			redactedAt: string;
+	  }
+	| { kind: "local"; bytes: Uint8Array; fileName: string; redactedAt: string };
 
 /** Everything a redaction needs, from the studio's detection state. */
 export interface RedactionInput {

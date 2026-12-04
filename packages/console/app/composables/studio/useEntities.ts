@@ -1,10 +1,10 @@
 import type {
-	ArtifactSet,
+	Artifacts,
 	AudioAuditLog,
+	Audit,
 	AudioEntity,
 	ImageAuditLog,
 	ImageEntity,
-	Report,
 	TabularAuditLog,
 	TabularEntity,
 	TextAuditLog,
@@ -25,50 +25,37 @@ export type EntityAuditLog =
 	| AudioAuditLog;
 
 /**
- * The previewed document's own-content part from a detection {@link Report} or
- * an enrichment {@link ArtifactSet}.
+ * The previewed document's own-content part from a detection's {@link Audit}
+ * report or an enrichment {@link Artifacts} set.
  *
- * SDK 0.42 folded the old `body`/`parts` split into one part tree: `parts` is a
- * tagged array, each entry keyed by its full `id` **path** (`string[]`), one
- * segment per container level (see elide's `PartId`). A document's own decoded
- * content is a **depth-1 part** whose single segment is the document's name
- * (the file name); nested container parts — an image embedded in a `.docx`, a
- * sheet in a nested `.xlsx` — are depth ≥ 2, prefixed by that same name. (The
- * empty path is the top-level document node, never a content part.)
- *
- * Studio previews one file, so its content is the sole **length-1** part. This
- * restores the removed `body` "sole-document" convenience without picking up a
- * nested sub-part. When several length-1 parts exist (a multi-file set — not a
- * studio case today), the first in wire order wins (parts are sorted by path).
+ * `parts` is a tagged array, each entry keyed by its `id` path (`string[]`, one
+ * segment per container level; see elide's `PartId`). The document's own
+ * content is the part with the shortest path: the empty path `[]` for a
+ * single-file document, while a container's embedded parts (an image in a
+ * `.docx`, a sheet in a nested `.xlsx`) sit deeper under it.
  */
 export function soleReportPart(
-	report: Report | undefined | null,
-): Report["parts"][number] | undefined {
+	report: Audit["report"] | undefined | null,
+): Audit["report"]["parts"][number] | undefined {
 	return documentContentPart(report?.parts);
 }
 
 export function soleArtifactPart(
-	set: ArtifactSet | undefined | null,
-): ArtifactSet["parts"][number] | undefined {
+	set: Artifacts | undefined | null,
+): Artifacts["parts"][number] | undefined {
 	return documentContentPart(set?.parts);
 }
 
-// The previewed document's own content = the depth-1 part (`[fileName]`); nested
-// container sub-parts are deeper and skipped. Falls back to the shortest nested
-// path present if — unexpectedly — no length-1 part exists, so a parts array with
-// content never yields `undefined` and silently blanks the view. The empty path
-// (`[]`) is the top-level document node, never a content part, so it's excluded
-// from the fallback too.
+// The part with the shortest path; on a tie, the first in wire order (parts are
+// sorted by path).
 function documentContentPart<P extends { id: string[] }>(
 	parts: P[] | undefined,
 ): P | undefined {
-	let fallback: P | undefined;
+	let content: P | undefined;
 	for (const part of parts ?? []) {
-		if (part.id.length === 0) continue;
-		if (part.id.length === 1) return part;
-		if (!fallback || part.id.length < fallback.id.length) fallback = part;
+		if (!content || part.id.length < content.id.length) content = part;
 	}
-	return fallback;
+	return content;
 }
 
 /**
@@ -119,6 +106,32 @@ export interface BaseEntityView {
 
 /** Any SDK entity that carries the shared provenance fields (`audit`, `language`). */
 type ProvenancedEntity = TextEntity | TabularEntity | ImageEntity | AudioEntity;
+
+/**
+ * Whether the engine dropped this entity: it lost an overlap to another entity
+ * (`superseded_by`) or a layer rejected it outright (a confidence threshold). A
+ * dropped entity stays in the report so its trail is auditable, but nothing
+ * redacts it, so studio neither lists nor counts it.
+ *
+ * Only two kinds of event decide it: `dropped` takes an entity out, and a
+ * reviewer's `included` brings it back. The later of the two in trail order
+ * wins, by timestamp. Every other event (a language annotation, a calibration) can still be
+ * recorded after a drop without reviving the entity.
+ */
+export function isDropped(entity: {
+	audit: { timestamp: string; kind: { kind: string } }[];
+}): boolean {
+	// Chronological, keeping recorded order among same-instant events.
+	const trail = [...entity.audit].sort((a, b) =>
+		a.timestamp.localeCompare(b.timestamp),
+	);
+	for (let i = trail.length - 1; i >= 0; i--) {
+		const kind = trail[i]!.kind.kind;
+		if (kind === "dropped") return true;
+		if (kind === "included") return false;
+	}
+	return false;
+}
 
 /**
  * Provenance/language shared by every modality's entities: the birth event's

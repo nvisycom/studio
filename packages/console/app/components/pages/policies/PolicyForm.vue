@@ -38,6 +38,12 @@ import {
 	ChevronDown,
 } from "@lucide/vue";
 import { Input } from "#console/components/ui/input";
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
+	InputGroupText,
+} from "#console/components/ui/input-group";
 import { Label } from "#console/components/ui/label";
 import { Button } from "#console/components/ui/button";
 import { Textarea } from "#console/components/ui/textarea";
@@ -58,6 +64,7 @@ import ModalityActionEditor from "./ModalityActionEditor.vue";
 import CollapsibleSection from "./CollapsibleSection.vue";
 
 const { t } = useI18n();
+const formatConfidence = useConfidenceFormat();
 
 const props = withDefaults(
 	defineProps<{ policy?: WorkspacePolicy | null; isLoading?: boolean }>(),
@@ -73,13 +80,13 @@ const emit = defineEmits<{
 
 const isEdit = computed(() => !!props.policy);
 
-// Predicate conditions the editor offers. `labelInScope` covers matching by a
+// Predicate conditions the editor offers. `label_in_scope` covers matching by a
 // named label set, so a raw label-list condition isn't offered.
 const PREDICATE_KINDS: PredicateKind[] = [
 	"confidence",
-	"tagOneOf",
-	"labelInScope",
-	"coRef",
+	"tag_one_of",
+	"label_in_scope",
+	"co_ref",
 ];
 const MODALITIES: Modality[] = ["text", "image", "audio", "tabular"];
 
@@ -149,7 +156,7 @@ const customLabelOptions = computed(() =>
 		.map((l) => ({ id: l.id, name: l.name.trim() })),
 );
 
-// The named scopes a `labelInScope` condition can reference, deduped.
+// The named scopes a `label_in_scope` condition can reference, deduped.
 const scopeNames = computed(() => [
 	...new Set(scopes.value.map((s) => s.name.trim()).filter(Boolean)),
 ]);
@@ -259,7 +266,7 @@ function moveRule(index: number, delta: number) {
 }
 // Predicated-rule conditions
 function addPredicate(rule: EditablePredicatedRule) {
-	rule.predicates.push({ kind: "labelInScope", values: "" });
+	rule.predicates.push({ kind: "label_in_scope", values: "" });
 }
 function removePredicate(rule: EditablePredicatedRule, index: number) {
 	rule.predicates.splice(index, 1);
@@ -291,7 +298,7 @@ const definitionValid = computed(() => {
 			? true
 			: r.predicates.every(
 					(p) =>
-						p.kind !== "labelInScope" ||
+						p.kind !== "label_in_scope" ||
 						scopeNames.value.includes((p.values ?? "").trim()),
 				),
 	);
@@ -502,14 +509,14 @@ function ruleSummary(rule: EditablePredicatedRule): string {
 		.map((p) => {
 			if (p.kind === "confidence")
 				return t("policies.editor.summary.confidence", {
-					min: p.min ?? 0,
+					min: formatConfidence(p.min ?? 0),
 				});
 			const values = (p.values ?? "").trim() || "…";
-			if (p.kind === "labelOneOf")
+			if (p.kind === "label_one_of")
 				return t("policies.editor.summary.label", { values });
-			if (p.kind === "tagOneOf")
+			if (p.kind === "tag_one_of")
 				return t("policies.editor.summary.tag", { values });
-			if (p.kind === "labelInScope")
+			if (p.kind === "label_in_scope")
 				return t("policies.editor.summary.scope", { values });
 			return t("policies.editor.summary.coref", { values });
 		})
@@ -736,15 +743,23 @@ function ruleSummary(rule: EditablePredicatedRule): string {
                 <Label class="text-xs text-muted-foreground">
                   {{ t("policies.editor.matchers.confidence") }}
                 </Label>
-                <Input
-                  v-model.number="matcher.confidence"
-                  type="number"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  :placeholder="t('policies.editor.matchers.confidenceAuto')"
-                  class="h-9 w-24"
-                />
+                <InputGroup class="w-24">
+                  <InputGroupInput
+                    :model-value="toConfidencePercent(matcher.confidence)"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="5"
+                    :placeholder="t('policies.editor.matchers.confidenceAuto')"
+                    @update:model-value="
+                      (v: string | number) =>
+                        (matcher.confidence = fromConfidencePercent(v))
+                    "
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupText>%</InputGroupText>
+                  </InputGroupAddon>
+                </InputGroup>
               </div>
             </div>
 
@@ -877,22 +892,28 @@ function ruleSummary(rule: EditablePredicatedRule): string {
                   </SelectItem>
                 </SelectContent>
               </Select>
-              <Input
-                v-if="pred.kind === 'confidence'"
-                v-model.number="pred.min"
-                type="number"
-                step="0.05"
-                min="0"
-                max="1"
-                class="h-9 flex-1"
-              />
+              <InputGroup v-if="pred.kind === 'confidence'" class="flex-1">
+                <InputGroupInput
+                  :model-value="toConfidencePercent(pred.min)"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="5"
+                  @update:model-value="
+                    (v: string | number) => (pred.min = fromConfidencePercent(v))
+                  "
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupText>%</InputGroupText>
+                </InputGroupAddon>
+              </InputGroup>
               <Select
-                v-else-if="pred.kind === 'labelInScope'"
+                v-else-if="pred.kind === 'label_in_scope'"
                 v-model="pred.values"
               >
                 <SelectTrigger class="h-9 flex-1">
                   <SelectValue
-                    :placeholder="t('policies.editor.valuesPlaceholder.labelInScope')"
+                    :placeholder="t('policies.editor.valuesPlaceholder.label_in_scope')"
                   />
                 </SelectTrigger>
                 <SelectContent>
@@ -913,9 +934,9 @@ function ruleSummary(rule: EditablePredicatedRule): string {
                 </SelectContent>
               </Select>
               <TagInput
-                v-else-if="pred.kind === 'tagOneOf'"
+                v-else-if="pred.kind === 'tag_one_of'"
                 v-model="pred.values"
-                :placeholder="t('policies.editor.valuesPlaceholder.tagOneOf')"
+                :placeholder="t('policies.editor.valuesPlaceholder.tag_one_of')"
                 class="flex-1"
               />
               <Input

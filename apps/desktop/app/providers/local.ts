@@ -118,6 +118,8 @@ function runToDetection(
 		workspaceHandle,
 		hasIntermediate: false,
 		redactedOutputCount: 0,
+		tags: [],
+		policies: [],
 	};
 }
 

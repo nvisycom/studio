@@ -7,7 +7,7 @@ import type {
 	WorkspaceDeletedDocuments,
 	WorkspaceDocument,
 	WorkspaceDocumentDetails,
-	WorkspaceDocumentPage,
+	WorkspaceDocumentSummaryPage,
 } from "@nvisy/sdk/datatypes";
 import type { Repository } from "#console/repositories/types";
 import { ensureBound } from "./folder";
@@ -188,7 +188,7 @@ export function createDocumentsRepository(): Repository["documents"] {
 		listDocuments: async (
 			workspaceId: string,
 			query?: ListWorkspaceDocuments & CursorPagination,
-		): Promise<WorkspaceDocumentPage> => {
+		): Promise<WorkspaceDocumentSummaryPage> => {
 			await ensureBound(workspaceId);
 			const handle = await workspaceHandle(workspaceId);
 
@@ -286,17 +286,31 @@ export function createDocumentsRepository(): Repository["documents"] {
 				await storeDelete("documents", orphan.id);
 			}
 
-			// Return the reconciled set, newest-first, applying the search filter.
-			let items = (await allRecords(workspaceId)).sort((a, b) =>
-				b.updatedAt.localeCompare(a.updatedAt),
-			);
+			// Return the reconciled set, newest-first, applying the kind and search
+			// filters. Like the server, list originals unless `kind` says otherwise.
+			const current = await allRecords(workspaceId);
+			const kinds = query?.kind ?? ["original"];
+			let items = current
+				.filter((d) => kinds.includes(d.kind))
+				.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 			const search = query?.search?.trim().toLowerCase();
 			if (search) {
 				items = items.filter((d) =>
 					d.displayName.toLowerCase().includes(search),
 				);
 			}
-			return { items };
+			// An original has a redaction when its `.redacted.` sibling is on disk.
+			const redacted = new Set(
+				current
+					.filter((d) => d.kind === "redacted")
+					.map((d) => d.path.replace(/\.redacted(\.[^.]+)$/, "$1")),
+			);
+			return {
+				items: items.map((d) => ({
+					...d,
+					hasRedaction: d.kind === "original" && redacted.has(d.path),
+				})),
+			};
 		},
 
 		getDocument,

@@ -21,6 +21,12 @@ export interface Segment {
 	kind: TokenKind | null;
 	entity: TextEntityView | null;
 	/**
+	 * Every entity whose span overlaps this run, `entity` included. Overlapping
+	 * entities render as one chip (the earliest wins), so this is how the others
+	 * still find a chip to anchor to.
+	 */
+	entityIds: string[];
+	/**
 	 * Char offset of this segment's first character in the formatted text. For
 	 * unformatted files (plain text) the formatted text equals the raw file, so
 	 * this doubles as a document char offset — the basis for turning a reviewer's
@@ -194,6 +200,10 @@ export function useDocumentSegments(inputs: {
 			toks.find((t) => i >= t.start && i < t.end)?.kind ?? null;
 		const entityAt = (i: number): TextEntityView | null =>
 			placed.find((s) => i >= s.start && i < s.end)?.e ?? null;
+		const entityIdsIn = (start: number, end: number): string[] =>
+			entitySpans.value
+				.filter((s) => s.start < end && s.end > start)
+				.map((s) => s.e.id);
 
 		const out: Segment[] = [];
 		for (let p = 0; p < points.length - 1; p++) {
@@ -204,6 +214,7 @@ export function useDocumentSegments(inputs: {
 				text: text.slice(start, end),
 				kind: kindAt(start),
 				entity: entityAt(start),
+				entityIds: entityIdsIn(start, end),
 				start,
 			});
 		}
