@@ -25,7 +25,7 @@ homepage = { workspace = true }
 # OpenAI/Anthropic/Google LLM backends are always compiled in regardless).
 # `codec-mp3` and `codec-pdf-render` stay opt-in (MP3 patent licensing; a native
 # PDF-render dependency).
-elide-pipeline = { workspace = true, features = [
+elide-runtime = { workspace = true, features = [
 	"all-modalities",
 	"codec-sniff",
 	"audit-json",

@@ -112,7 +112,7 @@ fn token_from_url(url: &str) -> Option<String> {
         return None;
     }
     // The token rides in the query; also accept the fragment as a fallback.
-    let source = parsed.query().or(parsed.fragment())?;
+    let source = parsed.query().or_else(|| parsed.fragment())?;
     form_urlencoded::parse(source.as_bytes())
         .find(|(k, _)| k == "token")
         .map(|(_, v)| v.into_owned())

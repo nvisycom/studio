@@ -47,28 +47,36 @@ pub fn show<R: Runtime>(app: &AppHandle<R>) {
 /// Center the launcher horizontally and anchor it low on the monitor it's on.
 /// Falls back to Tauri's centering if monitor/size info is unavailable.
 fn position<R: Runtime>(window: &tauri::WebviewWindow<R>) {
-    use tauri::{PhysicalPosition, Position};
+    use tauri::Position;
 
-    let placed = (|| {
-        let monitor = window.current_monitor().ok().flatten()?;
-        let screen = monitor.size();
-        let win = window.outer_size().ok()?;
-        let monitor_pos = monitor.position();
-
-        // Center horizontally; anchor the top edge at VERTICAL_ANCHOR of the
-        // screen height. Offset by the monitor's own origin so multi-monitor
-        // setups place it on the active screen, not the primary.
-        let x = monitor_pos.x + ((screen.width.saturating_sub(win.width)) / 2) as i32;
-        let y = monitor_pos.y + (screen.height as f64 * VERTICAL_ANCHOR) as i32;
-        window
-            .set_position(Position::Physical(PhysicalPosition { x, y }))
-            .ok()
-    })();
-
-    // No monitor info — fall back to centering so the window still appears.
+    let placed = anchored_position(window)
+        .and_then(|position| window.set_position(Position::Physical(position)).ok());
     if placed.is_none() {
         let _ = window.center();
     }
+}
+
+/// Where the launcher goes on its current monitor: centered horizontally, its
+/// top edge at [`VERTICAL_ANCHOR`] of the screen height. Offset by the monitor's
+/// own origin so multi-monitor setups place it on the active screen, not the
+/// primary. `None` when the monitor or window size can't be read.
+fn anchored_position<R: Runtime>(
+    window: &tauri::WebviewWindow<R>,
+) -> Option<tauri::PhysicalPosition<i32>> {
+    let monitor = window.current_monitor().ok().flatten()?;
+    let screen = monitor.size();
+    let win = window.outer_size().ok()?;
+    let origin = monitor.position();
+
+    let x_offset = i32::try_from(screen.width.saturating_sub(win.width) / 2).ok()?;
+    // Pixel coordinates: rounding a fraction of the screen height to whole
+    // pixels is the intent, and a screen is far smaller than `i32::MAX`.
+    #[allow(clippy::cast_possible_truncation)]
+    let y_offset = (f64::from(screen.height) * VERTICAL_ANCHOR).round() as i32;
+    Some(tauri::PhysicalPosition {
+        x: origin.x + x_offset,
+        y: origin.y + y_offset,
+    })
 }
 
 /// Hide the launcher back out of sight.

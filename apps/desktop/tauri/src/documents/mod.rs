@@ -32,6 +32,7 @@ use sha2::{Digest, Sha256};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, Runtime, State};
 
+use crate::error::{Error, Result};
 use crate::files::pick_folder;
 
 /// File under the app data dir that records the workspace→folder bindings. Only
@@ -113,12 +114,12 @@ impl WorkspaceFolders {
     /// - A string error if the folder can't be canonicalized, if the workspace is
     ///   already bound to a different folder, or if a first bind names a folder
     ///   that was not picked this session.
-    fn bind(&self, workspace_id: &str, folder: &str) -> Result<(), String> {
-        let path = std::fs::canonicalize(folder).map_err(|err| err.to_string())?;
+    fn bind(&self, workspace_id: &str, folder: &str) -> Result<()> {
+        let path = std::fs::canonicalize(folder)?;
         let mut bindings = self
             .bindings
             .lock()
-            .map_err(|_| "folder bindings unavailable".to_owned())?;
+            .map_err(|_| Error::Poisoned("folder bindings"))?;
 
         // An existing binding is immutable: same folder is a no-op, a different
         // one is refused (no repointing to another workspace's folder).
@@ -126,7 +127,7 @@ impl WorkspaceFolders {
             return if bound == &path {
                 Ok(())
             } else {
-                Err("workspace is already bound to a different folder".to_owned())
+                Err(Error::AlreadyBound)
             };
         }
 
@@ -135,9 +136,9 @@ impl WorkspaceFolders {
         let mut picked = self
             .picked
             .lock()
-            .map_err(|_| "picked folders unavailable".to_owned())?;
+            .map_err(|_| Error::Poisoned("picked folders"))?;
         if !picked.remove(&path) {
-            return Err("folder was not picked this session".to_owned());
+            return Err(Error::NotPicked);
         }
 
         bindings.insert(workspace_id.to_owned(), path);
@@ -185,7 +186,7 @@ impl WorkspaceFolders {
     ///
     /// - A string error if the workspace is not bound to a folder, or `path`
     ///   escapes it.
-    pub fn resolve_path(&self, workspace_id: &str, path: &str) -> Result<PathBuf, String> {
+    pub fn resolve_path(&self, workspace_id: &str, path: &str) -> Result<PathBuf> {
         resolve(self, workspace_id, path)
     }
 }
@@ -227,7 +228,7 @@ pub struct ScanResult {
 pub async fn pick_workspace_folder<R: Runtime>(
     app: AppHandle<R>,
     folders: State<'_, WorkspaceFolders>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>> {
     let picked = pick_folder(&app).await?;
     if let Some(path) = &picked {
         folders.remember_picked(&path.to_string_lossy());
@@ -245,7 +246,7 @@ pub fn bind_workspace_folder(
     folders: State<'_, WorkspaceFolders>,
     workspace_id: String,
     folder: String,
-) -> Result<(), String> {
+) -> Result<()> {
     folders.bind(&workspace_id, &folder)
 }
 
@@ -264,10 +265,9 @@ pub fn documents_read(
     folders: State<'_, WorkspaceFolders>,
     workspace_id: String,
     path: String,
-) -> Result<Response, String> {
+) -> Result<Response> {
     let resolved = resolve(&folders, &workspace_id, &path)?;
-    let bytes = std::fs::read(&resolved).map_err(|err| err.to_string())?;
-    Ok(Response::new(bytes))
+    Ok(Response::new(std::fs::read(&resolved)?))
 }
 
 /// Write bytes into a workspace's folder at `path` (relative to the folder bound
@@ -281,12 +281,12 @@ pub fn documents_write(
     workspace_id: String,
     path: String,
     data: Vec<u8>,
-) -> Result<(), String> {
+) -> Result<()> {
     let resolved = resolve(&folders, &workspace_id, &path)?;
     if let Some(parent) = resolved.parent() {
-        std::fs::create_dir_all(parent).map_err(|err| err.to_string())?;
+        std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(&resolved, &data).map_err(|err| err.to_string())
+    Ok(std::fs::write(&resolved, &data)?)
 }
 
 /// Delete one document from a workspace's folder. A no-op if it is already gone.
@@ -295,12 +295,11 @@ pub fn documents_remove(
     folders: State<'_, WorkspaceFolders>,
     workspace_id: String,
     path: String,
-) -> Result<(), String> {
+) -> Result<()> {
     let resolved = resolve(&folders, &workspace_id, &path)?;
     match std::fs::remove_file(&resolved) {
-        Ok(()) => Ok(()),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(err.to_string()),
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err.into()),
+        _ => Ok(()),
     }
 }
 
@@ -316,15 +315,10 @@ pub fn documents_remove(
 pub fn documents_scan(
     folders: State<'_, WorkspaceFolders>,
     workspace_id: String,
-) -> Result<ScanResult, String> {
-    let root = folders
-        .folder_of(&workspace_id)
-        .ok_or("workspace is not bound to a folder")?;
+) -> Result<ScanResult> {
+    let root = folders.folder_of(&workspace_id).ok_or(Error::NotBound)?;
     if !root.is_dir() {
-        return Err(format!(
-            "workspace folder is not a directory: {}",
-            root.display()
-        ));
+        return Err(Error::NotAFolder(root));
     }
     let mut result = ScanResult {
         files: Vec::new(),
@@ -335,19 +329,16 @@ pub fn documents_scan(
 }
 
 /// The relative, forward-slashed path of `path` under `root`.
-fn rel_path(root: &Path, path: &Path) -> Result<String, String> {
-    Ok(path
-        .strip_prefix(root)
-        .map_err(|err| err.to_string())?
-        .to_string_lossy()
-        .replace('\\', "/"))
+fn rel_path(root: &Path, path: &Path) -> Result<String> {
+    let rel = path.strip_prefix(root).map_err(|_| Error::Escapes)?;
+    Ok(rel.to_string_lossy().replace('\\', "/"))
 }
 
 /// Recursively collect files under `dir`, pathing each relative to `root`. A file
 /// that can't be opened or hashed is recorded as skipped (and logged), not fatal.
-fn scan_dir(root: &Path, dir: &Path, out: &mut ScanResult) -> Result<(), String> {
-    for entry in std::fs::read_dir(dir).map_err(|err| err.to_string())? {
-        let entry = entry.map_err(|err| err.to_string())?;
+fn scan_dir(root: &Path, dir: &Path, out: &mut ScanResult) -> Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
         let path = entry.path();
         let name = entry.file_name();
         // Skip hidden entries (dotfiles, .DS_Store, and the like).
@@ -368,9 +359,8 @@ fn scan_dir(root: &Path, dir: &Path, out: &mut ScanResult) -> Result<(), String>
                 out.skipped.push(rel_path(root, &path)?);
                 continue;
             };
-            let rel = rel_path(root, &path)?;
             out.files.push(ScannedFile {
-                path: rel,
+                path: rel_path(root, &path)?,
                 size,
                 hash,
             });
@@ -385,13 +375,7 @@ fn hash_file(path: &Path) -> std::io::Result<(u64, String)> {
     let mut file = std::fs::File::open(path)?;
     let mut hasher = Sha256::new();
     let size = std::io::copy(&mut file, &mut hasher)?;
-    let digest = hasher.finalize();
-    let mut hex = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        use std::fmt::Write;
-        let _ = write!(hex, "{byte:02x}");
-    }
-    Ok((size, hex))
+    Ok((size, format!("{:x}", hasher.finalize())))
 }
 
 /// Resolve `path` to an absolute path confined to `workspace_id`'s bound folder.
@@ -401,16 +385,15 @@ fn hash_file(path: &Path) -> std::io::Result<(u64, String)> {
 /// since those parse as a `RootDir`/`Prefix` component, not `Normal`). The joined
 /// path is then canonicalized and confirmed to stay under the folder, so a
 /// symlink inside the folder can't redirect out either.
-fn resolve(folders: &WorkspaceFolders, workspace_id: &str, path: &str) -> Result<PathBuf, String> {
-    let root = folders
-        .folder_of(workspace_id)
-        .ok_or("workspace is not bound to a folder")?;
+fn resolve(folders: &WorkspaceFolders, workspace_id: &str, path: &str) -> Result<PathBuf> {
+    let root = folders.folder_of(workspace_id).ok_or(Error::NotBound)?;
 
     let rel = Path::new(path);
-    for component in rel.components() {
-        if !matches!(component, Component::Normal(_) | Component::CurDir) {
-            return Err("document path must be relative to the workspace folder".to_owned());
-        }
+    if !rel
+        .components()
+        .all(|component| matches!(component, Component::Normal(_) | Component::CurDir))
+    {
+        return Err(Error::NotRelative);
     }
 
     let joined = root.join(rel);
@@ -418,36 +401,19 @@ fn resolve(folders: &WorkspaceFolders, workspace_id: &str, path: &str) -> Result
     // follow symlinks, so a link — even a dangling one, whose target doesn't
     // exist yet — could redirect a write outside the folder past the containment
     // check. `symlink_metadata` does not follow, so it catches the link itself.
-    if std::fs::symlink_metadata(&joined)
-        .map(|meta| meta.file_type().is_symlink())
-        .unwrap_or(false)
-    {
-        return Err("document path must not be a symlink".to_owned());
+    if std::fs::symlink_metadata(&joined).is_ok_and(|meta| meta.file_type().is_symlink()) {
+        return Err(Error::Symlink);
     }
-    // Confirm containment after resolving symlinks. A file that doesn't exist yet
-    // (a write) has no canonical form, so check its parent instead.
-    let check = if joined.exists() {
-        std::fs::canonicalize(&joined).map_err(|err| err.to_string())?
-    } else {
-        let parent = joined
-            .parent()
-            .ok_or("document path has no parent")?
-            .to_path_buf();
-        // The parent may also not exist yet (a nested upload); walk up to the
-        // nearest existing ancestor and canonicalize that.
-        let mut ancestor = parent.as_path();
-        loop {
-            if ancestor.exists() {
-                break;
-            }
-            ancestor = ancestor
-                .parent()
-                .ok_or("document path escapes the folder")?;
-        }
-        std::fs::canonicalize(ancestor).map_err(|err| err.to_string())?
-    };
+    // Confirm containment after resolving symlinks. A file that doesn't exist
+    // yet (a write, possibly nested in folders that don't exist either) has no
+    // canonical form, so check its nearest existing ancestor instead.
+    let existing = joined
+        .ancestors()
+        .find(|ancestor| ancestor.exists())
+        .ok_or(Error::Escapes)?;
+    let check = std::fs::canonicalize(existing)?;
     if !check.starts_with(&root) {
-        return Err("document path escapes the workspace folder".to_owned());
+        return Err(Error::Escapes);
     }
     Ok(joined)
 }
