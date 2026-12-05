@@ -1438,7 +1438,6 @@
 			"redactFailed": "Schwärzung fehlgeschlagen. Bitte erneut versuchen.",
 			"downloadRedacted": "Geschwärzte Datei herunterladen",
 			"downloadFailed": "Die redigierte Datei konnte nicht heruntergeladen werden",
-			"downloadHeld": "Dieser Workspace hält geschwärzte Dateien zurück, bis eine Prüfung die Schwärzung freigibt.",
 			"cell": "{column} · Zeile {row}",
 			"colN": "Sp. {n}",
 			"detail": {
@@ -1764,7 +1763,8 @@
 				"patternPlaceholder": "Regulärer Ausdruck, z. B. ACME-\\d{'{'}6{'}'}",
 				"termsPlaceholder": "Begriff hinzufügen und Enter drücken",
 				"labelPlaceholder": "Anzuwendendes Label"
-			}
+			},
+			"unreadable": "Diese Richtlinie lässt sich im Editor nicht öffnen"
 		},
 		"delete": {
 			"title": "{name} löschen?",

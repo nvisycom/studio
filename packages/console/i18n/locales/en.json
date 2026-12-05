@@ -1438,7 +1438,6 @@
 			"redactFailed": "Redaction failed. Please try again.",
 			"downloadRedacted": "Download redacted file",
 			"downloadFailed": "Could not download the redacted file",
-			"downloadHeld": "This workspace holds redacted files until a review approves the redaction.",
 			"cell": "{column} · row {row}",
 			"colN": "col {n}",
 			"detail": {
@@ -1764,7 +1763,8 @@
 				"patternPlaceholder": "Regular expression, e.g. ACME-\\d{'{'}6{'}'}",
 				"termsPlaceholder": "Add a term and press Enter",
 				"labelPlaceholder": "Label to apply"
-			}
+			},
+			"unreadable": "This policy can't be opened in the editor"
 		},
 		"delete": {
 			"title": "Delete {name}?",

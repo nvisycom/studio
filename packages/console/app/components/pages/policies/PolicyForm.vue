@@ -27,6 +27,7 @@ import {
 } from "#console/utils/policies";
 import { LabelPicker, LabelSelect, TagInput } from "#console/components/label";
 import {
+	CircleAlert,
 	Plus,
 	Trash2,
 	X,
@@ -60,6 +61,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#console/components/ui/dropdown-menu";
+import { EmptyState } from "#console/components/shared";
 import ModalityActionEditor from "./ModalityActionEditor.vue";
 import CollapsibleSection from "./CollapsibleSection.vue";
 
@@ -413,8 +415,12 @@ const hasChanges = computed(
 // Whether the pinned sheet footer can submit: valid, and (edit) actually
 // changed. Emitted to the parent, which owns the footer button — a parent
 // computed reading this through a template ref wouldn't track it reactively.
+// Why the loaded policy's definition can't be edited here, or `null`.
+const unreadable = ref<string | null>(null);
+
 const canSubmit = computed(
-	() => isValid.value && (!isEdit.value || hasChanges.value),
+	() =>
+		!unreadable.value && isValid.value && (!isEdit.value || hasChanges.value),
 );
 watch(canSubmit, (value) => emit("can-submit", value), { immediate: true });
 
@@ -425,33 +431,19 @@ watch(
 		if (policy) {
 			displayName.value = policy.displayName;
 			description.value = policy.description ?? "";
-			// Reverse-map the stored definition into the editor model. Guard each
-			// mapper so one unexpected shape can't blank the whole form.
+			// Read the stored definition into the editor model, all or nothing: a
+			// definition the editor can't read is shown as such, never as an empty
+			// policy a save would then write over.
 			try {
-				const editable = rulesFromDefinition(policy.definition);
-				rules.value = editable.length > 0 ? editable : [];
-			} catch {
-				rules.value = [];
-			}
-			try {
-				fallback.value = fallbackFromDefinition(policy.definition);
-			} catch {
-				fallback.value = null;
-			}
-			try {
-				labels.value = labelsFromDefinition(policy.definition);
-			} catch {
-				labels.value = [];
-			}
-			try {
-				scopes.value = scopesFromDefinition(policy.definition);
-			} catch {
-				scopes.value = [];
-			}
-			try {
-				matchers.value = matchersFromDefinition(policy.definition);
-			} catch {
-				matchers.value = [];
+				const { definition } = policy;
+				rules.value = rulesFromDefinition(definition);
+				fallback.value = fallbackFromDefinition(definition);
+				labels.value = labelsFromDefinition(definition);
+				scopes.value = scopesFromDefinition(definition);
+				matchers.value = matchersFromDefinition(definition);
+				unreadable.value = null;
+			} catch (err) {
+				unreadable.value = getErrorMessage(err, "");
 			}
 		} else {
 			displayName.value = "";
@@ -463,6 +455,7 @@ watch(
 			labels.value = [];
 			scopes.value = [];
 			matchers.value = [];
+			unreadable.value = null;
 		}
 		// Capture baselines after populating, so change tracking starts clean.
 		nextTick(() => {
@@ -537,7 +530,14 @@ function ruleSummary(rule: EditablePredicatedRule): string {
 </script>
 
 <template>
-  <div class="space-y-8">
+  <EmptyState
+    v-if="unreadable !== null"
+    compact
+    :icon="CircleAlert"
+    :title="t('policies.editor.unreadable')"
+    :description="unreadable || undefined"
+  />
+  <div v-else class="space-y-8">
     <!-- DETAILS: identity (name / slug / description) -->
     <section class="space-y-4">
       <p
