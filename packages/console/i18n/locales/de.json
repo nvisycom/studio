@@ -1637,7 +1637,7 @@
 				"confidence": "Konfidenz mindestens {min} ist",
 				"label": "Label {values} ist",
 				"tag": "Tag {values} ist",
-				"redact": "schwärzen",
+				"keep": "unverändert lassen",
 				"redactModalities": "{list} schwärzen",
 				"coref": "in Cluster {values}",
 				"scope": "im Bereich {values}",

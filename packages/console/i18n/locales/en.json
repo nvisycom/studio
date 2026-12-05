@@ -1637,7 +1637,7 @@
 				"confidence": "confidence is at least {min}",
 				"label": "label is {values}",
 				"tag": "tag is {values}",
-				"redact": "redact it",
+				"keep": "leave it as is",
 				"redactModalities": "redact {list}",
 				"coref": "in cluster {values}",
 				"scope": "in scope {values}",
