@@ -12,7 +12,15 @@ function useCreatePolicyMutation() {
 		{ invalidates: "policies" },
 	);
 }
+
+/** The query key of one policy, for its editor. */
+function policyKey(workspaceId: string | null, id: string) {
+	return ["policies", workspaceId, "one", id];
+}
+
 function useUpdatePolicyMutation() {
+	const { currentWorkspaceId } = useWorkspaceContext();
+	const queryCache = useQueryCache();
 	return repositoryMutation(
 		(
 			{ repository, workspaceId },
@@ -21,7 +29,16 @@ function useUpdatePolicyMutation() {
 				updates,
 			}: { policyId: string; updates: UpdateWorkspacePolicy },
 		) => repository.policies.updatePolicy(workspaceId, policyId, updates),
-		{ invalidates: "policies" },
+		{
+			invalidates: "policies",
+			// The saved policy, so its editor holds it whether or not the refetch
+			// that follows succeeds.
+			onSuccess: (saved) =>
+				queryCache.setQueryData(
+					policyKey(currentWorkspaceId.value, saved.id),
+					saved,
+				),
+		},
 	);
 }
 
@@ -31,14 +48,14 @@ function useUpdatePolicyMutation() {
  * nothing.
  */
 export function usePolicy(policyId: MaybeRefOrGetter<string | null>) {
-	const { enabled, key } = useWorkspaceContext();
+	const { enabled, currentWorkspaceId } = useWorkspaceContext();
 	const id = computed(() => toValue(policyId));
 	const query = repositoryQuery(
 		"policies",
 		({ repository, workspaceId }) =>
 			repository.policies.getPolicy(workspaceId, id.value as string),
 		{
-			key: () => [...key("policies")(), "one", id.value ?? ""],
+			key: () => policyKey(currentWorkspaceId.value, id.value ?? ""),
 			enabled: () => enabled() && !!id.value,
 		},
 	);

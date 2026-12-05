@@ -23,6 +23,7 @@ import {
 	labelsFromDefinition,
 	scopesFromDefinition,
 	matchersFromDefinition,
+	keepsMatches,
 	MODALITIES,
 } from "#console/utils/policies";
 import { LabelPicker, LabelSelect, TagInput } from "#console/components/label";
@@ -86,9 +87,18 @@ const PREDICATE_KINDS: PredicateKind[] = [
 	"co_ref",
 ];
 
-// Which modalities a rule/fallback action currently configures (for the summary).
-function activeModalities(action: EditableAction): Modality[] {
-	return MODALITIES.filter((m) => action.modalities?.[m]);
+// The modalities an action redacts: those with an operator that isn't keep.
+function redactedModalities(action: EditableAction): Modality[] {
+	return MODALITIES.filter((m) => {
+		const op = action.modalities?.[m];
+		return op && !keepsMatches(op, m);
+	});
+}
+// "text and images", for a summary.
+function modalityList(modalities: Modality[]): string {
+	return modalities
+		.map((m) => t(`policies.editor.summary.modality.${m}`))
+		.join(t("policies.editor.summary.and"));
 }
 
 const displayName = ref("");
@@ -422,11 +432,22 @@ function populate(policy: WorkspacePolicy | null) {
 		definitionBaseline.value = definitionSnapshot();
 	});
 }
-// Load when the policy itself changes, not on a refetch of the same one,
-// which would wipe unsaved edits.
+// Load a different policy at once. A newer save of the same one reloads only
+// while there's nothing unsaved, staying on what was open; a refetch of the same
+// save changes nothing.
 watch(
-	() => props.policy?.id ?? null,
-	() => populate(props.policy),
+	() => props.policy,
+	(policy, previous) => {
+		if (!policy || policy.id !== previous?.id) return populate(policy ?? null);
+		if (policy.updatedAt === previous.updatedAt || hasChanges.value) return;
+		const open = selected.value;
+		const index = rules.value.findIndex((r) => r.key === open);
+		populate(policy);
+		if (open === "fallback") selected.value = "fallback";
+		else if (index >= 0)
+			selected.value =
+				rules.value[Math.min(index, rules.value.length - 1)]?.key ?? "fallback";
+	},
 	{ immediate: true },
 );
 
@@ -453,7 +474,7 @@ function saveEdit() {
 	if (hasDefinitionChanges.value) {
 		updates.definition = buildDefinition(currentInput());
 	}
-	emit("update", props.policy.definition.id, updates);
+	emit("update", props.policy.id, updates);
 	metaBaseline.value = metaSnapshot();
 	definitionBaseline.value = definitionSnapshot();
 }
@@ -473,13 +494,9 @@ function listSummary(rule: EditableRule): string {
 }
 // The same for the fallback.
 const fallbackSummary = computed(() => {
-	const mods = activeModalities(fallback.value);
+	const mods = redactedModalities(fallback.value);
 	if (!mods.length) return t("policies.editor.fallback.none");
-	return t("policies.editor.fallback.summary", {
-		list: mods
-			.map((m) => t(`policies.editor.summary.modality.${m}`))
-			.join(t("policies.editor.summary.and")),
-	});
+	return t("policies.editor.fallback.summary", { list: modalityList(mods) });
 });
 
 // Plain-English summary of a predicated rule.
@@ -501,15 +518,12 @@ function ruleSummary(rule: EditablePredicatedRule): string {
 		})
 		.join(t("policies.editor.summary.and"));
 
-	const mods = activeModalities(rule.action);
-	const action =
-		mods.length === 0
-			? t("policies.editor.summary.redact")
-			: t("policies.editor.summary.redactModalities", {
-					list: mods
-						.map((m) => t(`policies.editor.summary.modality.${m}`))
-						.join(t("policies.editor.summary.and")),
-				});
+	const mods = redactedModalities(rule.action);
+	const action = mods.length
+		? t("policies.editor.summary.redactModalities", {
+				list: modalityList(mods),
+			})
+		: t("policies.editor.summary.keep");
 
 	return t("policies.editor.summary.line", { conditions: conds, action });
 }
@@ -524,9 +538,14 @@ function ruleSummary(rule: EditablePredicatedRule): string {
     :description="unreadable || undefined"
   />
   <!-- RULES: the ordered list on the left, the one being edited on the right. -->
-  <div v-else-if="tab === 'rules'" class="flex min-h-0 flex-1">
+  <!-- Side by side when there's room, each pane scrolling on its own; when
+       not, each takes a full line and the two scroll as one. -->
+  <div
+    v-else-if="tab === 'rules'"
+    class="@container flex min-h-0 flex-1 flex-wrap overflow-y-auto"
+  >
     <aside
-      class="flex w-[340px] shrink-0 flex-col overflow-y-auto border-r border-border/60"
+      class="flex w-full shrink-0 flex-col border-b border-border/60 @3xl:h-full @3xl:w-[340px] @3xl:overflow-y-auto @3xl:border-r @3xl:border-b-0"
     >
       <!-- Identity: the name as the title, the description under it. -->
       <fieldset :disabled="readonly" class="px-4 pt-5 pb-3.5">
@@ -621,9 +640,12 @@ function ruleSummary(rule: EditablePredicatedRule): string {
     </aside>
 
     <!-- The editor: locked when read-only, while the list stays usable. -->
-    <fieldset :disabled="readonly" class="min-w-0 flex-1 overflow-y-auto">
+    <fieldset
+      :disabled="readonly"
+      class="min-w-0 flex-1 basis-full @3xl:h-full @3xl:basis-0 @3xl:overflow-y-auto"
+    >
       <!-- A rule -->
-      <div v-if="selectedRule" :key="selectedRule.key" class="max-w-2xl px-10 pt-6 pb-12">
+      <div v-if="selectedRule" :key="selectedRule.key" class="max-w-2xl px-5 pt-6 pb-12 @3xl:px-10">
         <div class="flex items-center gap-1">
           <span class="text-xs text-muted-foreground">
             {{ t("policies.editor.ruleNumber", { n: selectedIndex + 1 }) }}
@@ -812,7 +834,7 @@ function ruleSummary(rule: EditablePredicatedRule): string {
       </div>
 
       <!-- The fallback -->
-      <div v-else-if="selected === 'fallback'" class="max-w-2xl px-10 pt-6 pb-12">
+      <div v-else-if="selected === 'fallback'" class="max-w-2xl px-5 pt-6 pb-12 @3xl:px-10">
         <h2 class="text-xl font-semibold tracking-tight text-foreground">
           {{ t("policies.editor.otherwise") }}
         </h2>
