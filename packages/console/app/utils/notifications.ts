@@ -7,7 +7,7 @@ import type { NotificationPayload } from "@nvisy/sdk/datatypes";
  * The API no longer ships a pre-rendered title/message — each notification
  * carries a typed {@link NotificationPayload} discriminated by `type`, with the
  * event data under a nested `data` object, and the client turns it into copy.
- * Keeping that mapping here (rather than in the dropdown) keeps the component
+ * Keeping that mapping here (rather than in the inbox) keeps the page
  * declarative and the strings in one place.
  */
 export interface NotificationContent {
@@ -16,7 +16,7 @@ export interface NotificationContent {
 	params: Record<string, unknown>;
 	/**
 	 * Where clicking the notification takes the user, as a workspace-relative
-	 * path (the caller prefixes it with the current workspace link).
+	 * path (the caller prefixes it with the notification's workspace).
 	 */
 	to?: string;
 }

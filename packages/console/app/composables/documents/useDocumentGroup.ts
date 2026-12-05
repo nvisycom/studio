@@ -9,8 +9,8 @@ const GROUP_PAGE_SIZE = 25;
 
 /**
  * One group of the documents list: the originals at `stages`, under the
- * list's other filters, paged on its own with the server's total. A group with
- * no stages (one the current tab excludes) fetches nothing.
+ * list's other filters, paged on its own. A group with no stages (one the
+ * current tab excludes) fetches nothing. Its size comes from the stage counts.
  */
 export function useDocumentGroup(
 	stages: MaybeRefOrGetter<DocumentStage[]>,
@@ -36,7 +36,6 @@ export function useDocumentGroup(
 			return repository.documents.listDocuments(workspaceId, {
 				...params.value,
 				limit: GROUP_PAGE_SIZE,
-				includeCount: true,
 			});
 		},
 		enabled: () => enabled() && toValue(stages).length > 0,
@@ -54,8 +53,6 @@ export function useDocumentGroup(
 
 	return {
 		documents: items,
-		/** The group's size on the server; what's loaded, where none is given. */
-		total: computed(() => query.data.value?.total ?? items.value.length),
 		hasMore,
 		loadMore,
 		isLoadingMore,
