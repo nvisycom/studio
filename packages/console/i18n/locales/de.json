@@ -475,6 +475,7 @@
 		"actions": {
 			"upload": "Hochladen",
 			"download": "Herunterladen",
+			"downloadRedacted": "Geschwärzte Fassung herunterladen",
 			"edit": "Bearbeiten",
 			"open": "Öffnen",
 			"openInStudio": "In Studio öffnen",
@@ -543,7 +544,8 @@
 			"importUnavailable": "Import ist für diese Verbindung nicht verfügbar.",
 			"importPopupBlocked": "Die Auswahl wurde blockiert. Erlauben Sie Pop-ups für diese Seite und versuchen Sie es erneut.",
 			"importPickerLoadFailed": "Die Dateiauswahl konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
-			"importAuthFailed": "Authentifizierung beim Dateidienst fehlgeschlagen. Bitte verbinden Sie ihn erneut und versuchen Sie es noch einmal."
+			"importAuthFailed": "Authentifizierung beim Dateidienst fehlgeschlagen. Bitte verbinden Sie ihn erneut und versuchen Sie es noch einmal.",
+			"noRedaction": "Keine geschwärzte Fassung gefunden."
 		},
 		"kind": {
 			"original": "Original",

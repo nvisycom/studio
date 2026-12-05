@@ -21,6 +21,7 @@ interface Emits {
 	(e: "view", documentId: string): void;
 	(e: "edit", document: NvisyDocument): void;
 	(e: "download", document: NvisyDocument): void;
+	(e: "download-redacted", document: NvisyDocument): void;
 	(e: "delete", document: NvisyDocument): void;
 	(e: "export", document: NvisyDocument): void;
 	(e: "assign", document: NvisyDocument): void;
@@ -41,6 +42,7 @@ const { documentActions } = useDocumentActions(props.selection, {
 	view: (id) => emit("view", id),
 	edit: (f) => emit("edit", f),
 	download: (f) => emit("download", f),
+	downloadRedacted: (f) => emit("download-redacted", f),
 	delete: (f) => emit("delete", f),
 	exportDocument: (f) => emit("export", f),
 	assign: (f) => emit("assign", f),
@@ -77,6 +79,14 @@ const STAGE_DOT: Record<DocumentStage, string> = {
 	redacted: "bg-indigo-500 dark:bg-indigo-400",
 	approved: "bg-emerald-500",
 };
+
+// Where a document stands. A local original has no stage, but one with a
+// redaction on disk reads as redacted.
+function stageOf(
+	document: WorkspaceDocumentSummary,
+): DocumentStage | undefined {
+	return document.stage ?? (document.hasRedaction ? "redacted" : undefined);
+}
 
 const columns = computed<VirtualColumn<WorkspaceDocumentSummary>[]>(() => [
 	{
@@ -181,15 +191,15 @@ const kindTitle = (document: NvisyDocument) =>
     </template>
     <template #cell-stage="{ row }">
       <span
-        v-if="row.stage"
+        v-if="stageOf(row)"
         class="flex items-center gap-2 text-sm text-muted-foreground"
       >
         <span
           class="size-2 shrink-0 rounded-full"
-          :class="STAGE_DOT[row.stage]"
+          :class="STAGE_DOT[stageOf(row)!]"
           aria-hidden="true"
         />
-        {{ t(`documents.stage.${row.stage}`) }}
+        {{ t(`documents.stage.${stageOf(row)}`) }}
       </span>
     </template>
     <template v-if="$slots.toolbar" #toolbar><slot name="toolbar" /></template>

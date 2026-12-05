@@ -475,6 +475,7 @@
 		"actions": {
 			"upload": "Upload",
 			"download": "Download",
+			"downloadRedacted": "Download redacted",
 			"edit": "Edit",
 			"open": "Open",
 			"openInStudio": "Open in Studio",
@@ -543,7 +544,8 @@
 			"importUnavailable": "Import isn't available for this connection.",
 			"importPopupBlocked": "The picker was blocked. Allow pop-ups for this site and try again.",
 			"importPickerLoadFailed": "Couldn't load the file picker. Check your connection and try again.",
-			"importAuthFailed": "Couldn't authenticate with the file service. Please reconnect it and try again."
+			"importAuthFailed": "Couldn't authenticate with the file service. Please reconnect it and try again.",
+			"noRedaction": "No redacted version was found."
 		},
 		"kind": {
 			"original": "Original",
