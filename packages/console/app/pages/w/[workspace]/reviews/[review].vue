@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { EmptyState } from "#console/components/shared";
 import {
 	ArrowLeft,
 	Check,
@@ -6,6 +7,7 @@ import {
 	Loader2,
 	Pencil,
 	ScanSearch,
+	ShieldCheck,
 	X,
 } from "@lucide/vue";
 import { toast } from "vue-sonner";
@@ -361,15 +363,12 @@ function openInStudio() {
                 >
                   <Loader2 :size="20" class="animate-spin" />
                 </div>
-                <div
+                <EmptyState
                   v-else-if="detections.length === 0"
-                  class="flex flex-col items-center gap-2 py-10 text-center"
-                >
-                  <ScanSearch :size="24" class="text-muted-foreground opacity-40" />
-                  <p class="text-sm text-muted-foreground">
-                    {{ t("reviews.detail.noDetections") }}
-                  </p>
-                </div>
+                  compact
+                  :icon="ScanSearch"
+                  :title="t('reviews.detail.noDetections')"
+                />
                 <ul
                   v-else
                   class="divide-y divide-border/50 rounded-lg border border-border/50"
@@ -412,15 +411,12 @@ function openInStudio() {
                     {{ t("reviews.detail.retry") }}
                   </Button>
                 </div>
-                <div
+                <EmptyState
                   v-else-if="redactions.length === 0"
-                  class="flex flex-col items-center gap-2 py-10 text-center"
-                >
-                  <FileText :size="24" class="text-muted-foreground opacity-40" />
-                  <p class="text-sm text-muted-foreground">
-                    {{ t("reviews.detail.noRedactions") }}
-                  </p>
-                </div>
+                  compact
+                  :icon="FileText"
+                  :title="t('reviews.detail.noRedactions')"
+                />
                 <ul
                   v-else
                   class="divide-y divide-border/50 rounded-lg border border-border/50"
@@ -444,15 +440,20 @@ function openInStudio() {
                         {{ relativeTime(redaction.createdAt) }}
                       </span>
                     </span>
-                    <Badge
-                      :variant="redaction.outputDocumentId ? 'default' : 'secondary'"
-                      class="shrink-0"
+                    <Button
+                      v-if="redaction.outputDocumentId"
+                      as-child
+                      variant="outline"
+                      size="sm"
+                      class="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
                     >
-                      {{
-                        redaction.outputDocumentId
-                          ? t("reviews.detail.redactionReady")
-                          : t("reviews.detail.redactionPending")
-                      }}
+                      <NuxtLink :to="wLink(`/redactions/${redaction.id}`)">
+                        <ShieldCheck :size="13" />
+                        {{ t("certificates.open") }}
+                      </NuxtLink>
+                    </Button>
+                    <Badge v-else variant="secondary" class="shrink-0">
+                      {{ t("reviews.detail.redactionPending") }}
                     </Badge>
                   </li>
                 </ul>

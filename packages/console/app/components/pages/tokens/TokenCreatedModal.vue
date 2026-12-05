@@ -23,18 +23,10 @@ const emit = defineEmits<Emits>();
 
 const { t } = useI18n();
 
-const copied = ref(false);
+const { copied, copy } = useCopyToClipboard();
 
-async function copyToken() {
-	if (!props.token) return;
-
-	try {
-		await navigator.clipboard.writeText(props.token);
-		copied.value = true;
-		setTimeout(() => {
-			copied.value = false;
-		}, 2000);
-	} catch (err) {}
+function copyToken() {
+	if (props.token) copy(props.token);
 }
 
 function closeModal() {
@@ -65,9 +57,8 @@ function closeModal() {
             size="sm"
             variant="ghost"
             class="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 p-0"
-            :class="copied ? 'text-green-500' : ''"
           >
-            <Check v-if="copied" :size="16" />
+            <Check v-if="copied" :size="16" class="text-emerald-500" />
             <Copy v-else :size="16" />
           </Button>
         </div>

@@ -136,7 +136,7 @@ function categoryName(category: string | null): string {
 	return name === key ? category : name;
 }
 
-const confidencePct = (c: number) => `${Math.round(c * 100)}%`;
+const confidencePct = useConfidenceFormat();
 
 /**
  * The value a finding shows. Text/tabular carry their matched value; an audio

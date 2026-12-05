@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ExternalLink } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
+import AuthHeading from "@/components/auth/AuthHeading.vue";
 
 const { t } = useI18n();
 
@@ -27,19 +27,16 @@ onMounted(openApp);
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="space-y-2 text-center">
-      <h1 class="text-2xl font-semibold tracking-tight">
-        {{ t("auth.desktop.heading") }}
-      </h1>
-      <p class="text-sm text-muted-foreground">
-        {{ handoff ? t("auth.desktop.subtitle") : t("auth.desktop.expired") }}
-      </p>
-    </div>
+  <div>
+    <AuthHeading
+      :title="t('auth.desktop.heading')"
+      :description="
+        handoff ? t('auth.desktop.subtitle') : t('auth.desktop.expired')
+      "
+    />
 
     <div v-if="handoff" class="space-y-3">
-      <Button class="h-10 w-full" @click="openApp">
-        <ExternalLink :size="16" class="mr-2" />
+      <Button class="h-11 w-full" @click="openApp">
         {{ t("auth.desktop.openApp") }}
       </Button>
       <p class="text-center text-xs text-muted-foreground">
@@ -48,7 +45,7 @@ onMounted(openApp);
     </div>
 
     <div v-else class="space-y-3">
-      <Button as-child variant="outline" class="h-10 w-full">
+      <Button as-child variant="outline" class="h-11 w-full">
         <NuxtLink to="/auth/login">{{ t("auth.desktop.backToLogin") }}</NuxtLink>
       </Button>
     </div>

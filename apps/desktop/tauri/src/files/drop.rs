@@ -10,7 +10,7 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, DragDropEvent, Emitter, Manager, Runtime, WindowEvent};
 
-use super::dialog::{PickedFile, read_file, within_limit};
+use super::dialog::{PickedFile, read_file};
 
 /// Event name the drop handler emits picked files on; the frontend listens for
 /// it instead of invoking a read command.
@@ -77,15 +77,12 @@ pub fn on_window_event<R: Runtime>(window: &tauri::WebviewWindow<R>, event: &Win
 /// still come through. The frontend's own allowlist then filters by extension.
 ///
 /// `max_bytes` is the workspace's effective per-file upload cap (when the server
-/// publishes one): a file larger than it is skipped *by its metadata*, before
-/// its bytes are read — so an oversized drop never gets pulled into memory.
+/// publishes one): a larger file is skipped by its reported size, before its
+/// bytes are read, so an oversized drop never gets pulled into memory.
 fn read_files(paths: Vec<PathBuf>, max_bytes: Option<u64>) -> Vec<PickedFile> {
     paths
         .iter()
         .filter(|path| path.is_file())
-        // Cheap metadata pre-check to skip obviously-oversized files; the read
-        // itself also enforces the cap, closing the metadata->read race.
-        .filter(|path| within_limit(path, max_bytes))
         .filter_map(|path| match read_file(path, max_bytes) {
             Ok(file) => Some(file),
             Err(error) => {

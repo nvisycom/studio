@@ -30,15 +30,18 @@ function nonNegative(value: number | undefined, fallback: number): number {
 function buildCondition(p: EditablePredicate): SdkPredicate {
 	switch (p.kind) {
 		case "confidence":
-			return { kind: "confidence", min: p.min ?? 0 };
-		case "labelOneOf":
-			return { kind: "labelOneOf", labels: csvToList(p.values) };
-		case "labelInScope":
-			return { kind: "labelInScope", scope: (p.values ?? "").trim() };
-		case "coRef":
-			return { kind: "coRef", coref: (p.values ?? "").trim() };
+			return {
+				kind: "confidence",
+				min: Math.min(1, Math.max(0, p.min ?? 0)),
+			};
+		case "label_one_of":
+			return { kind: "label_one_of", labels: csvToList(p.values) };
+		case "label_in_scope":
+			return { kind: "label_in_scope", scope: (p.values ?? "").trim() };
+		case "co_ref":
+			return { kind: "co_ref", cluster: (p.values ?? "").trim() };
 		default:
-			return { kind: "tagOneOf", tags: csvToList(p.values) };
+			return { kind: "tag_one_of", tags: csvToList(p.values) };
 	}
 }
 
@@ -46,7 +49,7 @@ function buildCondition(p: EditablePredicate): SdkPredicate {
 function buildPredicate(predicates: EditablePredicate[]): SdkPredicate {
 	const parts = predicates.map(buildCondition);
 	// A single predicate stands alone; multiple are AND-ed via `all`.
-	return parts.length === 1 ? parts[0]! : { kind: "all", all: parts };
+	return parts.length === 1 ? parts[0]! : { kind: "all", predicates: parts };
 }
 
 /** Build a text-vocabulary operator (shared by text and tabular `cell`). */
@@ -168,26 +171,28 @@ function buildRule(r: PolicyInput["rules"][number]): PolicyRule {
 		name: r.name.trim(),
 		description: r.description?.trim() || undefined,
 	};
-	return r.kind === "table"
-		? {
-				...base,
-				kind: "table",
-				operators: r.entries
-					.filter((e) => e.label.trim())
-					.map((e) => ({
-						label: e.label.trim(),
-						action: buildAction(e.action),
-					})),
-			}
-		: {
-				...base,
-				kind: "predicated",
-				predicate: buildPredicate(r.predicates),
-				action: buildAction(r.action),
-			};
+	return {
+		...base,
+		dispatch:
+			r.kind === "table"
+				? {
+						kind: "table",
+						operators: r.entries
+							.filter((e) => e.label.trim())
+							.map((e) => ({
+								label: e.label.trim(),
+								action: buildAction(e.action),
+							})),
+					}
+				: {
+						kind: "predicated",
+						predicate: buildPredicate(r.predicates),
+						action: buildAction(r.action),
+					},
+	};
 }
 
-/** Build the named label sets this policy detects (referenced by `labelInScope`). */
+/** Build the named label sets this policy detects (referenced by `label_in_scope`). */
 function buildScopes(input: PolicyInput): LabelScope[] | undefined {
 	const scopes: LabelScope[] = (input.scopes ?? [])
 		.filter((s) => s.name.trim() && s.labels.length > 0)

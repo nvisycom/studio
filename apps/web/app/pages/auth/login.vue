@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { Eye, EyeOff, Loader2 } from "@lucide/vue";
+import { Eye, EyeOff } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import { Input } from "#console/components/ui/input";
 import { Label } from "#console/components/ui/label";
 import { Checkbox } from "#console/components/ui/checkbox";
 import type { IdentityProvider } from "@nvisy/sdk/datatypes";
 import { toast } from "vue-sonner";
+import AuthHeading from "@/components/auth/AuthHeading.vue";
+import AuthMethodPicker from "@/components/auth/AuthMethodPicker.vue";
 import { OIDC_BRANDS } from "~/utils/oidcBrands";
 
 const { t } = useI18n();
@@ -84,15 +86,32 @@ async function handleOidcSignIn(provider: IdentityProvider): Promise<void> {
 	}
 }
 
-// The OIDC providers the server advertises, resolved to their brand (logo +
-// label). A provider without a brand mapping is skipped.
-const { oidcProviders } = useAuthCapabilities();
-const oidcButtons = computed(() =>
-	oidcProviders.value.flatMap((provider) => {
-		const brand = OIDC_BRANDS[provider];
-		return brand ? [{ provider, ...brand }] : [];
-	}),
+// The OIDC providers the server advertises that have a brand to show. With
+// none, the email form is the only method and shows straight away; otherwise it
+// is one choice in the picker. `?method=email` opens it directly.
+const { oidcProviders, isLoading: methodsLoading } = useAuthCapabilities();
+const providers = computed(() =>
+	oidcProviders.value.filter((provider) => OIDC_BRANDS[provider]),
 );
+const emailChosen = ref(useRoute().query.method === "email");
+// Nothing shows until the methods are known, so a provider arriving late can't
+// swap the form out from under someone typing.
+const showPicker = computed(
+	() =>
+		!emailChosen.value && !methodsLoading.value && providers.value.length > 0,
+);
+const showEmailForm = computed(
+	() =>
+		emailChosen.value ||
+		(!methodsLoading.value && providers.value.length === 0),
+);
+
+const identifierInput = ref<InstanceType<typeof Input>>();
+async function chooseEmail(): Promise<void> {
+	emailChosen.value = true;
+	await nextTick();
+	(identifierInput.value?.$el as HTMLInputElement | undefined)?.focus();
+}
 
 // OIDC return: the server redirected back with `?signin=success|error` after
 // setting (or failing to set) the session cookies. On success, adopt the
@@ -125,75 +144,39 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Header -->
-    <div class="space-y-2 text-center">
-      <h1 class="text-2xl font-semibold tracking-tight">
-        {{ t("auth.login.heading") }}
-      </h1>
-      <p class="text-sm text-muted-foreground">
-        {{ t("auth.login.subtitle") }}
-      </p>
-    </div>
+  <div>
+    <AuthHeading :title="t('auth.login.heading')" />
 
-    <template v-if="oidcButtons.length">
-      <!-- Social sign-in: one button per OIDC provider the server offers. -->
-      <div class="flex gap-3">
-        <Button
-          v-for="btn in oidcButtons"
-          :key="btn.provider"
-          type="button"
-          variant="outline"
-          class="h-10 flex-1"
-          :disabled="oidcPending !== null"
-          @click="handleOidcSignIn(btn.provider)"
-        >
-          <Loader2
-            v-if="oidcPending === btn.provider"
-            class="mr-2 h-4 w-4 animate-spin"
-          />
-          <img v-else :src="btn.logo" :alt="t(btn.labelKey)" class="mr-2 h-4 w-4" />
-          {{ t(btn.labelKey) }}
-        </Button>
-      </div>
+    <AuthMethodPicker
+      v-if="showPicker"
+      :providers="providers"
+      :pending="oidcPending"
+      @provider="handleOidcSignIn"
+      @email="chooseEmail"
+    />
 
-      <!-- Divider -->
-      <div class="relative">
-        <div class="absolute inset-0 flex items-center">
-          <div class="w-full border-t border-border" />
-        </div>
-        <div class="relative flex justify-center text-xs uppercase">
-          <span class="bg-background px-2 text-muted-foreground">
-            {{ t("auth.shared.orContinueWithEmail") }}
-          </span>
-        </div>
-      </div>
-    </template>
-
-    <!-- Form -->
-    <form @submit.prevent="handleLogin" class="space-y-4">
-      <!-- Email or username -->
+    <form v-else-if="showEmailForm" class="space-y-4" @submit.prevent="handleLogin">
       <div class="space-y-2">
-        <Label for="identifier" required>{{ t("auth.login.identifier") }}</Label>
+        <Label for="identifier">{{ t("auth.login.identifier") }}</Label>
         <Input
           id="identifier"
-          name="identifier"
+          ref="identifierInput"
           v-model="identifier"
+          name="identifier"
           type="text"
-          :placeholder="t('auth.login.identifierPlaceholder')"
-          class="h-10"
+          class="h-11"
           required
+          autocapitalize="none"
           autocomplete="username"
         />
       </div>
 
-      <!-- Password -->
       <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <Label for="password" required>{{ t("auth.shared.password") }}</Label>
+        <div class="flex items-baseline justify-between">
+          <Label for="password">{{ t("auth.shared.password") }}</Label>
           <NuxtLink
             to="/auth/forgot-password"
-            class="text-xs text-muted-foreground hover:text-foreground transition-colors"
+            class="text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
             {{ t("auth.login.forgotPassword") }}
           </NuxtLink>
@@ -201,11 +184,10 @@ onMounted(async () => {
         <div class="relative">
           <Input
             id="password"
-            name="password"
             v-model="password"
+            name="password"
             :type="showPassword ? 'text' : 'password'"
-            :placeholder="t('auth.login.passwordPlaceholder')"
-            class="h-10 pr-10"
+            class="h-11 pr-10"
             required
             autocomplete="current-password"
           />
@@ -215,46 +197,48 @@ onMounted(async () => {
               showPassword ? t('common.hidePassword') : t('common.showPassword')
             "
             :aria-pressed="showPassword"
+            class="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
             @click="showPassword = !showPassword"
-            class="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
           >
-            <Eye v-if="!showPassword" :size="16" />
-            <EyeOff v-else :size="16" />
+            <EyeOff v-if="showPassword" :size="16" />
+            <Eye v-else :size="16" />
           </button>
         </div>
       </div>
 
-      <!-- Remember Me -->
       <div class="flex items-center gap-2">
         <Checkbox id="remember" v-model="rememberMe" />
         <Label
           for="remember"
-          class="text-sm font-normal cursor-pointer text-muted-foreground"
+          class="cursor-pointer text-sm font-normal text-muted-foreground"
         >
           {{ t("auth.login.rememberMe") }}
         </Label>
       </div>
 
-      <!-- Error Message -->
-      <div
-        v-if="loginError"
-        class="p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg"
-      >
-        <p>{{ loginError.message || t("auth.login.genericError") }}</p>
-      </div>
+      <p v-if="loginError" role="alert" class="text-sm text-destructive">
+        {{ loginError.message || t("auth.login.genericError") }}
+      </p>
 
-      <!-- Submit Button -->
-      <Button type="submit" class="w-full h-10" :disabled="isLoggingIn">
+      <Button type="submit" class="h-11 w-full" :disabled="isLoggingIn">
         {{ isLoggingIn ? t("auth.login.submitting") : t("auth.login.submit") }}
       </Button>
+
+      <button
+        v-if="providers.length"
+        type="button"
+        class="block w-full text-center text-sm text-muted-foreground transition-colors hover:text-foreground"
+        @click="emailChosen = false"
+      >
+        {{ t("auth.shared.otherMethods") }}
+      </button>
     </form>
 
-    <!-- Sign Up Link -->
-    <p class="text-center text-sm text-muted-foreground">
+    <p class="mt-10 text-center text-sm text-muted-foreground">
       {{ t("auth.login.noAccount") }}
       <NuxtLink
         to="/auth/signup"
-        class="text-foreground hover:underline font-medium"
+        class="font-medium text-foreground underline-offset-4 hover:underline"
       >
         {{ t("auth.shared.signUp") }}
       </NuxtLink>

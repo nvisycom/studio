@@ -18,7 +18,7 @@ const SAMPLE_FILE_NAME = "sample.txt";
 export async function signUp(page: Page): Promise<TestAccount> {
 	const account = newTestAccount();
 
-	await page.goto("/auth/signup");
+	await page.goto("/auth/signup?method=email");
 	await page.getByTestId("signup-username").fill(account.username);
 	await page.getByTestId("signup-email").fill(account.email);
 	await page.getByTestId("signup-password").fill(account.password);

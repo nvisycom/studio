@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ArrowLeft, CheckCircle } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import { Input } from "#console/components/ui/input";
 import { Label } from "#console/components/ui/label";
+import AuthHeading from "@/components/auth/AuthHeading.vue";
 
 const { t } = useI18n();
 
@@ -33,35 +33,22 @@ async function handleForgotPassword(): Promise<void> {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Back Link -->
-    <NuxtLink
-      to="/auth/login"
-      class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
-    >
-      <ArrowLeft :size="14" />
-      {{ t("auth.forgotPassword.backToLogin") }}
-    </NuxtLink>
+  <div>
 
     <!-- Success State -->
     <template v-if="isSubmitted">
-      <div class="space-y-2 text-center">
-        <div class="flex justify-center mb-4">
-          <div
-            class="w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center"
-          >
-            <CheckCircle :size="24" class="text-emerald-500" />
-          </div>
-        </div>
-        <h1 class="text-2xl font-semibold tracking-tight">{{ t("auth.forgotPassword.successHeading") }}</h1>
-        <p class="text-sm text-muted-foreground">
+      <div class="mb-8 text-center">
+        <h1 class="text-xl font-medium tracking-tight text-foreground">
+          {{ t("auth.forgotPassword.successHeading") }}
+        </h1>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
           {{ t("auth.forgotPassword.successSubtitlePrefix") }}<br />
-          <span class="text-foreground font-medium">{{ email }}</span>
+          <span class="font-medium text-foreground">{{ email }}</span>
         </p>
       </div>
 
       <div class="space-y-3">
-        <Button as-child class="w-full h-10">
+        <Button as-child class="h-11 w-full">
           <NuxtLink to="/auth/login"> {{ t("auth.forgotPassword.backToLogin") }} </NuxtLink>
         </Button>
 
@@ -69,7 +56,7 @@ async function handleForgotPassword(): Promise<void> {
           {{ t("auth.forgotPassword.didntReceive") }}
           <button
             @click="isSubmitted = false"
-            class="text-foreground hover:underline font-medium"
+            class="font-medium text-foreground underline-offset-4 hover:underline"
           >
             {{ t("auth.forgotPassword.tryAgain") }}
           </button>
@@ -79,13 +66,10 @@ async function handleForgotPassword(): Promise<void> {
 
     <!-- Form State -->
     <template v-else>
-      <!-- Header -->
-      <div class="space-y-2 text-center">
-        <h1 class="text-2xl font-semibold tracking-tight">{{ t("auth.forgotPassword.heading") }}</h1>
-        <p class="text-sm text-muted-foreground">
-          {{ t("auth.forgotPassword.subtitle") }}
-        </p>
-      </div>
+      <AuthHeading
+        :title="t('auth.forgotPassword.heading')"
+        :description="t('auth.forgotPassword.subtitle')"
+      />
 
       <!-- Form -->
       <form @submit.prevent="handleForgotPassword" class="space-y-4">
@@ -97,23 +81,23 @@ async function handleForgotPassword(): Promise<void> {
             v-model="email"
             type="email"
             :placeholder="t('auth.shared.emailPlaceholder')"
-            class="h-10"
+            class="h-11"
             required
             autocomplete="email"
           />
         </div>
 
-        <Button type="submit" class="w-full h-10" :disabled="isLoading">
+        <Button type="submit" class="h-11 w-full" :disabled="isLoading">
           {{ isLoading ? t("auth.forgotPassword.submitting") : t("auth.forgotPassword.submit") }}
         </Button>
       </form>
 
       <!-- Login Link -->
-      <p class="text-center text-sm text-muted-foreground">
+      <p class="mt-10 text-center text-sm text-muted-foreground">
         {{ t("auth.forgotPassword.rememberPassword") }}
         <NuxtLink
           to="/auth/login"
-          class="text-foreground hover:underline font-medium"
+          class="font-medium text-foreground underline-offset-4 hover:underline"
         >
           {{ t("auth.shared.signIn") }}
         </NuxtLink>

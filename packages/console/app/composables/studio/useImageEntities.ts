@@ -4,6 +4,7 @@ import {
 	type BaseEntityView,
 	type CategorizedGroup as CategorizedGroupBase,
 	categorize,
+	isDropped,
 	provenance,
 } from "#console/composables/studio/useEntities";
 
@@ -47,25 +48,27 @@ export function useImageEntities(audit: MaybeRefOrGetter<Audit | null>) {
 	const entities = computed<ImageEntityView[]>(() => {
 		const body = soleReportPart(toValue(audit)?.report);
 		if (body?.modality !== "image") return [];
-		return body.entities.map((e) => {
-			const bbox = e.location.bounding_box;
-			return {
-				id: e.id,
-				modality: "image" as const,
-				label: e.label,
-				category: resolveLabel(e.label)?.category ?? null,
-				confidence: e.confidence,
-				box: {
-					minX: bbox.min.x,
-					minY: bbox.min.y,
-					maxX: bbox.max.x,
-					maxY: bbox.max.y,
-				},
-				...(e.location.page !== undefined ? { page: e.location.page } : {}),
-				...provenance(e),
-				audit: e.audit,
-			} satisfies ImageEntityView;
-		});
+		return body.entities
+			.filter((e) => !isDropped(e))
+			.map((e) => {
+				const bbox = e.location.bounding_box;
+				return {
+					id: e.id,
+					modality: "image" as const,
+					label: e.label,
+					category: resolveLabel(e.label)?.category ?? null,
+					confidence: e.confidence,
+					box: {
+						minX: bbox.min.x,
+						minY: bbox.min.y,
+						maxX: bbox.max.x,
+						maxY: bbox.max.y,
+					},
+					...(e.location.page !== undefined ? { page: e.location.page } : {}),
+					...provenance(e),
+					audit: e.audit,
+				} satisfies ImageEntityView;
+			});
 	});
 
 	const count = computed(() => entities.value.length);

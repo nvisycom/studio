@@ -2,6 +2,7 @@ mod auth;
 mod database;
 mod documents;
 mod engine;
+mod error;
 mod files;
 mod notifications;
 mod spotlight;
@@ -115,8 +116,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
     // Open the on-device entity store and manage it, so the local repository's
     // commands can reach it. Opening touches the filesystem and applies the
     // schema, so it runs on the async runtime before the app serves any command.
-    let database = tauri::async_runtime::block_on(database::open(app.handle()))
-        .map_err(|err| -> Box<dyn Error> { err.into() })?;
+    let database = tauri::async_runtime::block_on(database::open(app.handle()))?;
     app.manage(database);
 
     // Seed the workspace→folder bindings from the ones persisted in past sessions

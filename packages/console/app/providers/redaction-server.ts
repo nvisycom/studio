@@ -48,6 +48,8 @@ export function createServerRedactionProvider(
 				throw new Error("The redaction produced no output file.");
 			return {
 				kind: "server",
+				redactionId: result.id,
+				redactedAt: result.createdAt,
 				fileId: result.outputDocumentId,
 				fileName: redactedName(input.name),
 			};
@@ -66,6 +68,8 @@ export function createServerRedactionProvider(
 			if (!latest?.outputDocumentId) return null;
 			return {
 				kind: "server",
+				redactionId: latest.id,
+				redactedAt: latest.createdAt,
 				fileId: latest.outputDocumentId,
 				// Name after the source document so the download has a real name and
 				// extension — the output id is opaque and has neither.

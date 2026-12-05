@@ -96,7 +96,8 @@
 			"placeholder": "Label auswählen"
 		},
 		"close": "Schließen",
-		"remove": "Entfernen"
+		"remove": "Entfernen",
+		"copyFailed": "Kopieren in die Zwischenablage nicht möglich."
 	},
 	"settings": {
 		"workspace": {
@@ -185,7 +186,6 @@
 				}
 			},
 			"messages": {
-				"idCopied": "Arbeitsbereich-ID in die Zwischenablage kopiert",
 				"saved": "Arbeitsbereich-Einstellungen gespeichert",
 				"optionsSaved": "Arbeitsbereich-Optionen gespeichert",
 				"left": "Sie haben den Arbeitsbereich verlassen",
@@ -203,6 +203,10 @@
 			"reviews": {
 				"title": "Reviews",
 				"description": "Wie Dokument-Reviews genehmigt werden.",
+				"required": {
+					"label": "Prüfung verlangen",
+					"description": "Jede Schwärzung braucht eine freigegebene Prüfung, bevor ihr Zertifikat sie als abgeschlossen ausweist."
+				},
 				"minApprovals": {
 					"label": "Erforderliche Genehmigungen",
 					"description": "Wie viele Prüfer genehmigen müssen, bevor ein Review genehmigt ist."
@@ -210,6 +214,10 @@
 				"authorCanApprove": {
 					"label": "Autor darf genehmigen",
 					"description": "Dem Autor eines Reviews erlauben, als eine der Genehmigungen zu zählen."
+				},
+				"gateDownloads": {
+					"label": "Downloads bis zur Freigabe zurückhalten",
+					"description": "Eine geschwärzte Datei kann erst heruntergeladen werden, wenn eine Prüfung ihre Schwärzung freigegeben hat."
 				},
 				"footer": "Gilt für neue Genehmigungen im gesamten Workspace."
 			}
@@ -445,6 +453,8 @@
 		"table": {
 			"headers": {
 				"name": "Name",
+				"stage": "Status",
+				"findings": "Befunde",
 				"size": "Größe",
 				"created": "Erstellt",
 				"updated": "Aktualisiert",
@@ -545,6 +555,15 @@
 		"view": {
 			"list": "Listenansicht",
 			"grid": "Rasteransicht"
+		},
+		"stage": {
+			"uploaded": "Hochgeladen",
+			"detecting": "Wird erkannt",
+			"failed": "Erkennung fehlgeschlagen",
+			"detected": "Zu schwärzen",
+			"redacted": "Geschwärzt",
+			"in_review": "In Prüfung",
+			"approved": "Freigegeben"
 		}
 	},
 	"members": {
@@ -613,7 +632,6 @@
 		"messages": {
 			"inviteFooter": "Eingeladene Mitglieder erhalten eine E-Mail mit Anweisungen zum Beitritt zum Arbeitsbereich.",
 			"inviteSent": "Einladung erfolgreich gesendet",
-			"linkCopied": "Einladungslink in die Zwischenablage kopiert",
 			"memberRemoved": "Mitglied erfolgreich entfernt",
 			"memberUpdated": "Mitgliedsrolle erfolgreich aktualisiert",
 			"membersRemoved": "Mitglieder erfolgreich entfernt",
@@ -626,7 +644,6 @@
 		},
 		"errors": {
 			"inviteFailed": "Einladung konnte nicht gesendet werden",
-			"linkCopyFailed": "Einladungslink konnte nicht kopiert werden",
 			"linkFailed": "Einladungslink konnte nicht generiert werden",
 			"removeFailed": "Mitglied konnte nicht entfernt werden",
 			"updateFailed": "Mitglied konnte nicht aktualisiert werden",
@@ -1381,6 +1398,7 @@
 				"kept": "Behalten",
 				"empty": "Kein Audit-Trail für diesen Befund.",
 				"competing": "vs. {label} ({confidence})",
+				"competingLabel": "vs. {label}",
 				"kind": {
 					"pattern": "Mustertreffer",
 					"model": "Modellerkennung",
@@ -1461,7 +1479,8 @@
 			"locationUnavailable": "Position nicht verfügbar",
 			"locationUnavailableHint": "Die Position dieses Befunds im Dokument ist ungültig, daher kann er nicht angezeigt oder an Ort und Stelle geschwärzt werden.",
 			"nothingToRedact": "Nichts zu schwärzen",
-			"runFirst": "Zuerst eine Erkennung ausführen"
+			"runFirst": "Zuerst eine Erkennung ausführen",
+			"redacted": "Geschwärzt"
 		},
 		"preview": {
 			"loading": "Dokument wird geladen …",
@@ -1618,9 +1637,9 @@
 			"removeRule": "Regel entfernen",
 			"addCondition": "Bedingung hinzufügen",
 			"valuesPlaceholder": {
-				"tagOneOf": "kommagetrennte Tags",
-				"coRef": "Cluster-ID",
-				"labelInScope": "Bereichsname"
+				"tag_one_of": "kommagetrennte Tags",
+				"co_ref": "Cluster-ID",
+				"label_in_scope": "Bereichsname"
 			},
 			"summary": {
 				"line": "Wenn {conditions}, {action}.",
@@ -1635,9 +1654,9 @@
 			},
 			"predicate": {
 				"confidence": "Konfidenz ≥",
-				"tagOneOf": "Tag ist eines von",
-				"coRef": "Koreferenz von",
-				"labelInScope": "Label im Bereich",
+				"tag_one_of": "Tag ist eines von",
+				"co_ref": "Koreferenz von",
+				"label_in_scope": "Label im Bereich",
 				"scopeEmpty": "Zuerst einen Bereich definieren"
 			},
 			"textKind": {
@@ -1744,7 +1763,8 @@
 				"patternPlaceholder": "Regulärer Ausdruck, z. B. ACME-\\d{'{'}6{'}'}",
 				"termsPlaceholder": "Begriff hinzufügen und Enter drücken",
 				"labelPlaceholder": "Anzuwendendes Label"
-			}
+			},
+			"unreadable": "Diese Richtlinie lässt sich im Editor nicht öffnen"
 		},
 		"delete": {
 			"title": "{name} löschen?",
@@ -1928,14 +1948,12 @@
 	},
 	"auth": {
 		"restoring": "Ihre Sitzung wird wiederhergestellt…",
-		"panel": {
-			"headline": "Sensible Daten aus Ihren Dokumenten mit KI schwärzen.",
-			"subline": "Erkennen und entfernen Sie PII in Text, Bildern und Audio, mit Richtlinien, die Ihr Team steuert."
-		},
 		"shared": {
-			"orContinueWithEmail": "oder mit E-Mail fortfahren",
 			"google": "Google",
 			"microsoft": "Microsoft",
+			"continueWith": "Weiter mit {provider}",
+			"continueWithEmail": "Weiter mit E-Mail",
+			"otherMethods": "Andere Methode verwenden",
 			"email": "E-Mail",
 			"emailPlaceholder": "name{'@'}example.com",
 			"password": "Passwort",
@@ -1946,16 +1964,13 @@
 		},
 		"login": {
 			"title": "Anmelden",
-			"heading": "Willkommen zurück",
-			"subtitle": "Melden Sie sich an, um fortzufahren",
+			"heading": "Bei Nvisy anmelden",
 			"identifier": "E-Mail oder Benutzername",
-			"identifierPlaceholder": "name{'@'}beispiel.de oder Benutzername",
-			"passwordPlaceholder": "Passwort eingeben",
 			"forgotPassword": "Passwort vergessen?",
 			"rememberMe": "Angemeldet bleiben",
 			"genericError": "Bei der Anmeldung ist ein Fehler aufgetreten",
 			"submit": "Anmelden",
-			"submitting": "Anmeldung läuft...",
+			"submitting": "Anmeldung läuft…",
 			"noAccount": "Noch kein Konto?",
 			"connect": {
 				"heading": "Mit einem Server verbinden",
@@ -1965,12 +1980,10 @@
 		},
 		"signup": {
 			"title": "Registrieren",
-			"heading": "Konto erstellen",
-			"subtitle": "Starten Sie mit Ihrem kostenlosen Konto",
+			"heading": "Nvisy-Konto erstellen",
 			"username": "Benutzername",
 			"usernamePlaceholder": "john-doe",
 			"usernameError": "Verwenden Sie Kleinbuchstaben, Zahlen und einzelne Bindestriche zwischen Zeichen.",
-			"passwordPlaceholder": "Passwort erstellen",
 			"agreePrefix": "Ich stimme den",
 			"terms": "Nutzungsbedingungen",
 			"and": "und der",
@@ -1978,7 +1991,7 @@
 			"termsError": "Sie müssen den Bedingungen zustimmen, um fortzufahren",
 			"genericError": "Bei der Registrierung ist ein Fehler aufgetreten",
 			"submit": "Konto erstellen",
-			"submitting": "Konto wird erstellt...",
+			"submitting": "Konto wird erstellt…",
 			"hasAccount": "Sie haben bereits ein Konto?"
 		},
 		"forgotPassword": {
@@ -1987,7 +2000,7 @@
 			"heading": "Passwort vergessen?",
 			"subtitle": "Geben Sie Ihre E-Mail ein und wir senden Ihnen einen Link zum Zurücksetzen",
 			"submit": "Link senden",
-			"submitting": "Wird gesendet...",
+			"submitting": "Wird gesendet…",
 			"rememberPassword": "Erinnern Sie sich an Ihr Passwort?",
 			"successHeading": "Überprüfen Sie Ihre E-Mail",
 			"successSubtitlePrefix": "Wir haben einen Link zum Zurücksetzen gesendet an",
@@ -2006,7 +2019,7 @@
 			"confirmPasswordPlaceholder": "Neues Passwort bestätigen",
 			"passwordsDontMatch": "Passwörter stimmen nicht überein",
 			"submit": "Passwort zurücksetzen",
-			"submitting": "Wird zurückgesetzt...",
+			"submitting": "Wird zurückgesetzt…",
 			"rememberPassword": "Erinnern Sie sich an Ihr Passwort?",
 			"successHeading": "Passwort zurückgesetzt",
 			"successSubtitle": "Ihr Passwort wurde erfolgreich aktualisiert",
@@ -2020,6 +2033,11 @@
 			"closeHint": "Nicht zurückgewechselt? Öffnen Sie die App über die Schaltfläche oben.",
 			"expired": "Dieser Anmeldelink ist abgelaufen oder wurde bereits verwendet. Melden Sie sich erneut über die Nvisy-App an.",
 			"backToLogin": "Zurück zur Anmeldung"
+		},
+		"footer": {
+			"privacy": "Datenschutz",
+			"terms": "AGB",
+			"docs": "Dokumentation"
 		}
 	},
 	"account": {
@@ -2485,7 +2503,6 @@
 				"confirm": "Prüfung löschen"
 			},
 			"noRedactions": "Noch keine Schwärzungen.",
-			"redactionReady": "Bereit",
 			"redactionPending": "Ausstehend",
 			"redactionsFailed": "Schwärzungen konnten nicht geladen werden.",
 			"assistant": "Assistent",
@@ -2592,11 +2609,9 @@
 			"input": "Eingabe",
 			"detectionId": "Erkennungs-ID",
 			"copy": "Erkennungs-ID kopieren",
-			"copied": "Erkennungs-ID kopiert",
 			"downloadJson": "JSON herunterladen",
 			"downloadCsv": "CSV herunterladen",
-			"none": "-",
-			"copyFailed": "Erkennungs-ID konnte nicht kopiert werden"
+			"none": "-"
 		},
 		"openInStudioFailed": "Das Dokument konnte nicht im Studio geöffnet werden."
 	},
@@ -2626,6 +2641,86 @@
 			"description": "Details zur ausgewählten Zeile.",
 			"previous": "Vorherige Zeile",
 			"next": "Nächste Zeile"
+		}
+	},
+	"certificates": {
+		"title": "Schwärzungszertifikat",
+		"downloadPdf": "PDF herunterladen",
+		"downloadFailed": "Das Zertifikat konnte nicht heruntergeladen werden.",
+		"copyLink": "Prüflink kopieren",
+		"copy": "{name} kopieren",
+		"copied": "Kopiert",
+		"loadFailed": "Das Zertifikat konnte nicht geladen werden.",
+		"unavailable": "Zertifikate werden für Schwärzungen auf dem Server ausgestellt.",
+		"open": "Zertifikat anzeigen",
+		"withheld": {
+			"title": "Geschwärzt"
+		},
+		"disclosed": {
+			"title": "Sichtbar gelassen"
+		},
+		"stripped": {
+			"title": "Entfernte verborgene Inhalte",
+			"kind": {
+				"metadata": "Metadaten",
+				"collaboration": "Kommentare und Änderungsverfolgung",
+				"preview": "Eingebettete Vorschauen",
+				"external_reference": "Externe Verweise",
+				"active_content": "Makros und Skripte",
+				"fingerprint": "Identifizierende Merkmale",
+				"remnant": "Überreste",
+				"unextracted": "Nicht lesbare Inhalte",
+				"embedded_object": "Eingebettete Objekte"
+			}
+		},
+		"verify": {
+			"title": "Zertifikat prüfen",
+			"description": "Geben Sie die Referenz ein, die auf einem Schwärzungszertifikat steht.",
+			"input": "Zertifikatsreferenz",
+			"placeholder": "CERT-12345678",
+			"submit": "Prüfen",
+			"invalid": "Eine Referenz besteht aus CERT- und acht Ziffern.",
+			"verifiedTitle": "Zertifikat bestätigt",
+			"notFoundTitle": "Kein Zertifikat gefunden",
+			"notFoundDescription": "Kein Zertifikat hat die Referenz {reference}. Vergleichen Sie sie mit der auf dem Zertifikat.",
+			"failed": "Das Zertifikat konnte nicht geprüft werden. Versuchen Sie es erneut.",
+			"retry": "Erneut versuchen",
+			"another": "Anderes Zertifikat prüfen"
+		},
+		"breadcrumb": "Zertifikate",
+		"status": "Status",
+		"policy": "Richtlinie",
+		"findings": "Befunde",
+		"qr": "QR-Code zur Prüfseite dieses Zertifikats",
+		"activity": {
+			"title": "Aktivität",
+			"uploaded": "{name} hat die Datei hochgeladen",
+			"detected": "{name} hat die Erkennung gestartet",
+			"reviewed": "{name} hat keine Befunde geprüft | {name} hat 1 Befund geprüft | {name} hat {count} Befunde geprüft",
+			"redacted": "{name} hat keine Befunde geschwärzt | {name} hat 1 Befund geschwärzt | {name} hat {count} Befunde geschwärzt",
+			"approved": "{name} hat die Schwärzung freigegeben"
+		},
+		"fingerprints": {
+			"output": "Geschwärzte Datei",
+			"outputHint": "SHA-256 der übergebenen Datei, wie sha256sum sie ausgibt.",
+			"sealed": "Originaldatei (versiegelt)",
+			"sealedNote": "Der Digest des Originals ist mit einem Salt versiegelt, das der Aussteller verwahrt, und lässt sich nur damit prüfen."
+		},
+		"issued": "Ausgestellt",
+		"redactedBy": "Geschwärzt von",
+		"issuer": "Aussteller",
+		"noFindings": "Es wurden keine Befunde erfasst.",
+		"state": {
+			"approved": "Freigegeben",
+			"complete": "Abgeschlossen",
+			"pending": "Freigabe ausstehend",
+			"needsReview": "Prüfung nötig",
+			"superseded": "Ersetzt"
+		},
+		"stateHint": {
+			"pending": "Diese Schwärzung wurde in keiner Prüfung freigegeben.",
+			"needsReview": "Ein Befund blieb sichtbar, den keine Regel abdeckt, und niemand hat ihn geprüft.",
+			"superseded": "Stattdessen wurde eine spätere Schwärzung dieses Dokuments freigegeben."
 		}
 	}
 }

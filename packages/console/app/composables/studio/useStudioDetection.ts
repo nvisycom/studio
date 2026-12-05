@@ -284,10 +284,12 @@ export function useStudioDetection(
 			// Fire a native "detection complete" notification (local events only;
 			// the seam's pref check + device gate decide whether it actually shows).
 			const name = toValue(fileName) ?? file;
-			const count = (result.audit.report.parts ?? []).reduce(
-				(total, part) => total + (part.entities?.length ?? 0),
-				0,
-			);
+			// Dropped entities stay in the report for the record but aren't
+			// findings, so they don't count.
+			let count = 0;
+			for (const part of result.audit.report.parts ?? [])
+				for (const entity of part.entities ?? [])
+					if (!isDropped(entity)) count += 1;
 			notifyLocal("detection.completed", {
 				title: t("studio.notify.detectionComplete.title"),
 				body: t("studio.notify.detectionComplete.body", count, {

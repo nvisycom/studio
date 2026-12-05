@@ -10,7 +10,7 @@ members = [
 
 [workspace.package]
 version = "0.1.0"
-rust-version = "1.97"
+rust-version = "1.99"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
@@ -26,7 +26,7 @@ studio-elide = { path = "crates/studio-elide" }
 studio-sqlite = { path = "crates/studio-sqlite" }
 
 # The Elide runtime: the stateless detect/redact pipeline embedded in-process.
-elide-pipeline = { git = "https://github.com/nvisycom/elide-runtime", branch = "main", default-features = false }
+elide-runtime = { git = "https://github.com/nvisycom/elide-runtime", branch = "main", default-features = false }
 
 # The on-device SQLite store. diesel (type-safe queries, one table per entity,
 # matching the server's Postgres models) over diesel-async's SyncConnectionWrapper

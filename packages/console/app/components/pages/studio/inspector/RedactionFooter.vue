@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import {
 	ArrowUpFromLine,
+	CircleCheck,
 	Download,
 	Loader2,
 	Scissors,
+	ShieldCheck,
 	TriangleAlert,
 } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
@@ -47,6 +49,15 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { wLink } = useWorkspaceLink();
+
+// A server redaction has a certificate vouching for its output; a local one
+// (the desktop engine) doesn't.
+const certificateLink = computed(() =>
+	props.output?.kind === "server"
+		? wLink(`/redactions/${props.output.redactionId}`)
+		: null,
+);
 
 // How many entities the "Apply" button will redact (excludes kept ones).
 const applyCount = computed(() => props.effectiveRedactCount ?? props.count);
@@ -79,6 +90,16 @@ const idleLabel = computed(() =>
 
     <!-- Done: the redacted file is ready to download or export. -->
     <template v-if="redactPhase === 'done' && output">
+      <p class="mb-2 flex items-center gap-1.5 text-xs">
+        <CircleCheck :size="13" class="shrink-0 text-emerald-500" />
+        <span class="text-foreground">{{ t("studio.audit.redacted") }}</span>
+        <time
+          :datetime="output.redactedAt"
+          class="ml-auto text-muted-foreground"
+        >
+          {{ formatRelativeTime(output.redactedAt, t) }}
+        </time>
+      </p>
       <div class="flex gap-2">
         <Button size="sm" class="flex-1" @click="emit('download-output')">
           <Download :size="15" />
@@ -92,6 +113,18 @@ const idleLabel = computed(() =>
           @click="emit('export-output')"
         >
           <ArrowUpFromLine :size="15" />
+        </Button>
+        <Button
+          v-if="certificateLink"
+          as-child
+          variant="outline"
+          size="sm"
+          :title="t('certificates.open')"
+          :aria-label="t('certificates.open')"
+        >
+          <NuxtLink :to="certificateLink">
+            <ShieldCheck :size="15" />
+          </NuxtLink>
         </Button>
       </div>
       <p class="mt-1.5 truncate text-center text-[11px] text-muted-foreground">

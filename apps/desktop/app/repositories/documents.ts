@@ -7,9 +7,10 @@ import type {
 	WorkspaceDeletedDocuments,
 	WorkspaceDocument,
 	WorkspaceDocumentDetails,
-	WorkspaceDocumentPage,
+	WorkspaceDocumentSummaryPage,
 } from "@nvisy/sdk/datatypes";
 import type { Repository } from "#console/repositories/types";
+import { sha256Hex } from "~/utils/hash";
 import { ensureBound } from "./folder";
 import {
 	parseBody,
@@ -59,6 +60,16 @@ interface ScanResult {
  *  and the free-form metadata a caller set on it (absent until one does). */
 type LocalDocument = WorkspaceDocument & { path: string; metadata?: unknown };
 
+/**
+ * The original a redacted output belongs to. The engine writes `report.pdf`'s
+ * output beside it as `report.redacted.pdf`, so the two pair by filename: a
+ * rename on disk leaves the output under the old name, unpaired, until the
+ * next redaction writes one under the new name.
+ */
+function originalPathOf(redactedPath: string): string {
+	return redactedPath.replace(/\.redacted(\.[^./]+)?$/, "$1");
+}
+
 /** Split a file name into its base (display) name and lower-case extension. */
 function splitName(fileName: string): {
 	displayName: string;
@@ -99,7 +110,7 @@ function toRecord(doc: LocalDocument): StoreRecord {
 /** A file's name and raw bytes, ready to write into the folder. */
 interface NamedBytes {
 	name: string;
-	bytes: Uint8Array;
+	bytes: Uint8Array<ArrayBuffer>;
 }
 
 /** Normalize a Blob/File to its name and bytes for writing into the folder. */
@@ -136,7 +147,7 @@ export function createDocumentsRepository(): Repository["documents"] {
 		workspaceId: string,
 		workspaceHandle: string,
 		path: string,
-		bytes: Uint8Array,
+		bytes: Uint8Array<ArrayBuffer>,
 		kind: WorkspaceDocument["kind"],
 	): Promise<LocalDocument> {
 		// The filename shares the payload, so it goes through JSON and the bytes
@@ -188,7 +199,7 @@ export function createDocumentsRepository(): Repository["documents"] {
 		listDocuments: async (
 			workspaceId: string,
 			query?: ListWorkspaceDocuments & CursorPagination,
-		): Promise<WorkspaceDocumentPage> => {
+		): Promise<WorkspaceDocumentSummaryPage> => {
 			await ensureBound(workspaceId);
 			const handle = await workspaceHandle(workspaceId);
 
@@ -286,17 +297,31 @@ export function createDocumentsRepository(): Repository["documents"] {
 				await storeDelete("documents", orphan.id);
 			}
 
-			// Return the reconciled set, newest-first, applying the search filter.
-			let items = (await allRecords(workspaceId)).sort((a, b) =>
-				b.updatedAt.localeCompare(a.updatedAt),
-			);
+			// Return the reconciled set, newest-first, applying the kind and search
+			// filters. Like the server, list originals unless `kind` says otherwise.
+			const current = await allRecords(workspaceId);
+			const kinds = query?.kind ?? ["original"];
+			let items = current
+				.filter((d) => kinds.includes(d.kind))
+				.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 			const search = query?.search?.trim().toLowerCase();
 			if (search) {
 				items = items.filter((d) =>
 					d.displayName.toLowerCase().includes(search),
 				);
 			}
-			return { items };
+			// An original has a redaction when its redacted output is on disk.
+			const redacted = new Set(
+				current
+					.filter((d) => d.kind === "redacted")
+					.map((d) => originalPathOf(d.path)),
+			);
+			return {
+				items: items.map((d) => ({
+					...d,
+					hasRedaction: d.kind === "original" && redacted.has(d.path),
+				})),
+			};
 		},
 
 		getDocument,
@@ -409,16 +434,4 @@ export function createDocumentsRepository(): Repository["documents"] {
 			return { deleted, skipped };
 		},
 	};
-}
-
-/** Lower-case hex SHA-256 of bytes, via the Web Crypto API. */
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-	// Copy into a fresh ArrayBuffer so the digest input is an exact-length
-	// `ArrayBuffer` (not a view over a larger/shared buffer, which the strict
-	// BufferSource type rejects).
-	const buffer = bytes.slice().buffer as ArrayBuffer;
-	const digest = await crypto.subtle.digest("SHA-256", buffer);
-	return Array.from(new Uint8Array(digest))
-		.map((b) => b.toString(16).padStart(2, "0"))
-		.join("");
 }

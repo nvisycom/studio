@@ -49,14 +49,9 @@ impl Store {
         // connection to present the sync `Connection` it wants, and run it off
         // the async executor. The wrapper consumes the connection, so a fresh one
         // is opened afterward for queries.
-        let migration_conn = Conn::establish(&path)
-            .await
-            .map_err(|err| StoreError::Open(err.to_string()))?;
-        run_migrations(migration_conn).await?;
+        run_migrations(Conn::establish(&path).await?).await?;
 
-        let connection = Conn::establish(&path)
-            .await
-            .map_err(|err| StoreError::Open(err.to_string()))?;
+        let connection = Conn::establish(&path).await?;
         Ok(Self {
             connection: Mutex::new(connection),
         })
@@ -70,8 +65,7 @@ async fn run_migrations(connection: Conn) -> Result<()> {
         wrapper
             .run_pending_migrations(MIGRATIONS)
             .map(|_versions| ())
-            .map_err(|err| StoreError::Migration(err.to_string()))
+            .map_err(StoreError::Migration)
     })
-    .await
-    .map_err(|err| StoreError::Migration(err.to_string()))?
+    .await?
 }
