@@ -31,38 +31,6 @@
 			}
 		}
 	},
-	"error": {
-		"unreachable": {
-			"title": "Server nicht erreichbar",
-			"description": "Die App konnte keine Verbindung zu Ihrem Nvisy-Server herstellen. Er ist möglicherweise offline, startet noch oder ist unter einer anderen Adresse erreichbar."
-		},
-		"notFound": {
-			"title": "Seite nicht gefunden",
-			"description": "Diese Seite existiert nicht oder wurde verschoben."
-		},
-		"forbidden": {
-			"title": "Zugriff verweigert",
-			"description": "Sie haben keine Berechtigung, auf diese Seite zuzugreifen."
-		},
-		"unauthorized": {
-			"title": "Nicht angemeldet",
-			"description": "Bitte melden Sie sich an, um auf diese Seite zuzugreifen."
-		},
-		"server": {
-			"title": "Etwas ist schiefgelaufen",
-			"description": "Beim Laden ist ein Problem aufgetreten. Bitte versuchen Sie es erneut."
-		},
-		"generic": {
-			"title": "Ein Fehler ist aufgetreten",
-			"description": "Etwas Unerwartetes ist passiert."
-		},
-		"actions": {
-			"goBack": "Zurück",
-			"retry": "Erneut versuchen",
-			"home": "Startseite",
-			"serverSettings": "Servereinstellungen"
-		}
-	},
 	"tray": {
 		"openStudio": "Studio öffnen",
 		"minimizeToTray": "In die Ablage minimieren",
@@ -94,5 +62,10 @@
 			"description": "Chat und schnelle Dateiaktionen folgen in Kürze. Öffne solange die App, um loszulegen."
 		},
 		"openApp": "App öffnen"
+	},
+	"serverUnreachable": {
+		"title": "Server nicht erreichbar",
+		"description": "Die App konnte keine Verbindung zu Ihrem Nvisy-Server herstellen. Er ist möglicherweise offline, startet noch oder ist unter einer anderen Adresse erreichbar.",
+		"serverSettings": "Servereinstellungen"
 	}
 }
