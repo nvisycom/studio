@@ -11,6 +11,7 @@ import {
 	WebhookSheet,
 } from "#console/components/pages/integrations";
 import { ConfirmDialog } from "#console/components/shared";
+import { Button } from "#console/components/ui/button";
 
 const { t } = useI18n();
 
@@ -173,9 +174,9 @@ async function testWebhook(webhookId: string) {
 </script>
 
 <template>
-  <!-- Fixed-height page so the table fills and scrolls (like /files). -->
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6 h-[calc(100vh-5.5rem)]">
-    <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 min-h-0">
+  <!-- Edge to edge in the content panel; the table fills and scrolls. -->
+  <div class="flex min-h-0 flex-1 flex-col">
+    <div class="flex min-h-0 w-full flex-1 flex-col">
       <!-- Bare full-width table, filling the remaining height. Its toolbar row
            carries the count and the create action, next to View. -->
       <div class="relative min-h-0 flex-1">
@@ -192,14 +193,10 @@ async function testWebhook(webhookId: string) {
           @test="testWebhook"
           @toggle-status="toggleWebhookStatus"
         >
-          <template #toolbar>
-            <p class="truncate text-sm text-muted-foreground">
-              {{
-                t("connections.sections.webhooks.description", {
-                  count: webhooks?.length ?? 0,
-                })
-              }}
-            </p>
+          <template #empty-action>
+            <Button size="sm" variant="outline" @click="isCreateDialogOpen = true">
+              {{ t("connections.actions.createWebhook") }}
+            </Button>
           </template>
           <template #toolbar-actions>
             <WebhookSheet

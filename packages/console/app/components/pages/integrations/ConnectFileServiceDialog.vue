@@ -90,7 +90,7 @@ function cancel() {
 
     <!-- Optional sync folder -->
     <div class="space-y-2">
-      <Label class="text-sm font-normal">
+      <Label>
         {{ t("connections.dialogs.fileService.fields.root") }}
       </Label>
       <Input
@@ -118,11 +118,11 @@ function cancel() {
 
     <template #footer>
       <DialogFooter class="border-t border-border/60 p-6">
-        <Button variant="outline" @click="cancel">
+        <Button size="sm" variant="ghost" @click="cancel">
           {{ t("connections.dialogs.fileService.cancel") }}
         </Button>
-        <Button :disabled="!isValid || isLoading" @click="submit">
-          <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+        <Button size="sm" :disabled="!isValid || isLoading" @click="submit">
+          <Loader2 v-if="isLoading" :size="14" class="animate-spin" />
           {{ t("connections.dialogs.fileService.submit") }}
         </Button>
       </DialogFooter>

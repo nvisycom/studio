@@ -45,7 +45,7 @@ function setValue(field: CredentialField, value: unknown) {
 <template>
   <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
     <div v-for="field in gridFields" :key="field.key" class="space-y-1.5">
-      <Label class="text-sm font-normal" :required="field.required">
+      <Label :required="field.required">
         {{ label(field.labelKey) }}
       </Label>
       <Select
@@ -74,7 +74,7 @@ function setValue(field: CredentialField, value: unknown) {
     </div>
   </div>
   <div v-for="field in fullFields" :key="field.key" class="space-y-1.5">
-    <Label class="text-sm font-normal" :required="field.required">
+    <Label :required="field.required">
       {{ label(field.labelKey) }}
     </Label>
     <Textarea

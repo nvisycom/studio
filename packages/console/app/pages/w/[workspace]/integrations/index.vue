@@ -39,7 +39,6 @@ useHead({ title: "Connections" });
 
 definePageMeta({
 	pageCategory: "header.category.integrations",
-	hideCategory: true,
 });
 
 const {
@@ -244,9 +243,9 @@ async function handleTestConnection(connectionId: string) {
 </script>
 
 <template>
-  <!-- Fixed-height page so the table fills and scrolls (like /documents). -->
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6 h-[calc(100vh-5.5rem)]">
-    <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 min-h-0">
+  <!-- Edge to edge in the content panel; the table fills and scrolls. -->
+  <div class="flex min-h-0 flex-1 flex-col">
+    <div class="flex min-h-0 w-full flex-1 flex-col">
       <!-- Section tabs in the app-header socket. -->
       <HeaderSocket>
         <SectionTabs :tabs="sectionTabs.integrations.value" />
@@ -286,14 +285,12 @@ async function handleTestConnection(connectionId: string) {
           @import="handleImportFromConnection"
           @toggle-active="handleToggleActive"
         >
-          <template #toolbar>
-            <p class="truncate text-sm text-muted-foreground">
-              {{
-                t("connections.sections.connectedServices.description", {
-                  count: connections?.length ?? 0,
-                })
-              }}
-            </p>
+          <template #empty-action>
+            <Button as-child size="sm" variant="outline">
+              <NuxtLink :to="wLink('/integrations/explore')">
+                {{ t("connections.actions.explore") }}
+              </NuxtLink>
+            </Button>
           </template>
           <template #toolbar-actions>
             <Button

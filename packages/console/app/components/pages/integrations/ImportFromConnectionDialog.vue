@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { WorkspaceConnection } from "@nvisy/sdk/datatypes";
-import { ChevronRight, HardDrive, Plug } from "@lucide/vue";
+import { ChevronRight } from "@lucide/vue";
 import {
 	Dialog,
 	DialogContent,
@@ -8,7 +8,8 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#console/components/ui/dialog";
-import { providerIcon, providerLabel } from "#console/utils/connections";
+import ConnectionOption from "./ConnectionOption.vue";
+import NoFileServiceState from "./NoFileServiceState.vue";
 
 const { t } = useI18n();
 
@@ -47,70 +48,39 @@ function pick(connection: WorkspaceConnection) {
   <Dialog :open="open" @update:open="emit('update:open', $event)">
     <DialogContent class="max-w-sm gap-0 p-0">
       <DialogHeader class="space-y-1 p-5">
-        <DialogTitle class="text-base">
+        <DialogTitle>
           {{ t("connections.dialogs.import.title") }}
         </DialogTitle>
-        <DialogDescription class="text-sm">
+        <DialogDescription>
           {{ t("connections.dialogs.import.description") }}
         </DialogDescription>
       </DialogHeader>
 
-      <!-- No importable connection. -->
-      <div
+      <!-- No importable connection: the way to connect one. -->
+      <NoFileServiceState
         v-if="sources.length === 0"
-        class="flex flex-col items-center gap-3 px-5 pb-8 pt-2 text-center"
-      >
-        <div
-          class="flex size-10 items-center justify-center rounded-lg bg-muted/50"
-        >
-          <Plug class="size-5 text-muted-foreground" />
-        </div>
-        <p class="text-sm text-foreground">
-          {{ t("connections.dialogs.import.emptyTitle") }}
-        </p>
-        <p class="max-w-xs text-xs text-muted-foreground">
-          {{ t("connections.dialogs.import.emptyDescription") }}
-        </p>
-      </div>
+        :title="t('connections.dialogs.import.emptyTitle')"
+        :description="t('connections.dialogs.import.emptyDescription')"
+        @leave="emit('update:open', false)"
+      />
 
-      <!-- Pick the source connection. Selecting one launches its picker. Rows
-           read as buttons: a hover fill, a lift on the icon, and a chevron that
-           slides in to signal the click opens the provider's picker. -->
+      <!-- Pick the source connection. Selecting one launches its picker; the
+           chevron says the click goes somewhere. -->
       <div
         v-else
         class="max-h-[50vh] space-y-0.5 overflow-y-auto border-t border-border/60 p-2"
       >
-        <button
+        <ConnectionOption
           v-for="c in sources"
           :key="c.id"
-          type="button"
-          class="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50"
+          :connection="c"
           @click="pick(c)"
         >
-          <div
-            class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background"
-          >
-            <img
-              v-if="providerIcon(c.provider)"
-              :src="providerIcon(c.provider)!"
-              :alt="c.provider"
-              class="size-5 object-contain"
-            />
-            <HardDrive v-else :size="18" class="text-muted-foreground" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-sm font-medium text-foreground">
-              {{ c.displayName }}
-            </p>
-            <p class="truncate text-xs text-muted-foreground">
-              {{ providerLabel(c.provider) }}
-            </p>
-          </div>
           <ChevronRight
-            :size="16"
-            class="shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-muted-foreground"
+            :size="14"
+            class="shrink-0 text-muted-foreground/60 group-hover:text-muted-foreground"
           />
-        </button>
+        </ConnectionOption>
       </div>
     </DialogContent>
   </Dialog>

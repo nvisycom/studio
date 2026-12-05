@@ -113,7 +113,7 @@ function submit() {
 
     <!-- API key (hosted providers only) -->
     <div v-if="meta?.needsApiKey" class="space-y-1.5">
-      <Label class="text-sm font-normal" required>
+      <Label required>
         {{ t("connections.dialogs.llm.apiKey") }}
       </Label>
       <Input
@@ -125,7 +125,7 @@ function submit() {
 
     <!-- Base URL -->
     <div class="space-y-1.5">
-      <Label class="text-sm font-normal" :required="meta?.baseUrlRequired">
+      <Label :required="meta?.baseUrlRequired">
         {{ t("connections.dialogs.llm.baseUrl") }}
       </Label>
       <Input
@@ -140,7 +140,7 @@ function submit() {
 
     <!-- Default model -->
     <div class="space-y-1.5">
-      <Label class="text-sm font-normal">
+      <Label>
         {{ t("connections.dialogs.llm.defaultModel") }}
       </Label>
       <Input
@@ -151,11 +151,11 @@ function submit() {
 
     <template #footer>
       <DialogFooter class="border-t border-border/60 p-6">
-        <Button variant="outline" @click="handleOpenChange(false)">
+        <Button size="sm" variant="ghost" @click="handleOpenChange(false)">
           {{ t("connections.dialogs.connect.cancel") }}
         </Button>
-        <Button :disabled="!isValid || isLoading" @click="submit">
-          <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+        <Button size="sm" :disabled="!isValid || isLoading" @click="submit">
+          <Loader2 v-if="isLoading" :size="14" class="animate-spin" />
           {{ t("connections.dialogs.connect.submit") }}
         </Button>
       </DialogFooter>

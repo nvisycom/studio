@@ -177,7 +177,7 @@ function cancel() {
     <section v-if="fields.length" class="space-y-3">
       <button
         type="button"
-        class="flex w-full items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+        class="flex w-full items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground"
         @click="showCredentials = !showCredentials"
       >
         {{ t("connections.dialogs.configure.updateCredentials") }}
@@ -200,7 +200,7 @@ function cancel() {
           label-prefix="connections.dialogs.connect.fields"
         />
         <div class="space-y-1.5">
-          <Label class="text-sm font-normal">
+          <Label>
             {{ t("connections.dialogs.connect.fields.rootPath") }}
           </Label>
           <Input v-model="rootPath" />
@@ -223,11 +223,11 @@ function cancel() {
           </span>
         </div>
         <div class="flex items-center gap-2">
-          <Button variant="outline" @click="cancel">
+          <Button size="sm" variant="ghost" @click="cancel">
             {{ t("connections.dialogs.configure.cancel") }}
           </Button>
-          <Button :disabled="!isValid || isLoading" @click="submit">
-            <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+          <Button size="sm" :disabled="!isValid || isLoading" @click="submit">
+            <Loader2 v-if="isLoading" :size="14" class="animate-spin" />
             {{ t("connections.dialogs.configure.save") }}
           </Button>
         </div>

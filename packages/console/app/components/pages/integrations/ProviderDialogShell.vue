@@ -37,8 +37,8 @@ const emit = defineEmits<(e: "update:open", value: boolean) => void>();
           />
         </div>
         <div class="min-w-0 space-y-1">
-          <DialogTitle class="truncate text-base">{{ title }}</DialogTitle>
-          <DialogDescription class="text-sm">
+          <DialogTitle class="truncate">{{ title }}</DialogTitle>
+          <DialogDescription>
             {{ description }}
           </DialogDescription>
         </div>

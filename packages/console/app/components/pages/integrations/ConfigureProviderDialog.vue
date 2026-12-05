@@ -157,7 +157,7 @@ function cancel() {
     <section class="space-y-3">
       <button
         type="button"
-        class="flex w-full items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+        class="flex w-full items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground"
         @click="showCredentials = !showCredentials"
       >
         {{ t("providers.dialogs.configure.updateCredentials") }}
@@ -172,7 +172,7 @@ function cancel() {
       </p>
       <template v-if="showCredentials">
         <div v-if="meta?.needsApiKey" class="space-y-1.5">
-          <Label class="text-sm font-normal">
+          <Label>
             {{ t("connections.dialogs.llm.apiKey") }}
           </Label>
           <Input
@@ -182,7 +182,7 @@ function cancel() {
           />
         </div>
         <div class="space-y-1.5">
-          <Label class="text-sm font-normal">
+          <Label>
             {{ t("connections.dialogs.llm.baseUrl") }}
           </Label>
           <Input
@@ -195,7 +195,7 @@ function cancel() {
           />
         </div>
         <div class="space-y-1.5">
-          <Label class="text-sm font-normal">
+          <Label>
             {{ t("connections.dialogs.llm.defaultModel") }}
           </Label>
           <Input
@@ -221,11 +221,11 @@ function cancel() {
           </span>
         </div>
         <div class="flex items-center gap-2">
-          <Button variant="outline" @click="cancel">
+          <Button size="sm" variant="ghost" @click="cancel">
             {{ t("providers.dialogs.configure.cancel") }}
           </Button>
-          <Button :disabled="!isValid || isLoading" @click="submit">
-            <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+          <Button size="sm" :disabled="!isValid || isLoading" @click="submit">
+            <Loader2 v-if="isLoading" :size="14" class="animate-spin" />
             {{ t("providers.dialogs.configure.save") }}
           </Button>
         </div>
