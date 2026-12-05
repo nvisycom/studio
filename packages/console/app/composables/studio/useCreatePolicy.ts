@@ -1,15 +1,9 @@
-// Shared open state for the single "create policy" dialog, mounted once in the
-// shell (CreatePolicyDialog). Any trigger — the command palette, the overview
-// setup step, the policies-page button — calls open() and the one dialog opens,
-// wherever the user is. Mirrors useCreateWorkspace / useHelpChat.
-const isOpen = ref(false);
-
+// "New policy", from anywhere (the command palette, the overview setup step,
+// the policies page): the editor is a page, so this goes there.
 export function useCreatePolicy() {
+	const { wLink } = useWorkspaceLink();
 	function open() {
-		isOpen.value = true;
+		return navigateTo(wLink("/policies/new"));
 	}
-	function close() {
-		isOpen.value = false;
-	}
-	return { isOpen, open, close };
+	return { open };
 }

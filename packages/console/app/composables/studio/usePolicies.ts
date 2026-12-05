@@ -2,6 +2,58 @@ import type {
 	CreateWorkspacePolicy,
 	UpdateWorkspacePolicy,
 } from "@nvisy/sdk/datatypes";
+import type { MaybeRefOrGetter } from "vue";
+
+// Writing a policy, shared by the list and the editor page.
+function useCreatePolicyMutation() {
+	return repositoryMutation(
+		({ repository, workspaceId }, policy: CreateWorkspacePolicy) =>
+			repository.policies.createPolicy(workspaceId, policy),
+		{ invalidates: "policies" },
+	);
+}
+function useUpdatePolicyMutation() {
+	return repositoryMutation(
+		(
+			{ repository, workspaceId },
+			{
+				policyId,
+				updates,
+			}: { policyId: string; updates: UpdateWorkspacePolicy },
+		) => repository.policies.updatePolicy(workspaceId, policyId, updates),
+		{ invalidates: "policies" },
+	);
+}
+
+/**
+ * One policy with its full definition, for its editor page, and the writes
+ * that page makes. Doesn't load the list. A null id (a new policy) fetches
+ * nothing.
+ */
+export function usePolicy(policyId: MaybeRefOrGetter<string | null>) {
+	const { enabled, key } = useWorkspaceContext();
+	const id = computed(() => toValue(policyId));
+	const query = repositoryQuery(
+		"policies",
+		({ repository, workspaceId }) =>
+			repository.policies.getPolicy(workspaceId, id.value as string),
+		{
+			key: () => [...key("policies")(), "one", id.value ?? ""],
+			enabled: () => enabled() && !!id.value,
+		},
+	);
+	const createPolicyMutation = useCreatePolicyMutation();
+	const updatePolicyMutation = useUpdatePolicyMutation();
+	return {
+		policy: query.data,
+		isPending: query.isPending,
+		error: query.error,
+		createPolicyAsync: createPolicyMutation.mutateAsync,
+		isCreating: createPolicyMutation.isLoading,
+		updatePolicyAsync: updatePolicyMutation.mutateAsync,
+		isUpdating: updatePolicyMutation.isLoading,
+	};
+}
 
 /**
  * Composable for policy operations (workspace-scoped).
@@ -23,29 +75,8 @@ export function usePolicies() {
 	// Policies are keyed by slug; a delete drops the row immediately.
 	const optimistic = useOptimisticList(policiesQuery.data, (p) => p.id);
 
-	// Fetch a single policy with its full definition (the list only returns
-	// summaries).
-	async function getPolicy(policyId: string) {
-		const { repository, workspaceId } = requireRepository();
-		return await repository.policies.getPolicy(workspaceId, policyId);
-	}
-
-	const createPolicyMutation = repositoryMutation(
-		({ repository, workspaceId }, policy: CreateWorkspacePolicy) =>
-			repository.policies.createPolicy(workspaceId, policy),
-		{ invalidates: "policies" },
-	);
-
-	const updatePolicyMutation = repositoryMutation(
-		(
-			{ repository, workspaceId },
-			{
-				policyId,
-				updates,
-			}: { policyId: string; updates: UpdateWorkspacePolicy },
-		) => repository.policies.updatePolicy(workspaceId, policyId, updates),
-		{ invalidates: "policies" },
-	);
+	const createPolicyMutation = useCreatePolicyMutation();
+	const updatePolicyMutation = useUpdatePolicyMutation();
 
 	const deletePolicyMutation = repositoryMutation(
 		({ repository, workspaceId }, policyId: string) =>
@@ -70,7 +101,6 @@ export function usePolicies() {
 
 	return {
 		policies: optimistic.items,
-		getPolicy,
 		isLoading: policiesQuery.isLoading,
 		error: policiesQuery.error,
 		refresh: policiesQuery.refresh,
