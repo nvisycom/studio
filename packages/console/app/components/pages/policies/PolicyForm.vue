@@ -758,6 +758,7 @@ function ruleSummary(rule: EditablePredicatedRule): string {
           </h3>
           <ModalityActionEditor
             :action="selectedRule.action"
+            required
             class="rounded-lg border border-border/60"
           />
         </template>
@@ -794,7 +795,7 @@ function ruleSummary(rule: EditablePredicatedRule): string {
                   <Trash2 :size="14" />
                 </Button>
               </div>
-              <ModalityActionEditor :action="entry.action" />
+              <ModalityActionEditor :action="entry.action" required />
             </div>
           </div>
           <Button

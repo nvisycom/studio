@@ -32,7 +32,17 @@ const { t } = useI18n();
 
 // The action being edited (a rule action or the policy fallback). Mutated in
 // place — both are plain reactive `EditableAction` objects.
-const props = defineProps<{ action: EditableAction }>();
+const props = defineProps<{
+	action: EditableAction;
+	/** A rule's action, which must do something: its last operator stays. */
+	required?: boolean;
+}>();
+
+// Whether an operator can be removed: not the last one of a required action.
+const canRemove = computed(
+	() =>
+		!props.required || Object.keys(props.action.modalities ?? {}).length > 1,
+);
 
 // The text vocabulary (shared by tabular cells), split so the picker leads with
 // the everyday operators and tucks the rest behind "More". Kinds carrying no
@@ -365,6 +375,7 @@ function removeModality(modality: Modality) {
           </template>
 
           <Button
+            v-if="canRemove"
             variant="ghost"
             size="icon"
             class="shrink-0 text-muted-foreground hover:text-destructive"

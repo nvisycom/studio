@@ -153,8 +153,10 @@ function discard() {
     <div v-if="!isNew && isPending" class="flex flex-1 items-center justify-center">
       <Loader2 :size="20" class="animate-spin text-muted-foreground" />
     </div>
+    <!-- Only when nothing loaded: a failed background refresh keeps the
+         loaded policy, and the editor with it. -->
     <EmptyState
-      v-else-if="!isNew && error"
+      v-else-if="!isReady && error"
       class="flex-1"
       :icon="CircleAlert"
       :title="t('policies.toast.loadFailed')"

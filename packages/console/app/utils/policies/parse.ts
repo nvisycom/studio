@@ -12,7 +12,6 @@ import type {
 	SdkPredicate,
 	TextRedactionKind,
 } from "./model";
-import { DEFAULT_TEXT_TEMPLATE } from "./model";
 
 /*
  * Reverse mapping (SDK definition → editable model), used when opening the
@@ -126,10 +125,6 @@ function actionToEditable(action: SdkAction): EditableAction {
 	} else if (action?.tabular) {
 		// A drop_row / drop_column operator carries no cell spec or params.
 		modalities.tabular = { tabularKind: action.tabular.kind };
-	}
-	// Ensure at least one modality is present for editing.
-	if (Object.keys(modalities).length === 0) {
-		modalities.text = { textKind: "replace", template: DEFAULT_TEXT_TEMPLATE };
 	}
 	return { modalities };
 }
