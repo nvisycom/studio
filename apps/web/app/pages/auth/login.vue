@@ -89,22 +89,20 @@ async function handleOidcSignIn(provider: IdentityProvider): Promise<void> {
 // The OIDC providers the server advertises that have a brand to show. With
 // none, the email form is the only method and shows straight away; otherwise it
 // is one choice in the picker. `?method=email` opens it directly.
-const { oidcProviders, isLoading: methodsLoading } = useAuthCapabilities();
+const { oidcProviders, isPending: methodsPending } = useAuthCapabilities();
 const providers = computed(() =>
 	oidcProviders.value.filter((provider) => OIDC_BRANDS[provider]),
 );
 const emailChosen = ref(useRoute().query.method === "email");
-// Nothing shows until the methods are known, so a provider arriving late can't
-// swap the form out from under someone typing.
-const showPicker = computed(
-	() =>
-		!emailChosen.value && !methodsLoading.value && providers.value.length > 0,
-);
-const showEmailForm = computed(
-	() =>
-		emailChosen.value ||
-		(!methodsLoading.value && providers.value.length === 0),
-);
+// Nothing shows until the methods are first known, so a provider arriving late
+// can't swap the form out from under someone typing. With none to offer (or
+// when they couldn't be read) the email form is the way in, and it stays once
+// shown, even if a retry later finds providers.
+watchEffect(() => {
+	if (!methodsPending.value && providers.value.length === 0)
+		emailChosen.value = true;
+});
+const showPicker = computed(() => !emailChosen.value && !methodsPending.value);
 
 const identifierInput = ref<InstanceType<typeof Input>>();
 async function chooseEmail(): Promise<void> {
@@ -155,7 +153,7 @@ onMounted(async () => {
       @email="chooseEmail"
     />
 
-    <form v-else-if="showEmailForm" class="space-y-4" @submit.prevent="handleLogin">
+    <form v-else-if="emailChosen" class="space-y-4" @submit.prevent="handleLogin">
       <div class="space-y-2">
         <Label for="identifier">{{ t("auth.login.identifier") }}</Label>
         <Input

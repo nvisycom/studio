@@ -21,7 +21,9 @@ const LINKS = [
 </script>
 
 <template>
-  <div class="flex min-h-svh flex-col bg-background">
+  <!-- The page doesn't scroll (html and body hide overflow), so this does:
+       centred while it fits, scrolling when a short window can't hold it. -->
+  <div class="flex h-svh flex-col overflow-y-auto bg-background">
     <main class="flex flex-1 items-center justify-center px-6 py-16">
       <div
         class="w-full"
