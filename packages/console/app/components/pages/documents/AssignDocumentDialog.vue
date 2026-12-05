@@ -196,7 +196,7 @@ const reopen = (id: string) => runTransition(() => reopenReviewAsync(id));
                 >
                   <EntityAvatar
                     size="sm"
-                    class="!size-6 !text-[10px]"
+                    class="text-[10px]"
                     :name="personLabel(reviewer)"
                     :src="resolveAvatarUrl(reviewer.avatarUrl)"
                   />

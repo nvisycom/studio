@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Upload, X, Check, Loader2, CloudUpload } from "@lucide/vue";
+import { X, Check, Loader2, CloudUpload } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { Button } from "#console/components/ui/button";
 import {
@@ -232,7 +232,7 @@ async function handleBrowseClick() {
           @drop="handleDrop"
           @click="handleBrowseClick"
           :class="[
-            'flex w-full flex-col items-center rounded-xl border px-6 py-8 text-center transition-colors',
+            'flex w-full flex-col items-center rounded-lg border border-dashed px-6 py-7 text-center transition-colors',
             isDragging
               ? 'border-foreground/30 bg-muted'
               : 'border-border/60 bg-muted/40 hover:bg-muted/70',
@@ -247,12 +247,13 @@ async function handleBrowseClick() {
             class="hidden"
             @change="handleFileSelect"
           />
-          <div
-            class="mb-3 flex size-11 items-center justify-center rounded-full bg-muted"
-          >
-            <CloudUpload :size="22" class="text-muted-foreground" />
-          </div>
-          <p class="text-sm font-medium text-foreground">
+          <CloudUpload
+            :size="20"
+            :stroke-width="1.5"
+            class="mb-2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <p class="text-[13px] font-medium text-foreground">
             {{
               isDragging
                 ? t("documents.dialogs.upload.dropHint")
@@ -265,7 +266,7 @@ async function handleBrowseClick() {
         </button>
 
         <!-- File list -->
-        <div v-if="hasFiles" class="space-y-3">
+        <div v-if="hasFiles" class="space-y-1.5">
           <div class="flex items-center justify-between px-0.5">
             <p class="text-xs font-medium text-muted-foreground">
               {{
@@ -284,43 +285,46 @@ async function handleBrowseClick() {
             </p>
           </div>
 
-          <div class="max-h-56 space-y-2 overflow-y-auto">
+          <!-- One list, a row per file: its name, then its size or why it
+               was rejected, then its state. -->
+          <div
+            class="max-h-56 divide-y divide-border/60 overflow-y-auto rounded-md border border-border/60"
+          >
             <div
               v-for="item in uploadingFiles"
               :key="item.id"
-              class="flex min-w-0 items-center gap-3 rounded-lg border border-border/50 bg-muted/30 p-2.5"
+              class="flex h-9 min-w-0 items-center gap-2.5 px-2.5 text-[13px]"
             >
-              <div
-                class="flex size-9 shrink-0 items-center justify-center rounded-md bg-background text-muted-foreground"
+              <component
+                :is="getFileIcon(item.file.name)"
+                :size="14"
+                class="shrink-0 text-muted-foreground"
+              />
+              <span class="min-w-0 flex-1 truncate text-foreground">
+                {{ item.file.name }}
+              </span>
+              <span
+                class="max-w-[45%] shrink-0 truncate text-xs tabular-nums"
+                :class="
+                  item.status === 'error'
+                    ? 'text-destructive'
+                    : 'text-muted-foreground'
+                "
+                :title="item.status === 'error' ? item.error : undefined"
               >
-                <component :is="getFileIcon(item.file.name)" :size="16" />
-              </div>
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-sm text-foreground">
-                  {{ item.file.name }}
-                </p>
-                <p
-                  :class="[
-                    'truncate text-xs',
-                    item.status === 'error'
-                      ? 'text-destructive'
-                      : 'text-muted-foreground',
-                  ]"
-                >
-                  {{ item.status === "error" ? item.error : formatFileSize(item.file.size) }}
-                </p>
-              </div>
+                {{ item.status === "error" ? item.error : formatFileSize(item.file.size) }}
+              </span>
               <div class="flex shrink-0 items-center">
                 <!-- In-flight / settled states show a status glyph; pending and
                      rejected rows stay removable. -->
                 <Loader2
                   v-if="item.status === 'uploading'"
-                  :size="16"
+                  :size="14"
                   class="animate-spin text-muted-foreground"
                 />
                 <Check
                   v-else-if="item.status === 'success'"
-                  :size="16"
+                  :size="14"
                   class="text-foreground"
                 />
                 <Button
@@ -341,10 +345,10 @@ async function handleBrowseClick() {
 
       <DialogFooter>
         <Button
-          variant="outline"
-          @click="handleClose"
+          variant="ghost"
+          size="sm"
           :disabled="isUploading"
-          class="font-normal"
+          @click="handleClose"
         >
           {{
             allComplete
@@ -356,11 +360,10 @@ async function handleBrowseClick() {
           v-if="!allComplete"
           data-testid="upload-submit"
           @click="startUpload"
+          size="sm"
           :disabled="!pendingFiles.length || isUploading"
-          class="font-normal"
         >
-          <Upload v-if="!isUploading" :size="16" class="mr-2" />
-          <Loader2 v-else :size="16" class="mr-2 animate-spin" />
+          <Loader2 v-if="isUploading" :size="14" class="animate-spin" />
           {{
             isUploading
               ? t("documents.dialogs.upload.uploading")
