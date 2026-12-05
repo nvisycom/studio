@@ -164,6 +164,14 @@ export function useDocumentSegments(inputs: {
 			.sort((a, b) => a.start - b.start);
 	});
 
+	// Every finding over `[start, end)`, overlapping ones included: what a run
+	// (or one line of it) anchors.
+	function entityIdsIn(start: number, end: number): string[] {
+		return entitySpans.value
+			.filter((s) => s.start < end && s.end > start)
+			.map((s) => s.e.id);
+	}
+
 	// Merge the two independent span sets — syntax-color tokens (base layer) and
 	// entity highlights (overlay) — into one ordered run list. Split at every
 	// boundary of either set; each run then knows its token color and whether it
@@ -200,10 +208,6 @@ export function useDocumentSegments(inputs: {
 			toks.find((t) => i >= t.start && i < t.end)?.kind ?? null;
 		const entityAt = (i: number): TextEntityView | null =>
 			placed.find((s) => i >= s.start && i < s.end)?.e ?? null;
-		const entityIdsIn = (start: number, end: number): string[] =>
-			entitySpans.value
-				.filter((s) => s.start < end && s.end > start)
-				.map((s) => s.e.id);
 
 		const out: Segment[] = [];
 		for (let p = 0; p < points.length - 1; p++) {
@@ -224,7 +228,8 @@ export function useDocumentSegments(inputs: {
 	// Group segments into lines for the numbered gutter. A segment spanning a
 	// newline is split at each break so every line holds only its own runs; each
 	// part keeps its own char `start` (advanced past preceding parts + newlines)
-	// so a selection maps back to the right offset.
+	// so a selection maps back to the right offset, and anchors only the findings
+	// over its own range.
 	const lines = computed<Segment[][]>(() => {
 		const out: Segment[][] = [[]];
 		for (const seg of segments.value) {
@@ -233,7 +238,15 @@ export function useDocumentSegments(inputs: {
 			parts.forEach((part, i) => {
 				if (i > 0) out.push([]); // newline → start a new line
 				if (part)
-					out[out.length - 1]!.push({ ...seg, text: part, start: offset });
+					out[out.length - 1]!.push({
+						...seg,
+						text: part,
+						start: offset,
+						entityIds:
+							parts.length > 1
+								? entityIdsIn(offset, offset + part.length)
+								: seg.entityIds,
+					});
 				offset += part.length + 1; // + the split-out "\n"
 			});
 		}

@@ -609,14 +609,11 @@ export function useStudioRedaction(target: RedactionTarget) {
 				await saveBlob(new Blob([out.bytes as BlobPart]), out.fileName);
 			}
 		} catch (err) {
-			// On desktop the native save can fail after the panel closes (e.g. the
-			// target dir is unwritable); surface it instead of an unhandled reject.
-			// A 403 here is the workspace holding the file until a review
-			// approves the redaction.
+			// The server says why a download is refused (held for a review, replaced
+			// by another approved redaction, or no permission); on desktop the native
+			// save can fail too. Either way, surface the reason.
 			toast.error(t("studio.audit.downloadFailed"), {
-				description: isForbidden(err)
-					? t("studio.audit.downloadHeld")
-					: getErrorMessage(err, t("common.errors.tryAgain")),
+				description: getErrorMessage(err, t("common.errors.tryAgain")),
 			});
 		}
 	}

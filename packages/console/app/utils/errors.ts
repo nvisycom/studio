@@ -22,12 +22,3 @@ export function getErrorMessage(err: unknown, fallback: string): string {
 export function isPayloadTooLarge(err: unknown): boolean {
 	return err instanceof NvisyApiError && err.statusCode === 413;
 }
-
-/**
- * Whether a thrown value is the API's "forbidden" (HTTP 403): for a redacted
- * file's download, the workspace holding it until a review approves its
- * redaction.
- */
-export function isForbidden(err: unknown): boolean {
-	return err instanceof NvisyApiError && err.statusCode === 403;
-}
