@@ -52,10 +52,11 @@ withDefaults(
 // Search box → debounced → the files query, so keystrokes don't spam the API.
 const search = ref("");
 const debouncedSearch = refDebounced(search, 250);
-const { documents, getDocument } = useDocuments({
+const { documents } = useDocuments({
 	query: computed(() => ({ search: debouncedSearch.value || undefined })),
 	pageSize: 20,
 });
+const { getDocument } = useDocumentOperations();
 
 // Remember the chosen file's name so the trigger label survives the search
 // results changing. Seed it from whichever result matches the current model; a

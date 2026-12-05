@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { useVirtualizer } from "@tanstack/vue-virtual";
 import type {
-	DocumentStage,
-	ListWorkspaceDocuments,
 	WorkspaceDocument,
 	WorkspaceDocumentSummary,
 } from "@nvisy/sdk/datatypes";
-import { ChevronRight, Loader2 } from "@lucide/vue";
+import { ChevronRight, Loader2, Minus } from "@lucide/vue";
 import type { Selection } from "#console/composables/useSelection";
+import type { DocumentGroupView } from "#console/composables/documents/useDocumentGroup";
+import { Button } from "#console/components/ui/button";
 import { EntityAvatar } from "#console/components/avatar";
 import { Checkbox } from "#console/components/ui/checkbox";
 import {
@@ -17,28 +17,22 @@ import {
 } from "#console/components/ui/context-menu";
 import VirtualRowActions from "#console/components/ui/virtual-table/VirtualRowActions.vue";
 import RowActionItems from "#console/components/pages/RowActionItems.vue";
-import DocumentStageIcon, { type DocumentGroup } from "./DocumentStageIcon.vue";
+import DocumentStageIcon from "./DocumentStageIcon.vue";
 import { personLabel } from "#console/utils/naming";
 
 /*
  * The documents as one dense list, grouped by where each stands: those
  * awaiting a review, those to redact, those not yet detected, those whose
- * detection failed, and those redacted. Each group is its own paged query, so
- * its count is the server's and "Show more" loads more of it. A row opens the
- * document in the studio; its checkbox selects it, and its menu (or a
- * right-click) holds the rest.
- *
- * Without stages (a local workspace) it's one plain list of `documents`,
- * loading more as it scrolls.
+ * detection failed, and those redacted (a local folder's, without stages, are
+ * one group). Each group is its own paged query, so
+ * its count is the server's and "Show more" loads more of it; a group that
+ * failed to load says so and offers a retry. A group's header folds it and
+ * selects its loaded documents. A row opens the document in the studio; its
+ * checkbox selects it, and its menu (or a right-click) holds the rest.
  */
 const props = defineProps<{
-	documents: WorkspaceDocumentSummary[];
-	/** The list's filters; their `stage` (the tab) narrows which groups show. */
-	query: ListWorkspaceDocuments;
-	/** Whether documents have stages to group by (a server workspace). */
-	grouped: boolean;
+	groups: DocumentGroupView[];
 	selection: Selection;
-	loading?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -53,7 +47,6 @@ const emit = defineEmits<{
 	"bulk-download": [];
 	"bulk-export": [];
 	"bulk-delete": [];
-	"load-more": [];
 }>();
 
 const { t, locale } = useI18n();
@@ -73,75 +66,8 @@ const { documentActions } = useDocumentActions(props.selection, {
 	bulkDelete: () => emit("bulk-delete"),
 });
 
-type GroupKey = DocumentGroup;
-type StageGroup = Exclude<GroupKey, "other">;
-
-/** The stages each group lists, in the list's order. */
-const GROUP_STAGES: Record<StageGroup, DocumentStage[]> = {
-	review: ["in_review"],
-	redact: ["detected"],
-	new: ["uploaded", "detecting"],
-	failed: ["failed"],
-	done: ["redacted", "approved"],
-};
-
-// The filters every group shares, and the stages the tab allows.
-const filters = computed<ListWorkspaceDocuments>(() => {
-	const { stage: _tab, ...rest } = props.query;
-	return rest;
-});
-function stagesFor(group: StageGroup): DocumentStage[] {
-	if (!props.grouped) return [];
-	const tab = props.query.stage;
-	return GROUP_STAGES[group].filter((stage) => !tab || tab.includes(stage));
-}
-
-// One query per group, fixed in number (composables can't be called in a
-// loop over reactive data); a group the tab excludes fetches nothing.
-const stageGroups = {
-	review: useDocumentGroup(() => stagesFor("review"), filters),
-	redact: useDocumentGroup(() => stagesFor("redact"), filters),
-	new: useDocumentGroup(() => stagesFor("new"), filters),
-	failed: useDocumentGroup(() => stagesFor("failed"), filters),
-	done: useDocumentGroup(() => stagesFor("done"), filters),
-} satisfies Record<StageGroup, ReturnType<typeof useDocumentGroup>>;
-
-interface Group {
-	key: GroupKey;
-	rows: WorkspaceDocumentSummary[];
-	total: number;
-	hasMore: boolean;
-	loadMore?: () => void;
-	isLoadingMore: boolean;
-}
-
-const groups = computed<Group[]>(() => {
-	if (!props.grouped)
-		return [
-			{
-				key: "other",
-				rows: props.documents,
-				total: props.documents.length,
-				hasMore: false,
-				isLoadingMore: false,
-			},
-		];
-	return (Object.keys(GROUP_STAGES) as StageGroup[])
-		.map((key) => {
-			const group = stageGroups[key];
-			return {
-				key,
-				rows: group.documents.value,
-				total: group.total.value,
-				hasMore: group.hasMore.value,
-				loadMore: group.loadMore,
-				isLoadingMore: group.isLoadingMore.value,
-			};
-		})
-		.filter((group) => group.rows.length > 0);
-});
-
-// Headers only show when grouping by stage.
+type Group = DocumentGroupView;
+type GroupKey = Group["key"];
 
 const collapsed = ref(new Set<GroupKey>());
 function toggleGroup(key: GroupKey) {
@@ -179,8 +105,21 @@ function shortDate(iso: string): string {
 
 const selected = computed(() => props.selection.selected.value);
 
-// The list flattened for the virtualizer: each group's header row (when
-// headers show), then its documents unless the group is folded.
+/** Whether all, some or none of a group's loaded documents are selected. */
+function groupSelection(group: Group): boolean | "indeterminate" {
+	const count = group.rows.filter((row) => selected.value.has(row.id)).length;
+	if (count === 0) return false;
+	return count === group.rows.length ? true : "indeterminate";
+}
+function toggleGroupSelection(group: Group) {
+	props.selection.setMany(
+		group.rows.map((row) => row.id),
+		groupSelection(group) !== true,
+	);
+}
+
+// The list flattened for the virtualizer: each group's header row, then its
+// documents (or why they didn't load) unless the group is folded.
 type Entry =
 	| { kind: "header"; key: string; group: Group }
 	| {
@@ -189,26 +128,27 @@ type Entry =
 			row: WorkspaceDocumentSummary;
 			policies: string[];
 	  }
-	| { kind: "more"; key: string; group: Group };
+	| { kind: "more"; key: string; group: Group }
+	| { kind: "failed"; key: string; group: Group };
 
 const entries = computed<Entry[]>(() =>
-	groups.value.flatMap((group): Entry[] => [
-		...(props.grouped
-			? [{ kind: "header" as const, key: `group:${group.key}`, group }]
-			: []),
+	props.groups.flatMap((group): Entry[] => [
+		{ kind: "header" as const, key: `group:${group.key}`, group },
 		...(collapsed.value.has(group.key)
 			? []
-			: [
-					...group.rows.map((row) => ({
-						kind: "row" as const,
-						key: row.id,
-						row,
-						policies: policyNames(row),
-					})),
-					...(group.hasMore
-						? [{ kind: "more" as const, key: `more:${group.key}`, group }]
-						: []),
-				]),
+			: group.error
+				? [{ kind: "failed" as const, key: `failed:${group.key}`, group }]
+				: [
+						...group.rows.map((row) => ({
+							kind: "row" as const,
+							key: row.id,
+							row,
+							policies: policyNames(row),
+						})),
+						...(group.hasMore
+							? [{ kind: "more" as const, key: `more:${group.key}`, group }]
+							: []),
+					]),
 	]),
 );
 
@@ -228,20 +168,12 @@ const virtualizer = useVirtualizer(
 );
 const virtualItems = computed(() => virtualizer.value.getVirtualItems());
 const totalSize = computed(() => virtualizer.value.getTotalSize());
-
-// A plain list loads more as it scrolls; groups load through "Show more".
-function onScroll(event: Event) {
-	if (props.grouped) return;
-	const el = event.target as HTMLElement;
-	if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) emit("load-more");
-}
 </script>
 
 <template>
   <div
     ref="scrollRef"
     class="min-h-0 flex-1 overflow-auto"
-    @scroll="onScroll"
   >
     <!-- Only the rows in view are drawn: the groups are flattened into header
          and document rows of fixed heights, and the virtualizer places them. -->
@@ -253,24 +185,52 @@ function onScroll(event: Event) {
         :style="{ transform: `translateY(${item.start}px)` }"
       >
         <template v-for="entry in [entries[item.index]!]" :key="entry.key">
-        <button
+        <div
           v-if="entry.kind === 'header'"
-          type="button"
-          class="flex h-9 w-full items-center gap-2 border-b border-border/60 bg-muted/60 px-4 text-left text-[13px] hover:bg-muted"
-          :aria-expanded="!collapsed.has(entry.group.key)"
-          @click="toggleGroup(entry.group.key)"
+          class="group flex h-9 w-full items-center border-b border-border/60 bg-muted/60 pl-4 text-[13px] hover:bg-muted"
         >
-          <ChevronRight
-            :size="13"
-            class="-ml-1 text-muted-foreground transition-transform duration-150"
-            :class="{ 'rotate-90': !collapsed.has(entry.group.key) }"
-          />
-          <DocumentStageIcon :group="entry.group.key" />
-          <span class="font-medium text-foreground">
-            {{ t(`documents.groups.${entry.group.key}`) }}
+          <!-- Selects the group's loaded documents; shown like a row's. -->
+          <span class="flex size-4.5 shrink-0 items-center justify-center">
+            <Checkbox
+              v-if="entry.group.rows.length"
+              class="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+              :class="{ 'opacity-100': selected.size > 0 }"
+              :aria-label="t('documents.list.selectGroup', { name: t(`documents.groups.${entry.group.key}`) })"
+              :model-value="groupSelection(entry.group)"
+              @update:model-value="toggleGroupSelection(entry.group)"
+            >
+              <Minus v-if="groupSelection(entry.group) === 'indeterminate'" class="size-3" :stroke-width="3" />
+            </Checkbox>
           </span>
-          <span class="text-muted-foreground tabular-nums">{{ entry.group.total }}</span>
-        </button>
+          <button
+            type="button"
+            class="flex h-full flex-1 items-center gap-2 pr-4 pl-2 text-left focus-visible:outline-none"
+            :aria-expanded="!collapsed.has(entry.group.key)"
+            @click="toggleGroup(entry.group.key)"
+          >
+            <ChevronRight
+              :size="13"
+              class="text-muted-foreground transition-transform duration-150"
+              :class="{ 'rotate-90': !collapsed.has(entry.group.key) }"
+            />
+            <DocumentStageIcon :group="entry.group.key" />
+            <span class="font-medium text-foreground">
+              {{ t(`documents.groups.${entry.group.key}`) }}
+            </span>
+            <span v-if="!entry.group.error" class="text-muted-foreground tabular-nums">
+              {{ entry.group.total }}
+            </span>
+          </button>
+        </div>
+        <div
+          v-else-if="entry.kind === 'failed'"
+          class="flex h-9 w-full items-center gap-3 border-b border-border/60 pr-4 pl-[3.25rem] text-xs text-muted-foreground"
+        >
+          <span class="truncate">{{ t("documents.list.groupFailed") }}</span>
+          <Button variant="ghost" size="sm" @click="entry.group.retry?.()">
+            {{ t("error.actions.retry") }}
+          </Button>
+        </div>
         <button
           v-else-if="entry.kind === 'more'"
           type="button"
@@ -293,19 +253,19 @@ function onScroll(event: Event) {
               class="group grid h-10 cursor-pointer grid-cols-[1.125rem_2.75rem_minmax(0,1fr)_auto_6.5rem_1.25rem_4.5rem_1.75rem] items-center gap-3 border-b border-border/60 pr-2 pl-4 text-[13px] hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
               :class="{ 'bg-muted/40': selected.has(entry.row.id) }"
               @click="emit('view', entry.row.id)"
-              @keydown.enter="emit('view', entry.row.id)"
+              @keydown.enter.self="emit('view', entry.row.id)"
             >
               <!-- The file glyph, swapped for a checkbox on hover or once
                    anything is selected. -->
-              <span class="relative flex size-4.5 items-center justify-center" @click.stop>
+              <span class="group/check relative flex size-4.5 items-center justify-center" @click.stop>
                 <component
                   :is="getFileIconForExtension(entry.row.extension)"
                   :size="15"
-                  class="text-muted-foreground group-hover:opacity-0"
+                  class="text-muted-foreground group-hover:opacity-0 group-has-[:focus-visible]/check:opacity-0"
                   :class="{ 'opacity-0': selected.size > 0 }"
                 />
                 <Checkbox
-                  class="absolute opacity-0 group-hover:opacity-100"
+                  class="absolute opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                   :class="{ 'opacity-100': selected.size > 0 }"
                   :aria-label="t('documents.list.select', { name: entry.row.displayName })"
                   :model-value="selected.has(entry.row.id)"
@@ -382,8 +342,5 @@ function onScroll(event: Event) {
       </div>
     </div>
 
-    <div v-if="loading" class="flex justify-center py-4 text-muted-foreground">
-      <Loader2 :size="16" class="animate-spin" />
-    </div>
   </div>
 </template>

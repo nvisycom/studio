@@ -4,7 +4,7 @@ import type {
 	WorkspaceDocument as NvisyDocument,
 	UpdateWorkspaceDocument,
 } from "@nvisy/sdk/datatypes";
-import { CircleAlert, FileText, Loader2, Upload } from "@lucide/vue";
+import { FileText, Loader2, Upload } from "@lucide/vue";
 import { EmptyState } from "#console/components/shared";
 import { toast } from "vue-sonner";
 import {
@@ -47,10 +47,11 @@ const {
 	takeImportStarted,
 } = useDocumentsView();
 
+// The documents, grouped by where each stands (a local folder's are one
+// group). `documents` is every document loaded: what selection, opening and
+// the export warning work from.
+const { groups, documents, isLoading } = useDocumentGroups(documentsQuery);
 const {
-	documents,
-	isLoading,
-	error,
 	deleteDocumentAsync,
 	deleteDocumentsAsync,
 	isDeleting,
@@ -60,11 +61,8 @@ const {
 	downloadDocument,
 	downloadRedacted,
 	downloadMultiple,
-	loadMore,
-	hasMore,
-	isLoadingMore,
 	refresh: refreshDocuments,
-} = useDocuments({ query: documentsQuery });
+} = useDocumentOperations();
 
 const isDraggingOver = ref(false);
 
@@ -87,26 +85,26 @@ const { selected: selectedDocuments, clear: clearSelection } =
 	documentsSelection;
 
 const selectedDocumentsCount = computed(() => selectedDocuments.value.size);
+// The selected documents themselves; selection only ever holds loaded ones.
+const selectedRows = computed(() =>
+	documents.value.filter((d) => selectedDocuments.value.has(d.id)),
+);
 const hasSelection = computed(() => selectedDocumentsCount.value > 0);
 
 // Get studio files store
 const { openDocument: openDocumentInStudio } = useStudioDocuments();
 
 function viewFile(fileId: string) {
-	// Find the file to pass metadata
-	const file = documents.value?.find((f) => f.id === fileId);
-	openDocumentInStudio(fileId, file);
+	openDocumentInStudio(
+		fileId,
+		documents.value.find((f) => f.id === fileId),
+	);
 	navigateTo(wLink("/studio"));
 }
 
 function handleBulkOpen() {
 	if (!hasSelection.value) return;
-	const fileIds = Array.from(selectedDocuments.value);
-	// Open each selected file in the studio
-	for (const fileId of fileIds) {
-		const file = documents.value?.find((f) => f.id === fileId);
-		openDocumentInStudio(fileId, file);
-	}
+	for (const file of selectedRows.value) openDocumentInStudio(file.id, file);
 	navigateTo(wLink("/studio"));
 }
 
@@ -133,9 +131,7 @@ async function handleDownloadRedacted(file: NvisyDocument) {
 
 async function handleBulkDownload() {
 	if (!hasSelection.value) return;
-	const { saved, failed } = await downloadMultiple(
-		Array.from(selectedDocuments.value),
-	);
+	const { saved, failed } = await downloadMultiple(selectedRows.value);
 	// downloadMultiple never throws (per-file errors are tallied). Report by
 	// outcome: any failures -> error, otherwise success if anything saved. A
 	// pure cancel (nothing saved, nothing failed) stays silent.
@@ -157,9 +153,8 @@ const filesToExport = ref<string[]>([]);
 // before sending them to an external service.
 const unredactedExportCount = computed(() => {
 	const ids = new Set(filesToExport.value);
-	return (documents.value ?? []).filter(
-		(f) => ids.has(f.id) && f.kind === "original",
-	).length;
+	return documents.value.filter((f) => ids.has(f.id) && f.kind === "original")
+		.length;
 });
 
 function openExportDialog(fileIds: string[]) {
@@ -354,16 +349,10 @@ onDragStateChanged((over) => {
 
 // Publish the workspace's effective upload cap so the desktop host can skip an
 // oversized OS drop by its size before reading it over IPC. No-op on the web.
-const { currentWorkspace, currentWorkspaceIsLocal } = useWorkspaces();
+const { currentWorkspace } = useWorkspaces();
 watchEffect(() => {
 	setDropSizeLimit(currentWorkspace.value?.settings.maxUploadBytes);
 });
-
-function handleLoadMore() {
-	if (hasMore.value && !isLoadingMore.value) {
-		loadMore();
-	}
-}
 </script>
 
 <template>
@@ -386,18 +375,9 @@ function handleLoadMore() {
         <Loader2 :size="24" class="animate-spin text-muted-foreground" />
       </div>
 
-      <!-- Error State -->
-      <EmptyState
-        v-else-if="error"
-        class="flex-1"
-        :icon="CircleAlert"
-        :title="t('documents.errors.loadFailed')"
-        :description="error.message"
-      />
-
       <template v-else>
         <!-- Files Content Area -->
-        <div v-if="documents.length > 0" class="relative flex-1 min-h-0">
+        <div v-if="groups.length > 0" class="relative flex-1 min-h-0">
           <!-- Drag overlay -->
           <Transition
             enter-active-class="transition-opacity duration-200"
@@ -419,11 +399,8 @@ function handleLoadMore() {
           <!-- List view: the documents grouped by where each stands. -->
           <DocumentsListView
             class="h-full"
-            :documents="documents"
-            :query="documentsQuery"
-            :grouped="!currentWorkspaceIsLocal"
+            :groups="groups"
             :selection="documentsSelection"
-            :loading="isLoadingMore"
             @view="viewFile"
             @edit="openEditDialog"
             @download="handleDownloadFile"
@@ -435,7 +412,6 @@ function handleLoadMore() {
             @bulk-download="handleBulkDownload"
             @bulk-export="handleBulkExport"
             @bulk-delete="openBulkDeleteDialog"
-            @load-more="handleLoadMore"
           />
 
         </div>

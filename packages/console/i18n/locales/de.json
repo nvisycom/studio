@@ -542,7 +542,6 @@
 			"deleteFailed": "Dokument konnte nicht gelöscht werden",
 			"updateFailed": "Dokument konnte nicht aktualisiert werden",
 			"downloadFailed": "Dokument konnte nicht heruntergeladen werden",
-			"loadFailed": "Dokumente konnten nicht geladen werden",
 			"exportFailed": "Dateien konnten nicht exportiert werden",
 			"importFailed": "Import der Dateien fehlgeschlagen",
 			"importUnavailable": "Import ist für diese Verbindung nicht verfügbar.",
@@ -582,8 +581,10 @@
 		"list": {
 			"findings": "Keine Befunde | 1 Befund | {count} Befunde",
 			"select": "{name} auswählen",
+			"selectGroup": "Alle in {name} auswählen",
 			"actions": "Aktionen für {name}",
-			"showMore": "Mehr anzeigen · {n} übrig"
+			"showMore": "Mehr anzeigen · {n} übrig",
+			"groupFailed": "Diese Dokumente konnten nicht geladen werden."
 		},
 		"tabs": {
 			"all": "Alle",

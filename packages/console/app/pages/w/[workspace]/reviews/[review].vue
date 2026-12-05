@@ -82,7 +82,7 @@ const {
 // The document under review, and its detections (Detections tab). Redactions
 // hang off each detection, surfaced in that tab.
 const documentId = computed(() => review.value?.documentId ?? "");
-const { getDocument } = useDocuments();
+const { getDocument } = useDocumentOperations();
 const documentName = ref<string | null>(null);
 watch(
 	documentId,

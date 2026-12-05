@@ -4,13 +4,7 @@
  * not yet detected, a plain ring to redact, a half-filled amber ring awaiting a
  * review, a filled check once redacted, and a red cross where detection failed.
  */
-export type DocumentGroup =
-	| "review"
-	| "redact"
-	| "new"
-	| "failed"
-	| "done"
-	| "other";
+import type { DocumentGroup } from "#console/composables/documents/useDocumentGroup";
 
 defineProps<{ group: DocumentGroup }>();
 </script>
