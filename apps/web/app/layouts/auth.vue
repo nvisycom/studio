@@ -38,9 +38,9 @@ const LINKS = [
     </main>
 
     <footer
-      class="flex items-center justify-between gap-4 px-4 py-3 text-xs text-muted-foreground sm:px-6"
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-xs text-muted-foreground sm:px-6"
     >
-      <nav class="flex items-center gap-4">
+      <nav class="flex flex-wrap items-center gap-x-4 gap-y-1">
         <a
           v-for="link in LINKS"
           :key="link.key"

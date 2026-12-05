@@ -94,13 +94,21 @@ async function handleOidcSignIn(provider: IdentityProvider): Promise<void> {
 // The OIDC providers the server advertises that have a brand to show. With
 // none, the email form is the only method and shows straight away; otherwise it
 // is one choice in the picker. `?method=email` opens it directly.
-const { oidcProviders } = useAuthCapabilities();
+const { oidcProviders, isLoading: methodsLoading } = useAuthCapabilities();
 const providers = computed(() =>
 	oidcProviders.value.filter((provider) => OIDC_BRANDS[provider]),
 );
 const emailChosen = ref(useRoute().query.method === "email");
+// Nothing shows until the methods are known, so a provider arriving late can't
+// swap the form out from under someone typing.
+const showPicker = computed(
+	() =>
+		!emailChosen.value && !methodsLoading.value && providers.value.length > 0,
+);
 const showEmailForm = computed(
-	() => emailChosen.value || providers.value.length === 0,
+	() =>
+		emailChosen.value ||
+		(!methodsLoading.value && providers.value.length === 0),
 );
 
 const usernameInput = ref<InstanceType<typeof Input>>();
@@ -116,14 +124,14 @@ async function chooseEmail(): Promise<void> {
     <AuthHeading :title="t('auth.signup.heading')" />
 
     <AuthMethodPicker
-      v-if="!showEmailForm"
+      v-if="showPicker"
       :providers="providers"
       :pending="oidcPending"
       @provider="handleOidcSignIn"
       @email="chooseEmail"
     />
 
-    <form v-else class="space-y-4" @submit.prevent="handleSignup">
+    <form v-else-if="showEmailForm" class="space-y-4" @submit.prevent="handleSignup">
       <div class="space-y-2">
         <Label for="username">{{ t("auth.signup.username") }}</Label>
         <Input
