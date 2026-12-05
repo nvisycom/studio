@@ -189,86 +189,120 @@ function reviewerName(ref: string): string {
 	return member ? personLabel(member) : ref;
 }
 
-// Absolute + short relative time for each event.
+// Each event's time: short on the row ("3 Dec, 21:20"), in full on hover.
+const { locale } = useI18n();
+const shortFormat = computed(
+	() =>
+		new Intl.DateTimeFormat(locale.value, {
+			day: "numeric",
+			month: "short",
+			hour: "2-digit",
+			minute: "2-digit",
+		}),
+);
 function eventTime(ts: string): string {
 	const d = new Date(ts);
 	return Number.isNaN(d.getTime()) ? ts : d.toLocaleString();
 }
+function eventTimeShort(ts: string): string {
+	const d = new Date(ts);
+	return Number.isNaN(d.getTime()) ? ts : shortFormat.value.format(d);
+}
+
+// The finding's confidence, shown once in the header; a row repeats its own
+// only where it differs.
+const headerConfidence = computed(() =>
+	props.entity?.confidence == null
+		? ""
+		: confidencePct(props.entity.confidence),
+);
 </script>
 
 <template>
   <Dialog :open="open" @update:open="onOpenChange">
-    <DialogScrollContent class="max-w-lg">
-      <!-- Header hierarchy: the value is the title (what's being inspected), the
-           label a small eyebrow above it. Confidence isn't repeated here — every
-           trail event below carries its own. The "kept" badge stays: it's the
-           current review decision, not a per-event fact. -->
-      <DialogHeader class="space-y-1 border-b border-border/60 pb-3">
-        <span
-          class="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80"
-        >
-          {{ entity ? labelName(entity.label) : "" }}
-        </span>
-        <div class="flex items-start gap-2 pr-6">
-          <DialogTitle
-            v-if="entity"
-            class="block min-w-0 break-words text-left text-xl font-semibold tracking-tight text-foreground"
-          >
-            {{ title }}
-          </DialogTitle>
+    <DialogScrollContent class="max-w-lg gap-0 p-5">
+      <!-- Header: the label and confidence, then the value in a quiet mono box
+           that wraps any length and scrolls past a few lines. The "kept" badge
+           is the current review decision. -->
+      <DialogHeader class="min-w-0 gap-2.5 text-left">
+        <div class="flex items-center gap-2 pr-8 text-[13px]">
+          <span class="text-muted-foreground">
+            {{ entity ? labelName(entity.label) : "" }}
+          </span>
+          <template v-if="headerConfidence">
+            <span class="text-muted-foreground/50" aria-hidden="true">·</span>
+            <span class="tabular-nums text-muted-foreground">{{ headerConfidence }}</span>
+          </template>
           <span
             v-if="entity?.suppressed"
-            class="mt-1 shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+            class="rounded-full border border-border/60 bg-muted/40 px-2 text-[11px] text-muted-foreground"
           >
             {{ t("studio.audit.trail.kept") }}
           </span>
         </div>
+        <DialogTitle
+          v-if="entity"
+          class="max-h-32 min-w-0 overflow-y-auto rounded-md border border-border/60 bg-muted/40 px-3 py-2 font-mono text-[13px] leading-relaxed font-normal break-all whitespace-pre-wrap text-foreground"
+        >
+          {{ title }}
+        </DialogTitle>
       </DialogHeader>
 
-      <!-- The trail: a vertical timeline, oldest first. -->
-      <ol
-        v-if="events.length"
-        class="relative space-y-4 pt-3 before:absolute before:bottom-2 before:left-[11px] before:top-4 before:w-px before:bg-border"
-      >
+      <h3 class="mt-5 mb-1 text-xs text-muted-foreground">
+        {{ t("studio.audit.trail.title") }}
+      </h3>
+
+      <!-- The trail, oldest first: one line per event, a thin line linking
+           their icons. -->
+      <ol v-if="events.length" class="relative">
         <li
           v-for="(event, i) in events"
           :key="event.hash ?? i"
-          class="relative flex gap-3 pl-0"
+          class="relative flex gap-2.5 py-1.5 text-[13px]"
         >
           <span
-            class="relative z-10 mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground"
-          >
-            <component :is="kindIcon(event.kind.kind)" :size="13" />
+            v-if="i < events.length - 1"
+            class="absolute top-6 -bottom-1.5 left-[7.5px] w-px bg-border"
+            aria-hidden="true"
+          />
+          <span class="relative mt-0.5 flex size-4 shrink-0 items-center justify-center bg-background text-muted-foreground">
+            <component :is="kindIcon(event.kind.kind)" :size="14" />
           </span>
           <div class="min-w-0 flex-1">
-            <div class="flex items-baseline justify-between gap-2">
-              <span class="text-sm font-medium text-foreground">
-                {{ kindLabel(event.kind.kind) }}
-              </span>
+            <p class="flex min-w-0 items-baseline gap-1.5">
+              <span class="shrink-0 font-medium text-foreground">{{ kindLabel(event.kind.kind) }}</span>
               <span
-                class="shrink-0 text-[11px] tabular-nums text-muted-foreground/70"
+                v-if="eventDetail(event.kind.kind, event.kind.detail)"
+                class="min-w-0 truncate text-muted-foreground"
+                :title="eventDetail(event.kind.kind, event.kind.detail)"
               >
-                {{ confidencePct(event.confidence) }}
+                {{ eventDetail(event.kind.kind, event.kind.detail) }}
               </span>
-            </div>
-            <p
-              v-if="eventDetail(event.kind.kind, event.kind.detail)"
-              class="truncate text-xs text-muted-foreground"
-            >
-              {{ eventDetail(event.kind.kind, event.kind.detail) }}
             </p>
-            <p class="mt-0.5 text-[11px] text-muted-foreground/60">
-              {{
-                [eventActor(event.kind.detail), eventTime(event.timestamp)]
-                  .filter(Boolean)
-                  .join(" · ")
-              }}
+            <p
+              v-if="eventActor(event.kind.detail)"
+              class="mt-0.5 text-xs text-muted-foreground/70"
+            >
+              {{ eventActor(event.kind.detail) }}
             </p>
           </div>
+          <span
+            v-if="confidencePct(event.confidence) !== headerConfidence"
+            class="shrink-0 text-xs tabular-nums text-muted-foreground"
+          >
+            {{ confidencePct(event.confidence) }}
+          </span>
+          <time
+            :datetime="event.timestamp"
+            :title="eventTime(event.timestamp)"
+            class="shrink-0 text-xs whitespace-nowrap text-muted-foreground"
+          >
+            {{ eventTimeShort(event.timestamp) }}
+          </time>
         </li>
       </ol>
 
-      <p v-else class="py-4 text-center text-sm text-muted-foreground">
+      <p v-else class="py-4 text-center text-[13px] text-muted-foreground">
         {{ t("studio.audit.trail.empty") }}
       </p>
     </DialogScrollContent>
