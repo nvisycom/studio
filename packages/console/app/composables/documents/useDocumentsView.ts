@@ -1,8 +1,10 @@
 import type {
+	CountWorkspaceDocumentStages,
 	DocumentStage,
 	FormatToken,
 	ListWorkspaceDocuments,
 } from "@nvisy/sdk/datatypes";
+import { ALL_STAGES } from "./useDocumentStageCounts";
 import { refDebounced } from "@vueuse/core";
 
 /**
@@ -27,6 +29,11 @@ const DOCUMENTS_TAB_STAGES: Record<DocumentsTab, DocumentStage[] | null> = {
 	redact: ["detected"],
 	redacted: ["redacted", "approved"],
 };
+/** The stages a tab lists, every one for `all`. */
+export function tabStages(tab: DocumentsTab): DocumentStage[] {
+	return DOCUMENTS_TAB_STAGES[tab] ?? ALL_STAGES;
+}
+
 /** The tabs, in order. */
 export const DOCUMENTS_TABS = Object.keys(
 	DOCUMENTS_TAB_STAGES,
@@ -73,13 +80,14 @@ export function useDocumentsView() {
 		computed(() => searchQuery.value.trim()),
 		250,
 	);
+	// The filters without the tab's stages: what the stage counts are under.
+	const filterQuery = computed<CountWorkspaceDocumentStages>(() => ({
+		...(search.value && { search: search.value }),
+		...(selectedFormats.value.length && { formats: selectedFormats.value }),
+	}));
 	const documentsQuery = computed<ListWorkspaceDocuments>(() => {
 		const stage = DOCUMENTS_TAB_STAGES[tab.value];
-		return {
-			...(search.value && { search: search.value }),
-			...(selectedFormats.value.length && { formats: selectedFormats.value }),
-			...(stage && { stage }),
-		};
+		return { ...filterQuery.value, ...(stage && { stage }) };
 	});
 
 	const formatOptions = FORMAT_TOKENS.map((value) => ({ value, label: value }));
@@ -123,6 +131,7 @@ export function useDocumentsView() {
 		uploadOpen,
 		importOpen,
 		documentsQuery,
+		filterQuery,
 		formatOptions,
 		hasFilters,
 		clearFilters,

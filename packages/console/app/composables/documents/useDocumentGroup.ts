@@ -48,7 +48,7 @@ export interface DocumentGroupView {
 
 /**
  * One group of the documents list: the documents under `params`, paged on its
- * own with the server's total. `null` fetches nothing.
+ * own. `null` fetches nothing.
  */
 export function useDocumentGroup(
 	params: MaybeRefOrGetter<ListWorkspaceDocuments | null>,
@@ -61,7 +61,7 @@ export function useDocumentGroup(
 		return repository.documents.listDocuments(workspaceId, {
 			...toValue(params),
 			limit: GROUP_PAGE_SIZE,
-			...(after ? { after } : { includeCount: true }),
+			...(after && { after }),
 		});
 	}
 
@@ -81,8 +81,6 @@ export function useDocumentGroup(
 
 	return {
 		documents: items,
-		/** The group's size on the server; what's loaded, where none is given. */
-		total: computed(() => query.data.value?.total ?? items.value.length),
 		hasMore,
 		loadMore,
 		isLoadingMore,
@@ -120,6 +118,9 @@ export function useDocumentGroups(
 		return stage.length ? { ...filters.value, stage } : null;
 	}
 
+	// Each group's size, from one count of every stage (shared with the tabs).
+	const { countOf } = useDocumentStageCounts(filters);
+
 	// One query per group, fixed in number (composables can't be called in a
 	// loop over reactive data); a group that doesn't apply fetches nothing.
 	const all = {
@@ -152,16 +153,15 @@ export function useDocumentGroups(
 		keys
 			.map((key) => {
 				const group = all[key];
+				const stage = key === "other" ? undefined : paramsFor(key)?.stage;
+				const total = (stage && countOf(stage)) ?? group.documents.value.length;
 				return {
 					key,
 					rows: group.documents.value.filter(
 						(row) => home.value.get(row.id)?.key === key,
 					),
-					total: group.total.value,
-					remaining: Math.max(
-						0,
-						group.total.value - group.documents.value.length,
-					),
+					total,
+					remaining: Math.max(0, total - group.documents.value.length),
 					hasMore: group.hasMore.value,
 					loadMore: group.loadMore,
 					isLoadingMore: group.isLoadingMore.value,
