@@ -44,15 +44,15 @@ export interface ExploreProvider {
 	id: string;
 	nameKey: string;
 	descriptionKey: string;
-	shortDescriptionKey?: string;
 	icon: string;
 	kind: "connectable" | "recommendation";
 	status: "available" | "unavailable";
 	category: string;
 	tags: TagKey[];
 	isNew?: boolean;
-	isExternal?: boolean;
 	externalUrl?: string;
+	/** The package to install, for an SDK; its link names it. */
+	packageName?: string;
 }
 
 /** A category pill filtering the connectable region. */
@@ -93,7 +93,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "google-drive",
 		nameKey: `${ITEMS}.googleDrive.name`,
 		descriptionKey: `${ITEMS}.googleDrive.description`,
-		shortDescriptionKey: `${ITEMS}.googleDrive.shortDescription`,
 		icon: "/integration/google-drive.svg",
 		status: "unavailable",
 		kind: "connectable",
@@ -104,7 +103,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "onedrive",
 		nameKey: `${ITEMS}.oneDrive.name`,
 		descriptionKey: `${ITEMS}.oneDrive.description`,
-		shortDescriptionKey: `${ITEMS}.oneDrive.shortDescription`,
 		icon: "/integration/microsoft-onedrive.svg",
 		status: "unavailable",
 		kind: "connectable",
@@ -115,7 +113,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "dropbox",
 		nameKey: `${ITEMS}.dropbox.name`,
 		descriptionKey: `${ITEMS}.dropbox.description`,
-		shortDescriptionKey: `${ITEMS}.dropbox.shortDescription`,
 		icon: "/integration/dropbox.svg",
 		status: "unavailable",
 		kind: "connectable",
@@ -126,7 +123,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "box",
 		nameKey: `${ITEMS}.box.name`,
 		descriptionKey: `${ITEMS}.box.description`,
-		shortDescriptionKey: `${ITEMS}.box.shortDescription`,
 		icon: "/integration/box.svg",
 		status: "unavailable",
 		kind: "connectable",
@@ -137,7 +133,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "aws-s3",
 		nameKey: `${ITEMS}.awsS3.name`,
 		descriptionKey: `${ITEMS}.awsS3.description`,
-		shortDescriptionKey: `${ITEMS}.awsS3.shortDescription`,
 		icon: "/integration/aws-s3.svg",
 		status: "available",
 		kind: "connectable",
@@ -148,7 +143,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "azure",
 		nameKey: `${ITEMS}.azure.name`,
 		descriptionKey: `${ITEMS}.azure.description`,
-		shortDescriptionKey: `${ITEMS}.azure.shortDescription`,
 		icon: "/integration/azure.svg",
 		status: "available",
 		kind: "connectable",
@@ -159,7 +153,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "gcs",
 		nameKey: `${ITEMS}.gcs.name`,
 		descriptionKey: `${ITEMS}.gcs.description`,
-		shortDescriptionKey: `${ITEMS}.gcs.shortDescription`,
 		icon: "/integration/gcs.svg",
 		status: "available",
 		kind: "connectable",
@@ -171,7 +164,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "slack",
 		nameKey: `${ITEMS}.slack.name`,
 		descriptionKey: `${ITEMS}.slack.description`,
-		shortDescriptionKey: `${ITEMS}.slack.shortDescription`,
 		icon: "/integration/slack.svg",
 		status: "unavailable",
 		kind: "connectable",
@@ -182,7 +174,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "teams",
 		nameKey: `${ITEMS}.teams.name`,
 		descriptionKey: `${ITEMS}.teams.description`,
-		shortDescriptionKey: `${ITEMS}.teams.shortDescription`,
 		icon: "/integration/microsoft-teams.svg",
 		status: "unavailable",
 		kind: "connectable",
@@ -194,7 +185,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "chatgpt",
 		nameKey: `${ITEMS}.chatgpt.name`,
 		descriptionKey: `${ITEMS}.chatgpt.description`,
-		shortDescriptionKey: `${ITEMS}.chatgpt.shortDescription`,
 		icon: "/integration/openai.svg",
 		status: "available",
 		kind: "connectable",
@@ -205,7 +195,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "claude",
 		nameKey: `${ITEMS}.claude.name`,
 		descriptionKey: `${ITEMS}.claude.description`,
-		shortDescriptionKey: `${ITEMS}.claude.shortDescription`,
 		icon: "/integration/anthropic.svg",
 		status: "available",
 		kind: "connectable",
@@ -216,7 +205,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "ollama",
 		nameKey: `${ITEMS}.ollama.name`,
 		descriptionKey: `${ITEMS}.ollama.description`,
-		shortDescriptionKey: `${ITEMS}.ollama.shortDescription`,
 		icon: "/integration/ollama.svg",
 		status: "available",
 		kind: "connectable",
@@ -228,42 +216,36 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "zapier",
 		nameKey: `${ITEMS}.zapier.name`,
 		descriptionKey: `${ITEMS}.zapier.description`,
-		shortDescriptionKey: `${ITEMS}.zapier.shortDescription`,
 		icon: "/integration/zapier.svg",
 		// Not ready yet — hidden from the connectable list.
 		status: "unavailable",
 		kind: "recommendation",
 		category: "data-analytics",
 		tags: ["automation", "noCode", "developer"],
-		isExternal: true,
 		externalUrl: "https://zapier.com",
 	},
 	{
 		id: "make",
 		nameKey: `${ITEMS}.make.name`,
 		descriptionKey: `${ITEMS}.make.description`,
-		shortDescriptionKey: `${ITEMS}.make.shortDescription`,
 		icon: "/integration/make.svg",
 		// Not ready yet — hidden from the connectable list.
 		status: "unavailable",
 		kind: "recommendation",
 		category: "data-analytics",
 		tags: ["automation", "noCode"],
-		isExternal: true,
 		externalUrl: "https://www.make.com",
 	},
 	{
 		id: "n8n",
 		nameKey: `${ITEMS}.n8n.name`,
 		descriptionKey: `${ITEMS}.n8n.description`,
-		shortDescriptionKey: `${ITEMS}.n8n.shortDescription`,
 		icon: "/integration/n8n.svg",
 		// Not ready yet — hidden from the connectable list.
 		status: "unavailable",
 		kind: "recommendation",
 		category: "data-analytics",
 		tags: ["automation", "noCode", "developer"],
-		isExternal: true,
 		externalUrl: "https://n8n.io",
 	},
 	// Recommendations: SDKs
@@ -271,39 +253,36 @@ export const PROVIDERS: ExploreProvider[] = [
 		id: "javascript-sdk",
 		nameKey: `${ITEMS}.javascriptSdk.name`,
 		descriptionKey: `${ITEMS}.javascriptSdk.description`,
-		shortDescriptionKey: `${ITEMS}.javascriptSdk.shortDescription`,
 		icon: "/integration/javascript.svg",
 		status: "available",
 		kind: "recommendation",
 		category: "sdk",
 		tags: ["sdk", "developer"],
-		isExternal: true,
 		externalUrl: "https://www.npmjs.com/package/@nvisy/sdk",
+		packageName: "@nvisy/sdk",
 	},
 	{
 		id: "python-sdk",
 		nameKey: `${ITEMS}.pythonSdk.name`,
 		descriptionKey: `${ITEMS}.pythonSdk.description`,
-		shortDescriptionKey: `${ITEMS}.pythonSdk.shortDescription`,
 		icon: "/integration/python.svg",
 		status: "available",
 		kind: "recommendation",
 		category: "sdk",
 		tags: ["sdk", "developer"],
-		isExternal: true,
 		externalUrl: "https://pypi.org/project/nvisy-sdk/",
+		packageName: "nvisy-sdk",
 	},
 	{
 		id: "rust-sdk",
 		nameKey: `${ITEMS}.rustSdk.name`,
 		descriptionKey: `${ITEMS}.rustSdk.description`,
-		shortDescriptionKey: `${ITEMS}.rustSdk.shortDescription`,
 		icon: "/integration/rust.svg",
 		status: "available",
 		kind: "recommendation",
 		category: "sdk",
 		tags: ["sdk", "developer"],
-		isExternal: true,
 		externalUrl: "https://crates.io/crates/nvisy-sdk",
+		packageName: "nvisy-sdk",
 	},
 ];

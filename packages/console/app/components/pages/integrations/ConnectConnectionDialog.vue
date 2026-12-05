@@ -135,7 +135,7 @@ function cancel() {
     <!-- Credentials -->
     <section class="space-y-3">
       <h3
-        class="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+        class="text-xs font-medium text-muted-foreground"
       >
         {{ t("connections.dialogs.connect.sections.credentials") }}
       </h3>
@@ -149,13 +149,13 @@ function cancel() {
     <!-- Sync settings -->
         <section class="space-y-3">
           <h3
-            class="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+            class="text-xs font-medium text-muted-foreground"
           >
             {{ t("connections.dialogs.connect.sections.sync") }}
           </h3>
           <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
             <div class="space-y-1.5">
-              <Label class="text-sm font-normal">
+              <Label>
                 {{ t("connections.dialogs.connect.fields.syncMode") }}
               </Label>
               <Select v-model="syncMode">
@@ -174,7 +174,7 @@ function cancel() {
               </Select>
             </div>
             <div class="space-y-1.5">
-              <Label class="text-sm font-normal">
+              <Label>
                 {{ t("connections.dialogs.connect.fields.deletionPolicy") }}
               </Label>
               <Select v-model="deletionPolicy">
@@ -195,7 +195,7 @@ function cancel() {
               </Select>
             </div>
             <div class="space-y-1.5">
-              <Label class="text-sm font-normal">
+              <Label>
                 {{ t("connections.dialogs.connect.fields.rootPath") }}
               </Label>
               <Input
@@ -204,7 +204,7 @@ function cancel() {
               />
             </div>
             <div class="space-y-1.5">
-              <Label class="text-sm font-normal">
+              <Label>
                 {{ t("connections.dialogs.connect.fields.scheduleCron") }}
               </Label>
               <Input
@@ -220,11 +220,11 @@ function cancel() {
 
     <template #footer>
       <DialogFooter class="border-t border-border/60 p-6">
-        <Button variant="outline" @click="cancel">
+        <Button size="sm" variant="ghost" @click="cancel">
           {{ t("connections.dialogs.connect.cancel") }}
         </Button>
-        <Button :disabled="!isValid || isLoading" @click="submit">
-          <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+        <Button size="sm" :disabled="!isValid || isLoading" @click="submit">
+          <Loader2 v-if="isLoading" :size="14" class="animate-spin" />
           {{ t("connections.dialogs.connect.submit") }}
         </Button>
       </DialogFooter>

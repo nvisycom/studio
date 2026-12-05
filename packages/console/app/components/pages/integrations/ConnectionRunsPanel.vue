@@ -19,14 +19,10 @@ import {
 import { formatDuration } from "#console/utils/date";
 import { providerIcon } from "#console/utils/connections";
 import { Button } from "#console/components/ui/button";
-import { VirtualTable } from "#console/components/ui/virtual-table";
 import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "#console/components/ui/select";
+	FilterOptions,
+	VirtualTable,
+} from "#console/components/ui/virtual-table";
 import { toast } from "vue-sonner";
 
 /**
@@ -197,24 +193,14 @@ const columns = computed<VirtualColumn<WorkspaceConnectionSync>[]>(() => [
         @load-more="handleLoadMore"
       >
         <template #toolbar-filters>
-          <Select v-model="statusFilter">
-            <SelectTrigger class="h-8 w-[160px] text-sm">
-              <SelectValue :placeholder="t('connections.runs.status')" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all" class="text-sm font-normal">
-                {{ t("connections.runs.allStatus") }}
-              </SelectItem>
-              <SelectItem
-                v-for="s in SYNC_STATUSES"
-                :key="s"
-                :value="s"
-                class="text-sm font-normal"
-              >
-                {{ t(`connections.runs.syncStatus.${s}`) }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
+          <FilterOptions
+            v-model="statusFilter"
+            :label="t('connections.runs.status')"
+            :options="[
+              { value: 'all', label: t('connections.runs.allStatus') },
+              ...SYNC_STATUSES.map((s) => ({ value: s, label: t(`connections.runs.syncStatus.${s}`) })),
+            ]"
+          />
         </template>
         <!-- WorkspaceConnection + provider logo -->
         <template #cell-connection="{ row }">
