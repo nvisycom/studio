@@ -88,6 +88,7 @@ export function useAccount() {
 		// Query state
 		account: accountQuery.data,
 		isLoading: accountQuery.isLoading,
+		isPending: accountQuery.isPending,
 		error: accountQuery.error,
 		refresh: accountQuery.refresh,
 

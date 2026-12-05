@@ -23,7 +23,6 @@ useHead({ title: "Team" });
 
 definePageMeta({
 	pageCategory: "header.category.team",
-	hideCategory: true,
 });
 
 const { t } = useI18n();
@@ -338,9 +337,9 @@ function handleSortingChange(
 </script>
 
 <template>
-  <!-- Fixed-height page so the table fills and scrolls (like /documents). -->
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6 h-[calc(100vh-5.5rem)]">
-    <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 min-h-0">
+  <!-- Edge to edge in the content panel; the table fills and scrolls. -->
+  <div class="flex min-h-0 flex-1 flex-col">
+    <div class="flex min-h-0 w-full flex-1 flex-col">
       <!-- Inviting is an intentional action behind the button in the list
            header (opens the modal), rather than an always-open form. -->
       <InviteMembersModal

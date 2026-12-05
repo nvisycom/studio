@@ -4,11 +4,14 @@ import type { BreakdownRow } from "#console/components/pages/analytics/Analytics
 import AnalyticsBreakdown from "#console/components/pages/analytics/AnalyticsBreakdown.vue";
 import MetricBlock from "#console/components/pages/analytics/MetricBlock.vue";
 import TrendChart from "#console/components/pages/analytics/TrendChartLazy.vue";
-import { EmptyState } from "#console/components/shared";
+import { EmptyState, SectionHeader } from "#console/components/shared";
 import { Button } from "#console/components/ui/button";
 import { Skeleton } from "#console/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "#console/components/ui/tabs";
-import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
+import {
+	HeaderSocket,
+	HeaderTabs,
+	SectionTabs,
+} from "#console/components/layout/header";
 import {
 	ANALYTICS_RANGES,
 	type AnalyticsRange,
@@ -19,7 +22,6 @@ import {
 
 definePageMeta({
 	pageCategory: "header.category.analytics",
-	hideCategory: true,
 });
 
 const { t, locale } = useI18n();
@@ -219,33 +221,22 @@ const isLoadingFirst = computed(
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col p-4 pt-4 pb-6">
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-5">
+  <div class="flex flex-1 flex-col">
+    <div class="flex w-full flex-1 flex-col">
+      <!-- The section's tabs, and the range on the right: it drives the
+           metrics and the chart; breakdowns are all time. Nothing to range
+           over while the workspace is empty. -->
       <HeaderSocket>
-        <SectionTabs :tabs="sectionTabs.observability.value" />
+        <SectionTabs :tabs="sectionTabs.observability.value">
+          <template v-if="!isEmpty" #actions>
+            <HeaderTabs
+              v-model="range"
+              :label="t('analytics.range.label')"
+              :tabs="ANALYTICS_RANGES.map((r) => ({ value: r, label: t(`analytics.range.short.${r}`) }))"
+            />
+          </template>
+        </SectionTabs>
       </HeaderSocket>
-
-      <!-- Range: drives the metrics and the chart; breakdowns are all time.
-           Nothing to range over while the workspace is empty. -->
-      <div
-        v-if="!isEmpty"
-        class="flex flex-wrap items-center justify-between gap-3"
-      >
-        <p class="text-sm text-muted-foreground">
-          {{
-            t("analytics.range.comparison", {
-              range: t(`analytics.range.${range}`),
-            })
-          }}
-        </p>
-        <Tabs v-model="range">
-          <TabsList>
-            <TabsTrigger v-for="r in ANALYTICS_RANGES" :key="r" :value="r">
-              {{ t(`analytics.range.short.${r}`) }}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
 
       <!-- Unframed, like the tables' empty states across the app. -->
       <EmptyState
@@ -274,17 +265,21 @@ const isLoadingFirst = computed(
         <div
           v-if="trend.error.value && !trend.hasData.value"
           role="alert"
-          class="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+          class="m-4 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
         >
           <AlertTriangle :size="16" class="shrink-0" />
           {{ t("analytics.loadFailed") }}
         </div>
 
         <template v-else>
-          <!-- Metric blocks: pick one to chart it. -->
-          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <!-- Metrics as one strip: pick one to chart it. -->
+          <div
+            class="grid grid-cols-2 border-b border-border/60 lg:grid-cols-4 [&>*]:border-border/60 [&>*:not(:last-child)]:border-r"
+          >
             <template v-if="isLoadingFirst">
-              <Skeleton v-for="i in 4" :key="i" class="h-[92px] rounded-xl" />
+              <div v-for="i in 4" :key="i" class="px-5 py-4">
+                <Skeleton class="h-[60px]" />
+              </div>
             </template>
             <template v-else>
               <MetricBlock
@@ -313,18 +308,19 @@ const isLoadingFirst = computed(
           </div>
 
           <!-- The selected measure over the range. -->
-          <section class="rounded-xl border border-border/60 bg-card">
-            <header
-              class="flex items-baseline justify-between gap-3 border-b border-border/60 px-4 py-3"
-            >
-              <h3 class="text-sm font-medium text-foreground">
-                {{ measureLabel(measure) }}
-              </h3>
-              <span class="text-xs text-muted-foreground">
+          <section class="border-b border-border/60">
+            <SectionHeader :title="measureLabel(measure)">
+              <span class="truncate text-xs text-muted-foreground">
+                {{
+                  t("analytics.range.comparison", {
+                    range: t(`analytics.range.${range}`),
+                  })
+                }}
+                ·
                 {{ t(`analytics.chart.per.${trend.bucket.value}`) }}
               </span>
-            </header>
-            <div class="px-2 pt-3 pb-2">
+            </SectionHeader>
+            <div class="px-4 pt-4 pb-3">
               <Skeleton v-if="isLoadingFirst" class="h-[240px] w-full" />
               <div
                 v-else-if="!chartHasData"
@@ -346,7 +342,7 @@ const isLoadingFirst = computed(
 
         </template>
 
-        <div class="grid gap-3 md:grid-cols-2">
+        <div class="grid md:grid-cols-2 md:[&>*:first-child]:border-r md:[&>*:first-child]:border-border/60">
           <AnalyticsBreakdown
             :title="t('analytics.breakdowns.detectionsByStatus')"
             :caption="t('analytics.breakdowns.allTime')"

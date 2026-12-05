@@ -2,18 +2,14 @@
 import type { NotificationEvent } from "@nvisy/sdk/datatypes";
 import { Loader2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "#console/components/ui/card";
 import { Button } from "#console/components/ui/button";
+import {
+	SettingsRow,
+	SettingsSection,
+	SettingsPage,
+} from "#console/components/pages/settings";
 import { Switch } from "#console/components/ui/switch";
 import { Checkbox } from "#console/components/ui/checkbox";
-import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
 
 useHead({ title: "Notifications" });
 
@@ -58,16 +54,20 @@ async function toggleNative(enabled: boolean) {
 
 definePageMeta({
 	pageCategory: "header.category.settings",
-	hideCategory: true,
 });
 
 const { t } = useI18n();
-const sectionTabs = useSectionTabs();
 const { currentWorkspaceIsLocal: localWorkspace } = useWorkspaces();
+// The in-app channel's name: desktop notifications locally, the inbox on web.
+const appChannelLabel = computed(() =>
+	localWorkspace.value
+		? t("settings.notifications.channels.desktop.label")
+		: t("settings.notifications.events.headers.web"),
+);
 
 // Composable (seam-routed: server settings for a server workspace, on-device
 // prefs for a local one — the page is identical for both).
-const { settings, isLoading, updateSettingsAsync, isUpdating } =
+const { settings, isPending, updateSettingsAsync, isUpdating } =
 	useNotificationSettings();
 
 // Local form state
@@ -277,204 +277,145 @@ async function saveEventSettings() {
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6">
-    <div class="max-w-3xl mx-auto w-full">
-      <!-- Section tabs in the app-header socket. -->
-      <HeaderSocket>
-        <SectionTabs :tabs="sectionTabs.settings.value" />
-      </HeaderSocket>
+  <SettingsPage
+    :title="t('header.tabs.settings.notifications')"
+    :description="t('settings.notifications.pageDescription')"
+  >
 
+    <div class="flex flex-col gap-9">
       <!-- Native desktop notifications: a device-scoped channel that needs no
-           server, so it lives in its own card OUTSIDE the server-settings gate
-           below — it must work for a local workspace too. Desktop-only. -->
-      <Card v-if="isDesktop" class="rounded-xl border-border/50 mb-6">
-        <CardContent class="flex items-center justify-between gap-4">
-          <div class="space-y-1">
-            <p
-              class="text-xs font-medium tracking-wide uppercase text-muted-foreground"
-            >
-              {{ t("settings.notifications.channels.desktop.label") }}
-            </p>
-            <p class="text-sm text-foreground">
-              {{ t("settings.notifications.channels.desktop.toggle") }}
-            </p>
-            <p class="text-xs text-muted-foreground">
-              {{ t("settings.notifications.channels.desktop.description") }}
-            </p>
-          </div>
+           server, so it sits outside the server-settings gate below and works
+           for a local workspace too. Desktop-only. -->
+      <SettingsSection
+        v-if="isDesktop"
+        :title="t('settings.notifications.channels.desktop.label')"
+      >
+        <SettingsRow
+          for="notify-desktop"
+          :label="t('settings.notifications.channels.desktop.toggle')"
+          :description="t('settings.notifications.channels.desktop.description')"
+        >
           <Switch
+            id="notify-desktop"
             :model-value="nativeEnabled"
             :disabled="nativePending"
             @update:model-value="toggleNative"
           />
-        </CardContent>
-      </Card>
+        </SettingsRow>
+      </SettingsSection>
 
-      <!-- Loading State -->
-      <div v-if="isLoading" class="flex items-center justify-center py-12">
+      <div v-if="isPending" class="flex items-center justify-center py-12">
         <Loader2 :size="24" class="animate-spin text-muted-foreground" />
       </div>
 
-      <div v-else-if="settings" class="space-y-6">
-        <!-- Notification Channels (server-backed: web + email) — hidden for a
-             local workspace, whose only channel is the native one above. -->
-        <Card v-if="!localWorkspace" class="py-0 pt-6 rounded-xl border-border/50">
-          <CardHeader class="pb-4">
-            <CardTitle
-              class="text-xs font-medium tracking-wide uppercase text-muted-foreground"
-              >{{ t("settings.notifications.channels.title") }}</CardTitle
+      <template v-else-if="settings">
+        <!-- Channels (server-backed: web + email), hidden for a local
+             workspace, whose only channel is the native one above. -->
+        <SettingsSection
+          v-if="!localWorkspace"
+          :title="t('settings.notifications.channels.title')"
+          :description="t('settings.notifications.channels.description')"
+          :hint="t('settings.notifications.channels.footer')"
+        >
+          <SettingsRow
+            for="notify-web"
+            :label="t('settings.notifications.channels.web.label')"
+            :description="t('settings.notifications.channels.web.description')"
+          >
+            <Switch id="notify-web" :model-value="true" disabled />
+          </SettingsRow>
+          <SettingsRow
+            for="notify-email"
+            :label="t('settings.notifications.channels.email.label')"
+            :description="t('settings.notifications.channels.email.description')"
+          >
+            <Switch
+              id="notify-email"
+              :model-value="notifyViaEmail"
+              :disabled="isUpdating"
+              @update:model-value="toggleEmailNotifications"
+            />
+          </SettingsRow>
+        </SettingsSection>
+
+        <!-- Events: which events notify on which channel. A local workspace
+             has only the native channel, so one Desktop column; the server
+             shows Web and Email. -->
+        <SettingsSection
+          :title="t('settings.notifications.events.title')"
+          :description="t('settings.notifications.events.description')"
+          :hint="t('settings.notifications.events.footer')"
+        >
+          <template #action>
+            <Button
+              size="sm"
+              variant="outline"
+              :disabled="isUpdating || !hasEventChanges"
+              @click="saveEventSettings"
             >
-            <CardDescription class="text-sm">{{
-              t("settings.notifications.channels.description")
-            }}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div class="space-y-4">
-              <div class="flex items-center justify-between">
-                <div>
-                  <p class="text-sm font-medium text-foreground">
-                    {{ t("settings.notifications.channels.web.label") }}
-                  </p>
-                  <p class="text-xs text-muted-foreground">
-                    {{ t("settings.notifications.channels.web.description") }}
-                  </p>
-                </div>
-                <Switch :model-value="true" disabled />
+              <Loader2 v-if="isUpdating" :size="14" class="animate-spin" />
+              {{ t("common.save") }}
+            </Button>
+          </template>
+          <div v-for="category in visibleCategories" :key="category.id">
+            <div
+              class="flex h-9 items-center gap-4 bg-muted/40 px-4 text-[13px]"
+            >
+              <h3 class="flex-1 font-medium text-foreground">
+                {{ category.name }}
+              </h3>
+              <span class="w-14 text-center text-xs text-muted-foreground">
+                {{ appChannelLabel }}
+              </span>
+              <span
+                v-if="!localWorkspace"
+                class="w-14 text-center text-xs text-muted-foreground"
+              >
+                {{ t("settings.notifications.events.headers.email") }}
+              </span>
+            </div>
+            <div
+              v-for="item in category.events"
+              :key="item.event"
+              class="flex items-center gap-4 border-t border-border/60 px-4 py-3 text-[13px]"
+            >
+              <div class="min-w-0 flex-1">
+                <p class="text-foreground">{{ item.name }}</p>
+                <p class="mt-0.5 text-xs text-muted-foreground">
+                  {{ item.description }}
+                </p>
               </div>
-              <div class="flex items-center justify-between">
-                <div>
-                  <p class="text-sm font-medium text-foreground">
-                    {{ t("settings.notifications.channels.email.label") }}
-                  </p>
-                  <p class="text-xs text-muted-foreground">
-                    {{ t("settings.notifications.channels.email.description") }}
-                  </p>
-                </div>
-                <Switch
-                  :model-value="notifyViaEmail"
-                  :disabled="isUpdating"
-                  @update:model-value="toggleEmailNotifications"
+              <div class="flex w-14 justify-center">
+                <Checkbox
+                  :model-value="appEvents.includes(item.event)"
+                  :aria-label="`${item.name}: ${appChannelLabel}`"
+                  @update:model-value="
+                    (value: boolean | 'indeterminate') =>
+                      toggleEvent('app', item.event, value === true)
+                  "
+                />
+              </div>
+              <div v-if="!localWorkspace" class="flex w-14 justify-center">
+                <Checkbox
+                  :model-value="emailEvents.includes(item.event)"
+                  :disabled="!notifyViaEmail"
+                  :aria-label="`${item.name}: ${t('settings.notifications.events.headers.email')}`"
+                  @update:model-value="
+                    (value: boolean | 'indeterminate') =>
+                      toggleEvent('email', item.event, value === true)
+                  "
                 />
               </div>
             </div>
-          </CardContent>
-          <CardFooter
-            class="border-t border-border/50 pb-6 bg-muted/30 rounded-b-xl"
-          >
-            <p class="text-xs text-muted-foreground">
-              {{ t("settings.notifications.channels.footer") }}
-            </p>
-          </CardFooter>
-        </Card>
+          </div>
+        </SettingsSection>
+      </template>
 
-        <!-- Notification Events -->
-        <Card class="py-0 pt-6 rounded-xl border-border/50">
-          <CardHeader class="pb-4">
-            <CardTitle
-              class="text-xs font-medium tracking-wide uppercase text-muted-foreground"
-              >{{ t("settings.notifications.events.title") }}</CardTitle
-            >
-            <CardDescription class="text-sm">{{
-              t("settings.notifications.events.description")
-            }}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div class="space-y-6">
-              <div v-for="category in visibleCategories" :key="category.id">
-                <!-- Category Header. A local workspace has only the native
-                     channel, so it shows a single "Desktop" column; the server
-                     shows Web + Email. -->
-                <div
-                  class="flex items-center justify-between pb-2 border-b border-border/50"
-                >
-                  <h4 class="text-sm font-medium text-foreground">
-                    {{ category.name }}
-                  </h4>
-                  <div class="flex items-center gap-8">
-                    <span
-                      class="text-xs font-medium text-muted-foreground w-16 text-center"
-                    >
-                      {{ localWorkspace ? t("settings.notifications.channels.desktop.label") : t("settings.notifications.events.headers.web") }}
-                    </span>
-                    <span
-                      v-if="!localWorkspace"
-                      class="text-xs font-medium text-muted-foreground w-16 text-center"
-                    >
-                      {{ t("settings.notifications.events.headers.email") }}
-                    </span>
-                  </div>
-                </div>
-
-                <!-- Category Events -->
-                <div class="space-y-1 mt-2">
-                  <div
-                    v-for="item in category.events"
-                    :key="item.event"
-                    class="flex items-start justify-between py-2"
-                  >
-                    <div class="flex-1 pr-4">
-                      <p class="text-sm text-foreground">
-                        {{ item.name }}
-                      </p>
-                      <p class="text-xs text-muted-foreground mt-1">
-                        {{ item.description }}
-                      </p>
-                    </div>
-
-                    <div class="flex items-center gap-8">
-                      <!-- Web Checkbox -->
-                      <div class="w-16 flex justify-center">
-                        <Checkbox
-                          :model-value="appEvents.includes(item.event)"
-                          @update:model-value="
-                            (value: boolean | 'indeterminate') =>
-                              toggleEvent('app', item.event, value === true)
-                          "
-                        />
-                      </div>
-
-                      <!-- Email Checkbox (server only — a local workspace has no
-                           email channel). -->
-                      <div v-if="!localWorkspace" class="w-16 flex justify-center">
-                        <Checkbox
-                          :model-value="emailEvents.includes(item.event)"
-                          :disabled="!notifyViaEmail"
-                          @update:model-value="
-                            (value: boolean | 'indeterminate') =>
-                              toggleEvent('email', item.event, value === true)
-                          "
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-          <CardFooter
-            class="border-t border-border/50 pb-6 bg-muted/30 rounded-b-xl flex items-center justify-between"
-          >
-            <p class="text-xs text-muted-foreground">
-              {{ t("settings.notifications.events.footer") }}
-            </p>
-            <Button
-              size="sm"
-              @click="saveEventSettings"
-              :disabled="isUpdating || !hasEventChanges"
-            >
-              <Loader2 v-if="isUpdating" :size="16" class="mr-2 animate-spin" />
-              {{ t("common.save") }}
-            </Button>
-          </CardFooter>
-        </Card>
-      </div>
-
-      <!-- No settings state -->
       <div v-else class="flex items-center justify-center py-12">
         <p class="text-sm text-muted-foreground">
           {{ t("settings.notifications.noSettings") }}
         </p>
       </div>
     </div>
-  </div>
+  </SettingsPage>
 </template>

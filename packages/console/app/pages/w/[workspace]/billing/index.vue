@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { Check, Sparkles, Building2, ExternalLink } from "@lucide/vue";
+import { ArrowUpRight, Check } from "@lucide/vue";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "#console/components/ui/card";
+	SettingsPage,
+	SettingsRow,
+	SettingsSection,
+} from "#console/components/pages/settings";
 import { Button } from "#console/components/ui/button";
 import { Badge } from "#console/components/ui/badge";
 import { Switch } from "#console/components/ui/switch";
@@ -120,199 +117,113 @@ function selectPlan(planId: string) {
 		// TODO: Handle plan upgrade/downgrade
 	}
 }
-
-function toggleAddon(addonId: string) {
-	const addon = addons.value.find((a) => a.id === addonId);
-	if (addon) {
-		addon.enabled = !addon.enabled;
-		// TODO: Persist addon state
-	}
-}
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-6 p-4 pt-4 pb-6">
-    <div class="max-w-6xl mx-auto w-full">
-      <!-- Plans Section -->
-      <div class="mb-10">
-        <div class="mb-6">
-          <h2 class="text-sm font-medium text-foreground">
-            {{ t("billing.headings.plansTitle") }}
-          </h2>
-          <p class="text-xs text-muted-foreground">
-            {{ t("billing.headings.plansSubtitle") }}
-          </p>
-        </div>
-
-        <div class="grid gap-4 md:grid-cols-3">
-          <Card
+  <SettingsPage
+    :title="t('billing.title')"
+    :description="t('billing.headings.plansSubtitle')"
+    wide
+  >
+    <!-- Plans side by side in one box: each its name, price, what's in
+           it, and the way to it. -->
+      <section>
+        <h2 class="mb-2.5 text-[13px] font-medium text-foreground">
+          {{ t("billing.headings.plansTitle") }}
+        </h2>
+        <div
+          class="grid overflow-hidden rounded-lg border border-border/60 md:grid-cols-3 [&>*]:border-border/60 max-md:[&>*:not(:last-child)]:border-b md:[&>*:not(:last-child)]:border-r"
+        >
+          <div
             v-for="plan in plans"
             :key="plan.id"
-            class="relative flex flex-col border-border/50"
-            :class="[
-              plan.popular ? 'border-primary ring-1 ring-primary' : '',
-              currentPlan === plan.id ? 'bg-muted/30' : '',
-            ]"
+            class="flex flex-col p-4 text-[13px]"
+            :class="currentPlan === plan.id && 'bg-muted/30'"
           >
-            <!-- Popular badge -->
-            <Badge
-              v-if="plan.popular"
-              class="absolute -top-3 left-1/2 -translate-x-1/2"
-            >
-              <Sparkles :size="12" class="mr-1" />
-              {{ t("billing.badges.mostPopular") }}
-            </Badge>
-
-            <CardHeader class="pb-4">
-              <CardTitle class="text-sm font-medium">{{
-                t(plan.nameKey)
-              }}</CardTitle>
-              <CardDescription class="text-xs text-muted-foreground">{{
-                t(plan.descriptionKey)
-              }}</CardDescription>
-            </CardHeader>
-
-            <CardContent class="flex-1">
-              <!-- Price -->
-              <div class="mb-4">
-                <template v-if="plan.price !== null">
-                  <span class="text-2xl font-medium text-foreground">
-                    ${{ plan.price }}
-                  </span>
-                  <span class="text-sm text-muted-foreground">
-                    {{ t("billing.price.perMonth") }}
-                  </span>
-                </template>
-                <template v-else>
-                  <span class="text-lg font-medium text-foreground">
-                    {{ t("billing.price.custom") }}
-                  </span>
-                </template>
-              </div>
-
-              <!-- Features -->
-              <ul class="space-y-2">
-                <li
-                  v-for="featureKey in plan.featureKeys"
-                  :key="featureKey"
-                  class="flex items-start gap-2 text-sm"
-                >
-                  <Check :size="14" class="text-green-500 mt-0.5 shrink-0" />
-                  <span class="text-muted-foreground">{{ t(featureKey) }}</span>
-                </li>
-              </ul>
-            </CardContent>
-
-            <CardFooter>
-              <Button
-                class="w-full"
-                :variant="
-                  currentPlan === plan.id
-                    ? 'outline'
-                    : plan.popular
-                      ? 'default'
-                      : 'outline'
-                "
-                :disabled="currentPlan === plan.id"
-                @click="selectPlan(plan.id)"
+            <div class="flex items-center gap-2">
+              <span class="font-medium text-foreground">{{ t(plan.nameKey) }}</span>
+              <Badge v-if="currentPlan === plan.id">
+                {{ t("billing.cta.currentPlan") }}
+              </Badge>
+              <Badge v-else-if="plan.popular">
+                {{ t("billing.badges.mostPopular") }}
+              </Badge>
+            </div>
+            <p class="mt-0.5 text-muted-foreground">{{ t(plan.descriptionKey) }}</p>
+            <p class="mt-4 text-foreground">
+              <template v-if="plan.price !== null">
+                <span class="text-xl font-semibold tracking-tight">${{ plan.price }}</span>
+                <span class="ml-1 text-muted-foreground">{{ t("billing.price.perMonth") }}</span>
+              </template>
+              <span v-else class="text-xl font-semibold tracking-tight">
+                {{ t("billing.price.custom") }}
+              </span>
+            </p>
+            <ul class="mt-4 flex-1 space-y-1.5">
+              <li
+                v-for="featureKey in plan.featureKeys"
+                :key="featureKey"
+                class="flex items-start gap-2 text-muted-foreground"
               >
-                <template v-if="currentPlan === plan.id">
-                  <Check :size="16" class="mr-2" />
-                  {{ t("billing.cta.currentPlan") }}
-                </template>
-                <template v-else-if="plan.id === 'enterprise'">
-                  <Building2 :size="16" class="mr-2" />
-                  {{ t("billing.cta.contactSales") }}
-                </template>
-                <template v-else>
-                  {{ t(plan.ctaKey) }}
-                </template>
-              </Button>
-            </CardFooter>
-          </Card>
+                <Check :size="13" class="mt-0.5 shrink-0 text-muted-foreground/70" />
+                {{ t(featureKey) }}
+              </li>
+            </ul>
+            <Button
+              v-if="currentPlan !== plan.id"
+              class="mt-5 self-start"
+              size="sm"
+              :variant="plan.popular ? 'default' : 'outline'"
+              @click="selectPlan(plan.id)"
+            >
+              {{ t(plan.ctaKey) }}
+            </Button>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Add-ons Section -->
-      <div>
-        <div class="mb-6">
-          <h2 class="text-sm font-medium text-foreground">
-            {{ t("billing.headings.addonsTitle") }}
-          </h2>
-          <p class="text-xs text-muted-foreground">
-            {{ t("billing.headings.addonsSubtitle") }}
-          </p>
-        </div>
-
-        <div class="grid gap-4 md:grid-cols-3">
-          <Card
-            v-for="addon in addons"
-            :key="addon.id"
-            class="flex flex-col border-border/50"
-            :class="addon.enabled ? 'border-primary bg-primary/5' : ''"
-          >
-            <CardHeader class="pb-2">
-              <div class="flex items-center justify-between">
-                <CardTitle class="text-sm font-medium flex items-center gap-2">
-                  {{ t(addon.nameKey) }}
-                  <Badge v-if="addon.alpha" variant="secondary" class="text-xs">
-                    {{ t("billing.badges.alpha") }}
-                  </Badge>
-                </CardTitle>
-                <Switch
-                  :model-value="addon.enabled"
-                  @update:model-value="toggleAddon(addon.id)"
-                />
-              </div>
-              <CardDescription class="text-xs text-muted-foreground">
-                {{ t(addon.descriptionKey) }}
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent class="flex-1 pt-0 pb-3">
-              <div class="flex items-baseline gap-1">
-                <span class="text-xl font-medium text-foreground">
-                  ${{ addon.price }}
-                </span>
-                <span class="text-sm text-muted-foreground">
-                  {{ t("billing.price.perMonth") }}
-                </span>
-              </div>
-            </CardContent>
-
-            <CardFooter class="pt-0">
-              <div class="w-full">
-                <div class="border-t border-border/50 pt-3">
-                  <a
-                    :href="addon.docUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors"
-                  >
-                    {{ t(addon.docLabelKey) }}
-                    <ExternalLink :size="12" />
-                  </a>
-                </div>
-              </div>
-            </CardFooter>
-          </Card>
-        </div>
-      </div>
-
-      <!-- Footer note -->
-      <div class="mt-8 text-center">
-        <p class="text-xs text-muted-foreground">
+      <!-- Add-ons: one row each, its price and a switch. -->
+      <SettingsSection
+        :title="t('billing.headings.addonsTitle')"
+        :description="t('billing.headings.addonsSubtitle')"
+      >
+        <SettingsRow v-for="addon in addons" :key="addon.id">
+          <template #label>
+            {{ t(addon.nameKey) }}
+            <Badge v-if="addon.alpha" variant="secondary">
+              {{ t("billing.badges.alpha") }}
+            </Badge>
+          </template>
+          <template #description>
+            {{ t(addon.descriptionKey) }}
+            <a
+              :href="addon.docUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="ml-1 inline-flex items-center gap-0.5 text-xs hover:text-foreground"
+            >
+              {{ t(addon.docLabelKey) }}
+              <ArrowUpRight :size="12" aria-hidden="true" />
+            </a>
+          </template>
+          <span class="flex items-center gap-4">
+            <span class="text-muted-foreground tabular-nums">
+              ${{ addon.price }}{{ t("billing.price.perMonth") }}
+            </span>
+            <Switch v-model="addon.enabled" :aria-label="t(addon.nameKey)" />
+          </span>
+        </SettingsRow>
+        <template #hint>
           {{ t("billing.footer.stripeNote") }}
           <a
             href="https://nvisy.com/pricing"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-primary hover:underline"
+            class="text-foreground underline-offset-4 hover:underline"
           >
             {{ t("billing.footer.pricingLink") }}
           </a>
-        </p>
-      </div>
-    </div>
-  </div>
+        </template>
+      </SettingsSection>
+  </SettingsPage>
 </template>

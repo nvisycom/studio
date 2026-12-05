@@ -53,37 +53,5 @@ export function useSectionTabs() {
 		},
 	]);
 
-	const settings = computed<SectionTab[]>(() => [
-		{
-			value: "general",
-			label: t("header.tabs.settings.general"),
-			to: "/settings/general",
-		},
-		{
-			value: "data",
-			label: t("header.tabs.settings.data"),
-			to: "/settings/data",
-		},
-		{
-			value: "notifications",
-			label: t("header.tabs.settings.notifications"),
-			to: "/settings/notifications",
-		},
-	]);
-
-	// Account tabs live outside a workspace (paths are absolute).
-	const account = computed<SectionTab[]>(() => [
-		{
-			value: "general",
-			label: t("sidebar.profile"),
-			to: "/account/general",
-		},
-		{
-			value: "tokens",
-			label: t("sidebar.apiTokens"),
-			to: "/account/tokens",
-		},
-	]);
-
-	return { policies, integrations, settings, observability, account };
+	return { policies, integrations, observability };
 }

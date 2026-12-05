@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { Users, Shield, Clock, Check, XCircle, Loader2, X } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-	CardDescription,
-} from "#console/components/ui/card";
 import { EntityAvatar } from "#console/components/avatar";
 import type { InvitePreview, WorkspaceRole } from "@nvisy/sdk/datatypes";
 
@@ -119,155 +111,118 @@ function handleDecline() {
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col items-center justify-center p-4 min-h-full">
-    <div class="w-full max-w-xl">
-      <!-- Loading State -->
-      <Card v-if="isLoading" class="py-0 pt-6 rounded-xl border-border/50">
-        <CardContent class="flex flex-col items-center justify-center py-12">
-          <Loader2 :size="24" class="animate-spin text-muted-foreground mb-4" />
-          <p class="text-sm text-muted-foreground">
-            {{ t("invite.loading") }}
-          </p>
-        </CardContent>
-      </Card>
+  <div class="flex min-h-full flex-1 flex-col items-center justify-center p-6">
+    <div class="w-full max-w-md">
+      <div
+        v-if="isLoading"
+        class="flex flex-col items-center gap-3 py-12 text-sm text-muted-foreground"
+      >
+        <Loader2 :size="22" class="animate-spin" />
+        {{ t("invite.loading") }}
+      </div>
 
-      <!-- Error State -->
-      <Card
+      <div
         v-else-if="error"
-        class="py-0 pt-6 rounded-xl border-red-200 dark:border-red-900/50"
+        class="flex flex-col items-center py-12 text-center"
       >
-        <CardContent class="flex flex-col items-center justify-center py-12">
-          <XCircle class="size-10 text-red-500 mb-4" />
-          <h2 class="text-lg font-medium text-foreground mb-2">
-            {{ t("invite.error.title") }}
-          </h2>
-          <p class="text-sm text-muted-foreground text-center max-w-sm">
-            {{ t("invite.error.description") }}
-          </p>
-        </CardContent>
-      </Card>
+        <XCircle class="mb-4 size-9 text-red-500" />
+        <h1 class="text-xl font-medium tracking-tight text-foreground">
+          {{ t("invite.error.title") }}
+        </h1>
+        <p class="mt-2 max-w-sm text-sm text-muted-foreground">
+          {{ t("invite.error.description") }}
+        </p>
+      </div>
 
-      <!-- Expired State -->
-      <Card
+      <div
         v-else-if="isExpired"
-        class="py-0 pt-6 rounded-xl border-amber-200 dark:border-amber-900/50"
+        class="flex flex-col items-center py-12 text-center"
       >
-        <CardContent class="flex flex-col items-center justify-center py-12">
-          <Clock class="size-10 text-amber-500 mb-4" />
-          <h2 class="text-lg font-medium text-foreground mb-2">
-            {{ t("invite.expired") }}
-          </h2>
-          <p class="text-sm text-muted-foreground text-center max-w-sm">
-            {{ t("invite.expiredDescription") }}
-          </p>
-        </CardContent>
-      </Card>
+        <Clock class="mb-4 size-9 text-amber-500" />
+        <h1 class="text-xl font-medium tracking-tight text-foreground">
+          {{ t("invite.expired") }}
+        </h1>
+        <p class="mt-2 max-w-sm text-sm text-muted-foreground">
+          {{ t("invite.expiredDescription") }}
+        </p>
+      </div>
 
-      <!-- Preview Card -->
-      <Card v-else-if="preview" class="py-0 pt-6 rounded-xl border-border/50">
-        <CardHeader class="text-center pb-4">
-          <CardTitle class="text-2xl font-medium text-foreground">
+      <template v-else-if="preview">
+        <div class="mb-8 text-center">
+          <h1 class="text-xl font-medium tracking-tight text-foreground">
             {{ t("invite.title") }}
-          </CardTitle>
-          <CardDescription class="text-sm text-muted-foreground">
+          </h1>
+          <p class="mt-2 text-sm text-muted-foreground">
             {{ t("invite.subtitle") }}
-          </CardDescription>
-        </CardHeader>
+          </p>
+        </div>
 
-        <CardContent class="space-y-5">
-          <!-- Workspace Info -->
-          <div class="flex items-center gap-4">
-            <EntityAvatar :name="preview.displayName" size="lg" />
-            <div class="flex-1 min-w-0">
-              <h3 class="text-base font-medium text-foreground truncate">
+        <!-- The workspace, and the role the invite grants until it expires. -->
+        <div
+          class="divide-y divide-border/60 rounded-lg border border-border/60 text-[13px]"
+        >
+          <div class="flex items-center gap-3 px-4 py-3.5">
+            <EntityAvatar :name="preview.displayName" size="md" />
+            <div class="min-w-0 flex-1">
+              <p class="truncate font-medium text-foreground">
                 {{ preview.displayName }}
-              </h3>
+              </p>
               <p
                 v-if="preview.description"
-                class="text-sm text-muted-foreground mt-0.5 line-clamp-2"
+                class="mt-0.5 line-clamp-2 text-muted-foreground"
               >
                 {{ preview.description }}
               </p>
             </div>
           </div>
-
-          <!-- Role & Expiry Info -->
           <div
-            class="flex items-center justify-between text-sm text-muted-foreground"
+            class="flex items-center justify-between gap-3 px-4 py-3 text-muted-foreground"
           >
-            <div class="flex items-center gap-2">
-              <component
-                :is="getRoleIcon(preview.invitedRole)"
-                class="size-4"
-              />
-              <span
-                >{{ t("invite.yourRole") }}:
-                <span class="text-foreground">{{
-                  t(`members.roles.${preview.invitedRole}`)
-                }}</span></span
-              >
-            </div>
-            <div class="flex items-center gap-2">
+            <span class="flex items-center gap-2">
+              <component :is="getRoleIcon(preview.invitedRole)" class="size-4" />
+              {{ t("invite.yourRole") }}:
+              <span class="text-foreground">{{
+                t(`members.roles.${preview.invitedRole}`)
+              }}</span>
+            </span>
+            <span class="flex items-center gap-2">
               <Clock class="size-4" />
-              <span>{{ formatExpiryTime(preview.expiresAt) }}</span>
-            </div>
+              {{ formatExpiryTime(preview.expiresAt) }}
+            </span>
           </div>
+        </div>
 
-          <!-- Action Error -->
-          <div
-            v-if="actionError"
-            class="p-3 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-md"
-          >
-            {{ (actionError as any).message || t("invite.joinError") }}
-          </div>
-
-          <!-- Action Buttons -->
-          <div class="flex gap-3 pt-4">
-            <Button
-              class="flex-1 h-9"
-              :disabled="isProcessing"
-              @click="handleAccept"
-            >
-              <span
-                v-if="!isAccepting"
-                class="flex items-center justify-center gap-2"
-              >
-                <Check :size="16" />
-                {{ t("invite.accept") }}
-              </span>
-              <span v-else class="flex items-center justify-center gap-2">
-                <Loader2 :size="16" class="animate-spin" />
-                {{ t("invite.joining") }}
-              </span>
-            </Button>
-            <Button
-              variant="outline"
-              class="flex-1 h-9"
-              :disabled="isProcessing"
-              @click="handleDecline"
-            >
-              <span
-                v-if="!isDeclining"
-                class="flex items-center justify-center gap-2"
-              >
-                <X :size="16" />
-                {{ t("invite.decline") }}
-              </span>
-              <span v-else class="flex items-center justify-center gap-2">
-                <Loader2 :size="16" class="animate-spin" />
-              </span>
-            </Button>
-          </div>
-        </CardContent>
-
-        <CardFooter
-          class="border-t border-border/50 pb-6 bg-muted/30 rounded-b-xl"
+        <p
+          v-if="actionError"
+          role="alert"
+          class="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/50 dark:text-red-400"
         >
-          <p class="text-xs text-muted-foreground text-center w-full">
-            {{ t("invite.footer") }}
-          </p>
-        </CardFooter>
-      </Card>
+          {{ (actionError as any).message || t("invite.joinError") }}
+        </p>
+
+        <div class="mt-5 flex gap-2">
+          <Button class="h-9 flex-1" :disabled="isProcessing" @click="handleAccept">
+            <Loader2 v-if="isAccepting" :size="16" class="animate-spin" />
+            <Check v-else :size="16" />
+            {{ isAccepting ? t("invite.joining") : t("invite.accept") }}
+          </Button>
+          <Button
+            variant="outline"
+            class="h-9 flex-1"
+            :disabled="isProcessing"
+            @click="handleDecline"
+          >
+            <Loader2 v-if="isDeclining" :size="16" class="animate-spin" />
+            <template v-else>
+              <X :size="16" />
+              {{ t("invite.decline") }}
+            </template>
+          </Button>
+        </div>
+        <p class="mt-4 text-center text-xs text-muted-foreground">
+          {{ t("invite.footer") }}
+        </p>
+      </template>
     </div>
   </div>
 </template>

@@ -41,10 +41,10 @@ const retention = defineModel<RetentionForm>("retention", { required: true });
           v-model.number="retention[target].days"
           type="number"
           min="1"
-          class="h-9 w-20"
+          class="h-8 w-16 text-right text-[13px]"
         />
         <Select v-model="retention[target].mode">
-          <SelectTrigger class="h-9 w-[200px] shrink-0">
+          <SelectTrigger class="h-8 w-44 shrink-0 text-[13px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

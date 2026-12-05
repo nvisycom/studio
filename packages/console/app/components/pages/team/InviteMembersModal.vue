@@ -161,7 +161,7 @@ function copyLink(): void {
       <div class="min-w-0 space-y-5 py-4">
         <!-- Email chips -->
         <div>
-          <Label class="mb-2 text-sm font-medium text-foreground">
+          <Label class="mb-2">
             {{ t("members.modals.invite.emailsLabel") }}
           </Label>
           <div
@@ -208,7 +208,7 @@ function copyLink(): void {
         <!-- Shared role + expiry -->
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <Label class="mb-2 text-sm font-medium text-foreground">
+            <Label class="mb-2">
               {{ t("members.modals.invite.roleLabel") }}
             </Label>
             <Select v-model="role">
@@ -223,7 +223,7 @@ function copyLink(): void {
             </Select>
           </div>
           <div>
-            <Label class="mb-2 text-sm font-medium text-foreground">
+            <Label class="mb-2">
               {{ t("members.modals.invite.expiryLabel") }}
             </Label>
             <Select v-model="expiry">
@@ -309,13 +309,14 @@ function copyLink(): void {
         </span>
         <div class="flex gap-2">
           <Button
+            size="sm"
             variant="ghost"
             :disabled="isSending"
             @click="emit('update:open', false)"
           >
             {{ t("common.cancel") }}
           </Button>
-          <Button :disabled="!validEmails.length || isSending" @click="send">
+          <Button size="sm" :disabled="!validEmails.length || isSending" @click="send">
             <Loader2 v-if="isSending" :size="16" class="animate-spin" />
             <Send v-else :size="16" />
             {{ sendLabel }}
