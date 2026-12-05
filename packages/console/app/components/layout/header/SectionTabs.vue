@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { Component } from "vue";
-import { Tabs, TabsList, TabsTrigger } from "#console/components/ui/tabs";
+import { pillTabClass } from "./pillTab";
 
 /**
  * A section's navigation tabs, for the app-header socket. A page in the section
@@ -12,38 +11,22 @@ import { Tabs, TabsList, TabsTrigger } from "#console/components/ui/tabs";
  * optional `#actions` slot sits on the right for section-level controls.
  */
 export interface SectionTab {
-	/** Stable value (also the TabsTrigger value). */
+	/** Stable value, the tab's key. */
 	value: string;
 	label: string;
-	icon: Component;
 	/** Workspace-relative path this tab links to, e.g. "/settings/data". */
 	to: string;
 }
 
-const props = withDefaults(
-	defineProps<{
-		tabs: SectionTab[];
-		/**
-		 * Whether `to` paths are workspace-relative (prefixed with /w/{slug}).
-		 * Account settings live outside a workspace, so they pass `false`.
-		 */
-		workspaceScoped?: boolean;
-	}>(),
-	{ workspaceScoped: true },
-);
+const props = defineProps<{
+	tabs: SectionTab[];
+}>();
 
 const { wLink } = useWorkspaceLink();
 const route = useRoute();
 
-const linkTo = (to: string) => (props.workspaceScoped ? wLink(to) : to);
-
-// Path to match against: workspace-relative sub-path for scoped sections, the
-// raw path for account.
-const subPath = computed(() =>
-	props.workspaceScoped
-		? route.path.replace(/^\/w\/[^/]+/, "") || "/"
-		: route.path,
-);
+// The path within the workspace, to match each tab's `to` against.
+const subPath = computed(() => route.path.replace(/^\/w\/[^/]+/, "") || "/");
 
 // Active tab = the tab whose `to` is the longest prefix of the current path.
 const activeValue = computed(() => {
@@ -62,21 +45,17 @@ const activeValue = computed(() => {
 
 <template>
   <div class="flex w-full min-w-0 items-center justify-between gap-2">
-    <Tabs :model-value="activeValue">
-      <TabsList>
-        <TabsTrigger
-          v-for="tab in tabs"
-          :key="tab.value"
-          :value="tab.value"
-          as-child
-        >
-          <NuxtLink :to="linkTo(tab.to)" class="flex items-center gap-2">
-            <component :is="tab.icon" :size="16" />
-            {{ tab.label }}
-          </NuxtLink>
-        </TabsTrigger>
-      </TabsList>
-    </Tabs>
+    <nav class="flex min-w-0 gap-0.5 overflow-x-auto">
+      <NuxtLink
+        v-for="tab in tabs"
+        :key="tab.value"
+        :to="wLink(tab.to)"
+        :aria-current="tab.value === activeValue ? 'page' : undefined"
+        :class="pillTabClass(tab.value === activeValue)"
+      >
+        {{ tab.label }}
+      </NuxtLink>
+    </nav>
 
     <div class="flex shrink-0 items-center gap-2">
       <slot name="actions" />

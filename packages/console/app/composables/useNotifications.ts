@@ -5,19 +5,19 @@ import type { AccountNotification } from "@nvisy/sdk/datatypes";
 const STREAM_RETRY_MS = 5_000;
 
 /**
- * Account-global notifications (the header bell), backed by the SDK's
- * account-scoped `/notifications/` endpoints — not workspace-scoped.
+ * Account-global notifications (the inbox and its sidebar count), backed by the
+ * SDK's account-scoped `/notifications/` endpoints — not workspace-scoped.
  *
  * The unread count is driven by a Server-Sent Events stream
  * (`notifications.streamEvents`), which yields the current count immediately
  * then pushes every change as notifications arrive or are marked read — so the
  * badge updates in real time with no polling. The notification list itself is
- * still fetched lazily when the dropdown opens; opening also marks everything
- * read, which the stream reflects by pushing a fresh (lower) count.
+ * fetched when the inbox loads it; marking read is reflected by the stream
+ * pushing a fresh (lower) count.
  *
  * The stream and unread count are module-level singletons: there's one account,
- * one stream, one source of truth — so every caller (the bell, and the desktop
- * shell mirroring notifications natively) sees the same state without opening
+ * one stream, one source of truth — so every caller (the sidebar, the inbox,
+ * and the desktop shell mirroring notifications natively) sees the same state without opening
  * duplicate streams. When the count *rises*, a new notification arrived; we fetch
  * the newest and emit them to `onArrival` subscribers.
  */
@@ -147,14 +147,21 @@ export function useNotifications() {
 		onScopeDispose(() => arrivalHandlers.delete(handler));
 	}
 
-	// Fetched when the dropdown opens, so it isn't loaded on every page just to
-	// sit unopened behind the bell.
+	// Fetched when the inbox loads it, not on every page for the sidebar count.
 	const listQuery = useQuery({
 		key: () => ["notifications", "list"],
-		query: async () =>
-			(await requireClient().notifications.listNotifications()).items,
+		query: () => requireClient().notifications.listNotifications(),
 		enabled: false,
 	});
+	// Older pages, for the inbox, which scrolls past the first.
+	const {
+		items: notifications,
+		hasMore,
+		loadMore,
+		isLoadingMore,
+	} = useCursorPagination(listQuery.data, (after) =>
+		requireClient().notifications.listNotifications({ after }),
+	);
 
 	// Mark everything read; the count stream reports the resulting change, so the
 	// badge clears on its own. Kept resilient: a failed mark-read still leaves
@@ -163,21 +170,28 @@ export function useNotifications() {
 		mutation: () => requireClient().notifications.markAllRead(),
 	});
 
-	/**
-	 * Load the list for a freshly-opened dropdown and mark unread items read.
-	 * Fetch first (so the panel shows what was unread), then clear the badge.
-	 */
-	async function open() {
-		await listQuery.refresh();
-		if (unreadCount.value > 0) await markAllRead.mutateAsync();
+	/** Load the list without marking anything read (the inbox). */
+	function load() {
+		return listQuery.refresh();
+	}
+
+	/** Mark one notification read; the count stream updates the badge. */
+	function markRead(notificationId: string) {
+		return requireClient().notifications.markRead(notificationId);
 	}
 
 	return {
-		notifications: listQuery.data,
+		notifications,
+		hasMore,
+		loadMore,
+		isLoadingMore,
 		isLoading: listQuery.isLoading,
 		error: listQuery.error,
 		unreadCount: readonly(unreadCount),
 		onArrival,
-		open,
+		load,
+		markRead,
+		markAllRead: () => markAllRead.mutateAsync(),
+		isMarkingAllRead: markAllRead.isLoading,
 	};
 }

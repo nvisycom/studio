@@ -1,0 +1,188 @@
+<script setup lang="ts">
+import { CheckCheck, Inbox, Loader2 } from "@lucide/vue";
+import { HeaderSocket } from "#console/components/layout/header";
+import { Button } from "#console/components/ui/button";
+import { EmptyState, SectionHeader } from "#console/components/shared";
+
+/**
+ * The inbox: what happened that concerns you, newest first, grouped by day.
+ * A dot marks what's unread; opening a row marks it read, and the header can
+ * mark them all. Each row links to where it happened.
+ */
+const { t, locale } = useI18n();
+const { wLink } = useWorkspaceLink();
+
+// Notifications belong to the account on the server.
+useServerOnlyPage();
+useHead({ title: () => t("inbox.title") });
+definePageMeta({ pageCategory: "inbox.title" });
+
+const {
+	notifications,
+	isLoading,
+	load,
+	hasMore,
+	loadMore,
+	isLoadingMore,
+	unreadCount,
+	markRead,
+	markAllRead,
+	isMarkingAllRead,
+} = useNotifications();
+
+// Read here since the list was loaded, so a row loses its dot at once.
+const readHere = ref(new Set<string>());
+function onOpen(id: string, unread: boolean) {
+	if (!unread) return;
+	readHere.value = new Set(readHere.value).add(id);
+	markRead(id).catch(() => {});
+}
+async function readAll() {
+	await markAllRead();
+	readHere.value = new Set(notifications.value.map((n) => n.id));
+}
+
+// Older notifications load as the list nears its end.
+function onScroll(event: Event) {
+	const el = event.target as HTMLElement;
+	const nearEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 240;
+	if (nearEnd && hasMore.value && !isLoadingMore.value) loadMore();
+}
+onMounted(load);
+
+const timeFormat = computed(
+	() =>
+		new Intl.DateTimeFormat(locale.value, {
+			hour: "2-digit",
+			minute: "2-digit",
+		}),
+);
+const dayFormat = computed(
+	() =>
+		new Intl.DateTimeFormat(locale.value, {
+			weekday: "long",
+			day: "numeric",
+			month: "long",
+		}),
+);
+
+function dayLabel(date: Date): string {
+	const today = new Date();
+	const yesterday = new Date();
+	yesterday.setDate(today.getDate() - 1);
+	if (date.toDateString() === today.toDateString()) return t("inbox.today");
+	if (date.toDateString() === yesterday.toDateString())
+		return t("inbox.yesterday");
+	return dayFormat.value.format(date);
+}
+
+// The API carries a typed payload rather than copy, so resolve each one's
+// words and destination; one whose payload didn't decode is skipped.
+const days = computed(() => {
+	const groups = new Map<
+		string,
+		{
+			id: string;
+			title: string;
+			message: string;
+			at: Date;
+			unread: boolean;
+			to: string | null;
+		}[]
+	>();
+	for (const notification of notifications.value) {
+		if (!notification.payload) continue;
+		const { titleKey, messageKey, params, to } = notificationContent(
+			notification.payload,
+		);
+		const at = new Date(notification.createdAt);
+		const label = dayLabel(at);
+		const rows = groups.get(label) ?? [];
+		rows.push({
+			id: notification.id,
+			title: t(titleKey),
+			message: t(messageKey, params),
+			at,
+			unread: !notification.readAt && !readHere.value.has(notification.id),
+			to: to ? wLink(to) : null,
+		});
+		groups.set(label, rows);
+	}
+	return [...groups].map(([label, rows]) => ({ label, rows }));
+});
+
+const NuxtLink = resolveComponent("NuxtLink");
+</script>
+
+<template>
+  <div class="flex min-h-0 flex-1 flex-col">
+    <HeaderSocket end>
+      <Button
+        v-if="unreadCount > 0"
+        variant="ghost"
+        size="sm"
+        class="text-muted-foreground"
+        :disabled="isMarkingAllRead"
+        @click="readAll"
+      >
+        <CheckCheck :size="14" />
+        {{ t("inbox.markAllRead") }}
+      </Button>
+    </HeaderSocket>
+    <div
+      v-if="isLoading && !notifications.length"
+      class="flex flex-1 items-center justify-center text-muted-foreground"
+    >
+      <Loader2 :size="20" class="animate-spin" />
+    </div>
+
+    <EmptyState
+      v-else-if="!days.length"
+      class="flex-1"
+      :icon="Inbox"
+      :title="t('inbox.emptyTitle')"
+      :description="t('inbox.emptyDescription')"
+    />
+
+    <div v-else class="min-h-0 flex-1 overflow-y-auto" @scroll="onScroll">
+      <section v-for="day in days" :key="day.label" :aria-label="day.label">
+        <SectionHeader
+          :title="day.label"
+          class="sticky top-0 z-10 backdrop-blur-sm"
+        />
+        <ul class="divide-y divide-border/60 border-b border-border/60 text-[13px]">
+          <li v-for="row in day.rows" :key="row.id">
+            <component
+              :is="row.to ? NuxtLink : 'div'"
+              :to="row.to ?? undefined"
+              class="flex items-start gap-3 px-4 py-2.5"
+              :class="row.to && 'hover:bg-muted/50'"
+              @click="onOpen(row.id, row.unread)"
+            >
+              <span
+                class="mt-1.5 size-1.5 shrink-0 rounded-full"
+                :class="row.unread ? 'bg-signal' : 'bg-transparent'"
+                :aria-label="row.unread ? t('inbox.unread') : undefined"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate font-medium text-foreground">{{ row.title }}</span>
+                <span class="mt-0.5 line-clamp-2 block text-muted-foreground">
+                  {{ row.message }}
+                </span>
+              </span>
+              <time
+                :datetime="row.at.toISOString()"
+                class="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+              >
+                {{ timeFormat.format(row.at) }}
+              </time>
+            </component>
+          </li>
+        </ul>
+      </section>
+      <div v-if="isLoadingMore" class="flex justify-center py-4 text-muted-foreground">
+        <Loader2 :size="16" class="animate-spin" />
+      </div>
+    </div>
+  </div>
+</template>

@@ -42,7 +42,7 @@ defineShortcuts(shortcutConfig);
             </p>
           </CommandEmpty>
 
-          <!-- Quiet uppercase group headings do the visual separating, so no hard
+          <!-- Quiet group headings do the visual separating, so no hard
                rules between groups. -->
           <CommandGroup
             v-for="section in sections"

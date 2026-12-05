@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LucideIcon } from "@lucide/vue";
-import { ChevronRight } from "@lucide/vue";
+import { ChevronDown } from "@lucide/vue";
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -12,93 +12,83 @@ import {
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuItem,
-	SidebarMenuSub,
-	SidebarMenuSubButton,
-	SidebarMenuSubItem,
 } from "#console/components/ui/sidebar";
-
-interface NavSubItem {
-	title: string;
-	url: string;
-}
 
 interface NavItem {
 	title: string;
 	url: string;
 	icon?: LucideIcon;
-	isActive?: boolean;
-	items?: NavSubItem[];
+	disabled?: boolean;
+	/** A count shown at the row's end, e.g. reviews waiting on you. */
+	count?: number;
 }
 
+/**
+ * One labelled group of the sidebar. Its label folds the group away, and the
+ * item for the current page is highlighted. Without a label the items stand on
+ * their own, as the top of the sidebar does.
+ */
 const props = withDefaults(
 	defineProps<{
 		items: NavItem[];
 		label?: string;
+		/** The url of the item for the current page, if it is in this group. */
+		activeUrl?: string | null;
 		disabled?: boolean;
 	}>(),
 	{
-		label: "Platform",
+		label: undefined,
+		activeUrl: null,
 		disabled: false,
 	},
 );
+
+const open = ref(true);
 </script>
 
 <template>
-  <SidebarGroup :class="{ 'opacity-50': disabled }">
-    <SidebarGroupLabel v-if="label" class="uppercase">{{
-      label
-    }}</SidebarGroupLabel>
-    <SidebarMenu>
-      <Collapsible
-        v-for="item in items"
-        :key="item.title"
-        as-child
-        :default-open="item.isActive"
-        class="group/collapsible"
-      >
-        <SidebarMenuItem>
-          <CollapsibleTrigger v-if="item.items" as-child>
-            <SidebarMenuButton :tooltip="item.title" :disabled="disabled">
-              <component :is="item.icon" v-if="item.icon" />
-              <span>{{ item.title }}</span>
-              <ChevronRight
-                class="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
-              />
+  <Collapsible v-model:open="open" as-child>
+    <SidebarGroup class="py-0" :class="{ 'opacity-50': disabled }">
+      <CollapsibleTrigger v-if="label" as-child>
+        <SidebarGroupLabel
+          as="button"
+          class="mt-3 h-6 w-fit gap-1 text-xs tracking-normal text-sidebar-foreground/55 hover:text-sidebar-foreground/80"
+        >
+          {{ label }}
+          <ChevronDown
+            class="size-3! transition-transform duration-150"
+            :class="{ '-rotate-90': !open }"
+          />
+        </SidebarGroupLabel>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <SidebarMenu class="gap-px">
+          <SidebarMenuItem v-for="item in items" :key="item.url">
+            <SidebarMenuButton
+              size="sm"
+              class="text-[13px] font-normal [&>svg]:text-sidebar-foreground/55 data-[active=true]:font-medium data-[active=true]:[&>svg]:text-sidebar-foreground"
+              :is-active="!item.disabled && item.url === props.activeUrl"
+              :tooltip="item.disabled ? undefined : item.title"
+              as-child
+            >
+              <NuxtLink v-if="!item.disabled && !disabled" :to="item.url">
+                <component :is="item.icon" v-if="item.icon" />
+                <span>{{ item.title }}</span>
+                <span
+                  v-if="item.count"
+                  class="ml-auto text-xs font-normal tabular-nums text-sidebar-foreground/55 group-data-[collapsible=icon]:hidden"
+                >
+                  {{ item.count }}
+                </span>
+              </NuxtLink>
+              <span v-else class="cursor-not-allowed opacity-50">
+                <component :is="item.icon" v-if="item.icon" />
+                <span>{{ item.title }}</span>
+              </span>
             </SidebarMenuButton>
-          </CollapsibleTrigger>
-          <SidebarMenuButton
-            v-else
-            :tooltip="disabled ? undefined : item.title"
-            as-child
-          >
-            <NuxtLink v-if="!disabled" :to="item.url">
-              <component :is="item.icon" v-if="item.icon" />
-              <span>{{ item.title }}</span>
-            </NuxtLink>
-            <span v-else class="flex items-center gap-2 cursor-not-allowed">
-              <component :is="item.icon" v-if="item.icon" />
-              <span>{{ item.title }}</span>
-            </span>
-          </SidebarMenuButton>
-          <CollapsibleContent v-if="item.items">
-            <SidebarMenuSub>
-              <SidebarMenuSubItem
-                v-for="subItem in item.items"
-                :key="subItem.title"
-              >
-                <SidebarMenuSubButton as-child>
-                  <NuxtLink v-if="!disabled" :to="subItem.url">
-                    <span>{{ subItem.title }}</span>
-                  </NuxtLink>
-                  <span v-else class="cursor-not-allowed">
-                    {{ subItem.title }}
-                  </span>
-                </SidebarMenuSubButton>
-              </SidebarMenuSubItem>
-            </SidebarMenuSub>
-          </CollapsibleContent>
-        </SidebarMenuItem>
-      </Collapsible>
-    </SidebarMenu>
-  </SidebarGroup>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </CollapsibleContent>
+    </SidebarGroup>
+  </Collapsible>
 </template>

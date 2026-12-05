@@ -126,12 +126,26 @@ export function useNavigation() {
 						disabled: workspaceDisabled,
 					},
 					{
+						id: "detections",
+						title: t("sidebar.detections"),
+						url: wLink("/detections"),
+						icon: ScanSearch,
+						disabled: automationDisabled,
+					},
+					{
 						id: "reviews",
 						title: t("sidebar.reviews"),
 						url: wLink("/reviews"),
 						icon: ClipboardCheck,
 						shortcut: "R",
 						disabled: workspaceDisabled,
+					},
+					{
+						id: "policies",
+						title: t("sidebar.policies"),
+						url: wLink("/policies"),
+						icon: ShieldCheck,
+						disabled: automationDisabled,
 					},
 					{
 						id: "team",
@@ -156,13 +170,6 @@ export function useNavigation() {
 						disabled: automationDisabled,
 					},
 					{
-						id: "policies",
-						title: t("sidebar.policies"),
-						url: wLink("/policies"),
-						icon: ShieldCheck,
-						disabled: automationDisabled,
-					},
-					{
 						id: "webhooks",
 						title: t("sidebar.webhooks"),
 						url: wLink("/webhooks"),
@@ -175,13 +182,6 @@ export function useNavigation() {
 				id: "observability",
 				label: t("sidebar.observability"),
 				items: [
-					{
-						id: "detections",
-						title: t("sidebar.detections"),
-						url: wLink("/detections"),
-						icon: ScanSearch,
-						disabled: automationDisabled,
-					},
 					{
 						id: "analytics",
 						title: t("sidebar.analytics"),
