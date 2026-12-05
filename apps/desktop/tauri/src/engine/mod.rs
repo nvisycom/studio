@@ -7,11 +7,14 @@
 //! and each command drives one analyze / anonymize against it.
 
 use studio_elide::{
-    Audit, Document, DocumentContext, EditSet, KeyConfig, LocalEngine, Policy, RequestContext,
+    Audit, Document, DocumentContext, EditSet, KeyConfig, LocalEngine, Policy, Redaction,
+    RequestContext,
 };
 use tauri::State;
 
 use crate::documents::WorkspaceFolders;
+use crate::error::Result;
+use crate::files::read_bounded;
 
 /// A reference to a document on disk: the workspace it belongs to and the file's
 /// path within that workspace's bound folder. The engine resolves the folder from
@@ -30,6 +33,11 @@ pub struct DocRef {
 /// doesn't go through the drop/upload cap). 512 MiB is generous for the lawyer
 /// audience's documents while keeping a crafted input from running unbounded.
 const MAX_DETECT_BYTES: u64 = 512 * 1024 * 1024;
+
+/// Who an on-device redaction names as having made the review decisions and
+/// run it. Local mode has no signed-in account, so the app names itself, as an
+/// unattended service does.
+const LOCAL_ACTOR: &str = "Nvisy Desktop";
 
 /// The on-device engine, managed so every command shares one configured lineup.
 ///
@@ -52,32 +60,10 @@ impl Default for EngineState {
 ///
 /// The document already lives on disk in the folder, so the engine reads it
 /// itself rather than receiving the bytes over IPC — no multi-MB payload crosses
-/// the webview boundary in either direction. The size is checked against the
-/// cap before the read, so an oversized file is rejected without loading it.
-fn read_document(folders: &WorkspaceFolders, doc: &DocRef) -> Result<Vec<u8>, String> {
-    use std::io::Read;
-
+/// the webview boundary in either direction.
+fn read_document(folders: &WorkspaceFolders, doc: &DocRef) -> Result<Vec<u8>> {
     let resolved = folders.resolve_path(&doc.workspace_id, &doc.path)?;
-    // Open once and read through that handle, so the size check and the read see
-    // the same file — a folder workspace is open to other processes (sync
-    // clients, downloads), so a second path lookup could hit a grown or swapped
-    // file and bypass the cap. `take(cap + 1)` bounds the read regardless of what
-    // metadata reported.
-    let file = std::fs::File::open(&resolved).map_err(|err| err.to_string())?;
-    let size = file.metadata().map_err(|err| err.to_string())?.len();
-    if size > MAX_DETECT_BYTES {
-        return Err(format!(
-            "document is too large to process on-device ({size} bytes; limit {MAX_DETECT_BYTES})"
-        ));
-    }
-    let mut bytes = Vec::with_capacity(size as usize);
-    file.take(MAX_DETECT_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|err| err.to_string())?;
-    if bytes.len() as u64 > MAX_DETECT_BYTES {
-        return Err("document grew past the on-device limit while reading".to_owned());
-    }
-    Ok(bytes)
+    read_bounded(&resolved, Some(MAX_DETECT_BYTES))
 }
 
 /// Detect over one document on-device, returning the reviewable audit.
@@ -97,20 +83,17 @@ pub async fn detect(
     document: DocRef,
     policies: Vec<Policy>,
     context: Option<DocumentContext>,
-) -> Result<Audit, String> {
+) -> Result<Audit> {
     let bytes = read_document(&folders, &document)?;
     let name = file_name(&document.path);
-    let request = match context {
-        Some(context) => RequestContext::new().with_context(context),
-        None => RequestContext::new(),
-    };
+    let request = context.map_or_else(RequestContext::new, |context| {
+        RequestContext::new().with_context(context)
+    });
 
     let analyzed = engine
         .engine
         .analyze(Document::new(name, bytes), policies, request)
-        .await
-        .map_err(|err| err.to_string())?;
-
+        .await?;
     Ok(analyzed.audit)
 }
 
@@ -152,19 +135,22 @@ pub async fn redact(
     audit: serde_json::Value,
     edits: Option<EditSet>,
     key: Option<KeyConfig>,
-) -> Result<Redacted, String> {
+) -> Result<Redacted> {
     let bytes = read_document(&folders, &document)?;
     let name = file_name(&document.path);
-    let audit = engine
-        .engine
-        .deserialize_audit(audit)
-        .map_err(|err| err.to_string())?;
+    let audit = engine.engine.deserialize_audit(audit)?;
 
+    let redaction = Redaction {
+        policies,
+        audit,
+        edits,
+        key,
+        by: LOCAL_ACTOR.to_owned(),
+    };
     let redacted = engine
         .engine
-        .anonymize(Document::new(name, bytes), policies, audit, edits, key)
-        .await
-        .map_err(|err| err.to_string())?;
+        .anonymize(Document::new(name, bytes), redaction)
+        .await?;
 
     // Write the output beside the input (same relative directory), under the
     // engine's chosen name — the frontend reads it back for download/listing.
@@ -174,7 +160,7 @@ pub async fn redact(
         None => out_name.clone(),
     };
     let out_abs = folders.resolve_path(&document.workspace_id, &out_rel)?;
-    std::fs::write(&out_abs, redacted.bytes.as_ref()).map_err(|err| err.to_string())?;
+    std::fs::write(&out_abs, redacted.bytes.as_ref())?;
 
     Ok(Redacted {
         name: out_name,

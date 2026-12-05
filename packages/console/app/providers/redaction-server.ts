@@ -4,21 +4,13 @@ import type {
 	RedactionOutput,
 	RedactionProvider,
 } from "./redaction";
+import { redactedFileName } from "#console/utils/file";
 
 /*
  * The server-backed redaction provider: applies the reviewer's edits to a stored
  * detection and returns the output document's id. The studio downloads it via the
  * documents endpoint.
  */
-
-/** A download name for a redaction of `fileName`, e.g. `report.redacted.pdf` —
- *  the same `.redacted.` convention the on-device path uses. */
-function redactedName(fileName: string): string {
-	const dot = fileName.lastIndexOf(".");
-	return dot > 0
-		? `${fileName.slice(0, dot)}.redacted${fileName.slice(dot)}`
-		: `${fileName}.redacted`;
-}
 
 /** Build a server-backed redaction provider over an SDK client + workspace. */
 export function createServerRedactionProvider(
@@ -48,8 +40,10 @@ export function createServerRedactionProvider(
 				throw new Error("The redaction produced no output file.");
 			return {
 				kind: "server",
+				redactionId: result.id,
+				redactedAt: result.createdAt,
 				fileId: result.outputDocumentId,
-				fileName: redactedName(input.name),
+				fileName: redactedFileName(input.name),
 			};
 		},
 
@@ -66,10 +60,12 @@ export function createServerRedactionProvider(
 			if (!latest?.outputDocumentId) return null;
 			return {
 				kind: "server",
+				redactionId: latest.id,
+				redactedAt: latest.createdAt,
 				fileId: latest.outputDocumentId,
 				// Name after the source document so the download has a real name and
 				// extension — the output id is opaque and has neither.
-				fileName: sourceName ? redactedName(sourceName) : "redacted",
+				fileName: sourceName ? redactedFileName(sourceName) : "redacted",
 			};
 		},
 	};

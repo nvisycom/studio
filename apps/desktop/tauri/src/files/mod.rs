@@ -11,12 +11,16 @@ mod dialog;
 mod drop;
 pub mod watch;
 
+use std::io::Read;
+use std::path::Path;
+
 use tauri::{AppHandle, Runtime};
 
 pub use self::dialog::pick_folder;
 use self::dialog::{FileFilter, PickedFile};
 pub use self::drop::{DropLimit, on_window_event};
 use self::watch::WatchConfig;
+use crate::error::{Error, Result};
 
 /// Open a native file picker and return the chosen files' names and bytes. The
 /// frontend's file bridge wraps them back into `File`s for the upload pipeline.
@@ -25,7 +29,7 @@ use self::watch::WatchConfig;
 pub async fn open_files<R: Runtime>(
     app: AppHandle<R>,
     filters: Vec<FileFilter>,
-) -> Result<Vec<PickedFile>, String> {
+) -> Result<Vec<PickedFile>> {
     dialog::pick_open_files(&app, filters).await
 }
 
@@ -36,8 +40,8 @@ pub async fn save_file<R: Runtime>(
     app: AppHandle<R>,
     suggested_name: String,
     data: Vec<u8>,
-) -> Result<bool, String> {
-    dialog::write_save_file(&app, suggested_name, data).await
+) -> Result<bool> {
+    dialog::write_save_file(&app, &suggested_name, &data).await
 }
 
 /// Publish the workspace's effective upload cap so the Rust drop handler can
@@ -56,17 +60,19 @@ pub async fn set_watch_folder<R: Runtime>(
     app: AppHandle<R>,
     workspace_id: String,
     extensions: Vec<String>,
-) -> Result<Option<WatchConfig>, String> {
+) -> Result<Option<WatchConfig>> {
     let Some(folder) = dialog::pick_folder(&app).await? else {
         return Ok(None);
     };
-    let folder = folder.to_string_lossy().into_owned();
-    // Fresh pick: emit the backlog now — the frontend is authed and listening.
-    watch::set_folder(&app, folder.clone(), workspace_id.clone(), extensions, true)?;
-    Ok(Some(WatchConfig {
-        folder,
+    let config = WatchConfig {
+        folder: folder.to_string_lossy().into_owned(),
         workspace_id,
-    }))
+    };
+    let accepted = extensions.into_iter().collect();
+    watch::set_folder(&app, &config, &accepted)?;
+    // Fresh pick: emit the backlog now — the frontend is authed and listening.
+    watch::emit_backlog(&app, &config, &accepted);
+    Ok(Some(config))
 }
 
 /// Re-emit the watched folder's current backlog and re-arm the watcher with the
@@ -89,4 +95,37 @@ pub fn watch_folder<R: Runtime>(app: AppHandle<R>) -> Option<WatchConfig> {
 #[tauri::command]
 pub fn clear_watch_folder<R: Runtime>(app: AppHandle<R>) {
     watch::clear(&app);
+}
+
+/// Reads a whole file, refusing one larger than `limit` bytes (`None` for no
+/// limit).
+///
+/// The file is opened once and both checks go through that handle: its reported
+/// size first, so an oversized file is refused without loading it, then the read
+/// itself is bounded, since a file in a shared folder can grow in between.
+pub(crate) fn read_bounded(path: &Path, limit: Option<u64>) -> Result<Vec<u8>> {
+    let file = std::fs::File::open(path)?;
+    let too_large = |size, limit| Error::TooLarge {
+        path: path.to_owned(),
+        size,
+        limit,
+    };
+
+    let size = file.metadata()?.len();
+    if let Some(limit) = limit
+        && size > limit
+    {
+        return Err(too_large(size, limit));
+    }
+
+    let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or_default());
+    file.take(limit.map_or(u64::MAX, |limit| limit.saturating_add(1)))
+        .read_to_end(&mut bytes)?;
+    let read = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    if let Some(limit) = limit
+        && read > limit
+    {
+        return Err(too_large(read, limit));
+    }
+    Ok(bytes)
 }

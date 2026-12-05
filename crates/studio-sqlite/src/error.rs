@@ -5,10 +5,13 @@
 pub enum StoreError {
     /// The database could not be opened.
     #[error("could not open the store: {0}")]
-    Open(String),
+    Open(#[from] diesel::ConnectionError),
     /// A migration could not be applied.
     #[error("migration error: {0}")]
-    Migration(String),
+    Migration(#[source] Box<dyn std::error::Error + Send + Sync>),
+    /// The blocking task applying the migrations panicked or was cancelled.
+    #[error("migration task failed: {0}")]
+    MigrationTask(#[from] tokio::task::JoinError),
     /// A query or write failed.
     #[error(transparent)]
     Query(#[from] diesel::result::Error),

@@ -494,7 +494,7 @@ export function useStudioRedaction(target: RedactionTarget) {
 						: entity.modality === "audio"
 							? audio
 							: text;
-			bucket.push({ op: "suppress", id: entity.id });
+			bucket.push({ kind: "suppress", id: entity.id });
 		}
 		for (const a of addedTexts.value) {
 			// A DOCX add is a source-only `Marked` location (no decoded stream on the
@@ -503,7 +503,7 @@ export function useStudioRedaction(target: RedactionTarget) {
 			const location: TextLocation = a.source
 				? sourceLocation(a.source)
 				: inlineLocation(a.byteStart, a.byteEnd);
-			text.push({ op: "add", label: a.label, location });
+			text.push({ kind: "add", label: a.label, location });
 		}
 		for (const a of addedImages.value) {
 			// A drawn box is an image `add` located by its bounding box in the image's
@@ -514,7 +514,7 @@ export function useStudioRedaction(target: RedactionTarget) {
 					max: { x: a.box.maxX, y: a.box.maxY },
 				},
 			};
-			image.push({ op: "add", label: a.label, location });
+			image.push({ kind: "add", label: a.label, location });
 		}
 		// The API's TimeSpan is microseconds; the reviewer's spans are in seconds.
 		const audioLocation = (span: AddAudioSpan): AudioLocation => ({
@@ -526,14 +526,14 @@ export function useStudioRedaction(target: RedactionTarget) {
 		for (const a of addedAudios.value) {
 			// A selected span is an audio `add` located by its time span.
 			audio.push({
-				op: "add",
+				kind: "add",
 				label: a.label,
 				location: audioLocation(a.span),
 			});
 		}
 		for (const [id, span] of audioSpanOverrides.value) {
 			// A dragged edge on a *detected* entity is a `retag` correcting its location.
-			audio.push({ op: "retag", id, location: audioLocation(span) });
+			audio.push({ kind: "retag", id, location: audioLocation(span) });
 		}
 		const set: EditSet = {};
 		if (text.length) set.text = text;
@@ -609,8 +609,9 @@ export function useStudioRedaction(target: RedactionTarget) {
 				await saveBlob(new Blob([out.bytes as BlobPart]), out.fileName);
 			}
 		} catch (err) {
-			// On desktop the native save can fail after the panel closes (e.g. the
-			// target dir is unwritable); surface it instead of an unhandled reject.
+			// The server says why a download is refused (held for a review, replaced
+			// by another approved redaction, or no permission); on desktop the native
+			// save can fail too. Either way, surface the reason.
 			toast.error(t("studio.audit.downloadFailed"), {
 				description: getErrorMessage(err, t("common.errors.tryAgain")),
 			});
@@ -618,21 +619,27 @@ export function useStudioRedaction(target: RedactionTarget) {
 	}
 
 	// Whenever the target detection changes, reset edits + output and — for a
-	// detection that already has a redaction on the server — restore its output so
-	// the panel offers the download without re-running. Guarded against a detection
-	// that changes again mid-lookup.
+	// detection that already has a redaction — restore its output so the panel
+	// offers the download without re-running. Dropped if, mid-lookup, the
+	// detection changes, the reviewer edits, or a redaction starts.
 	watch(
 		detectionId,
 		async (id) => {
 			resetEdits();
 			resetRedaction();
 			if (!id) return;
+			const revision = editRevision;
 			try {
 				const restored = await requireRedactionProvider().findLatest(
 					id,
 					detectionFileName.value ?? undefined,
 				);
-				if (detectionId.value !== id) return;
+				if (
+					detectionId.value !== id ||
+					editRevision !== revision ||
+					redactPhase.value !== "idle"
+				)
+					return;
 				if (restored) {
 					output.value = restored;
 					redactPhase.value = "done";

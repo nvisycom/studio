@@ -4,6 +4,7 @@ import { until } from "@vueuse/core";
 import { NvisyApiError } from "@nvisy/sdk";
 import type { Nvisy } from "@nvisy/sdk";
 import type { WatchedFolder } from "#console/composables/documents/useWatchedFolder";
+import { sha256Hex } from "~/utils/hash";
 
 /**
  * Auto-upload files from the watched folder.
@@ -58,14 +59,6 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * is bad — worth waiting out. Anything else (or a non-API error) is not. */
 const isRetryable = (error: unknown) =>
 	error instanceof NvisyApiError && error.isRetryable();
-
-/** Lowercase hex SHA-256 of the bytes, matching the server's `fileHash` format. */
-async function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
-	const digest = await crypto.subtle.digest("SHA-256", bytes);
-	return Array.from(new Uint8Array(digest), (b) =>
-		b.toString(16).padStart(2, "0"),
-	).join("");
-}
 
 export default defineNuxtPlugin((nuxtApp) => {
 	if (!isTauri()) return;

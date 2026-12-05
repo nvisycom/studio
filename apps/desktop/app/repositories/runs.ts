@@ -1,4 +1,5 @@
 import type { Audit } from "@nvisy/sdk/datatypes";
+import type { LocalDocument } from "./documents";
 import {
 	parseBody,
 	type StoreRecord,
@@ -35,6 +36,19 @@ export interface LocalRun {
 	ranAt: string;
 	/** The detection result, kept so the run can be restored and redacted. */
 	audit: Audit;
+	/** The output this run's latest redaction wrote, once it has one. */
+	output?: RunOutput;
+}
+
+/**
+ * A redaction's output on disk. The file is the document's one redacted
+ * sibling, which a later redaction (from any run) or an edit in the folder
+ * replaces, so its digest says whether it is still this run's.
+ */
+export interface RunOutput {
+	path: string;
+	redactedAt: string;
+	sha256: string;
 }
 
 /** Parse a run's body (the audit is serialized within it). */
@@ -61,13 +75,44 @@ export async function getRun(id: string): Promise<LocalRun | null> {
 }
 
 /**
- * All runs in a workspace, newest-first — the detection-history list offline.
- *
- * The store lists `detections` newest-first and workspace-scoped already, so
- * this just maps each record's body back to a run. Unbounded at a single user's
- * scale (the store caps a page at 1000, the same bound restore-latest uses).
+ * All runs in a workspace, newest-first — the detection-history list offline,
+ * and where redaction outputs are found. The store lists `detections`
+ * newest-first and workspace-scoped, a page at a time; every page is read.
  */
 export async function listRuns(workspaceId: string): Promise<LocalRun[]> {
-	const page = await storeList("detections", { workspaceId, limit: 1000 });
-	return page.items.map(parseRun);
+	const runs: LocalRun[] = [];
+	let after: string | undefined;
+	do {
+		const page = await storeList("detections", { workspaceId, after });
+		runs.push(...page.items.map(parseRun));
+		after = page.nextCursor;
+	} while (after);
+	return runs;
+}
+
+/** A run whose redacted output is still on disk, with that file's record. */
+export interface CurrentOutput {
+	run: LocalRun;
+	output: RunOutput;
+	file: LocalDocument;
+}
+
+/**
+ * The runs whose redacted output is still the file they wrote. Every run of a
+ * document writes the same file beside it, so a run's output stands only while
+ * that file's record has the digest the run saved; `records` should come
+ * straight from a folder scan, so the comparison is against the file as it is.
+ */
+export async function currentOutputs(
+	workspaceId: string,
+	records: LocalDocument[],
+): Promise<CurrentOutput[]> {
+	const byPath = new Map(records.map((d) => [d.path, d]));
+	return (await listRuns(workspaceId)).flatMap((run) => {
+		const output = run.output;
+		const file = output && byPath.get(output.path);
+		return output && file?.hash === output.sha256
+			? [{ run, output, file }]
+			: [];
+	});
 }

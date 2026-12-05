@@ -1,11 +1,28 @@
 //! The on-device redaction engine.
 
-use elide_pipeline::Engine;
-use elide_pipeline::provider::{Deployment, Provider};
+use elide_runtime::elide::schema::Schema;
+use elide_runtime::provider::{Deployment, Provider};
+use elide_runtime::{AnonymizeRequest, Engine};
 
 use crate::{
     Analyzed, Audit, Document, EditSet, Error, ErrorKind, KeyConfig, Policy, RequestContext, Result,
 };
+
+/// What one [`LocalEngine::anonymize`] applies to a document.
+pub struct Redaction {
+    /// The policies to redact under, in precedence order: the same set the
+    /// detection ran with, unless a change is intended.
+    pub policies: Vec<Policy>,
+    /// The audit a prior [`analyze`](LocalEngine::analyze) produced.
+    pub audit: Audit,
+    /// The reviewer's decisions (keep / suppress / add / retag), if any.
+    pub edits: Option<EditSet>,
+    /// The secret for keyed operators (HMAC, AES), when a policy uses one.
+    pub key: Option<KeyConfig>,
+    /// Who made the decisions and ran the redaction, as the audit trail and
+    /// certificate record it. Must not be blank.
+    pub by: String,
+}
 
 /// The on-device redaction engine.
 ///
@@ -33,17 +50,20 @@ impl LocalEngine {
     /// Reads an [`Audit`] back from its serialized form.
     ///
     /// An audit is `Serialize` but not `Deserialize`: its report tags entity
-    /// groups by modality name, so rebuilding one needs this engine's codec
-    /// registry. The frontend sends a detection's audit back (with any reviewer
-    /// edits) as JSON for redaction; this turns it back into an [`Audit`] the
-    /// same engine can apply.
+    /// groups by modality name, so it is read back through elide's schema
+    /// registry of every built-in modality. The frontend sends a detection's
+    /// audit back as JSON for redaction; this turns it back into an [`Audit`]
+    /// the engine can apply. Its digest isn't checked: the audit never leaves
+    /// this machine, and redaction still refuses a document other than the one
+    /// analyzed.
     ///
     /// # Errors
     ///
     /// - A [`MalformedInput`](ErrorKind::MalformedInput) error if the value is
-    ///   not a well-formed serialized audit.
+    ///   not a well-formed serialized audit, or an entity's trail does not
+    ///   verify.
     pub fn deserialize_audit(&self, audit: serde_json::Value) -> Result<Audit> {
-        self.engine.deserialize_audit(audit)
+        Schema::builtin().read_unchecked(audit)
     }
 
     /// Detects over one document, returning the reviewable [`Analyzed`] result.
@@ -68,53 +88,48 @@ impl LocalEngine {
         .await
     }
 
-    /// Applies an [`Audit`] to one document, returning the redacted bytes as a
-    /// new [`Document`].
+    /// Redacts one document as `redaction` describes, returning the redacted
+    /// bytes as a new [`Document`].
     ///
-    /// `audit` is the [`Analyzed::audit`] a prior [`analyze`](Self::analyze)
-    /// produced. `edits` are the reviewer's decisions (keep / suppress / add /
-    /// retag) to fold into the audit's report before redacting — validated and
-    /// applied here, as the server does, so a reviewer is never told a decision
-    /// took effect when the document says otherwise. `key` supplies the secret
-    /// for keyed operators (HMAC, AES) when a policy uses one; pass `None`
-    /// otherwise.
+    /// The reviewer's edits are folded into the audit's report first, as the
+    /// server does, so a reviewer is never told a decision took effect when the
+    /// document says otherwise.
     ///
     /// Runs on a blocking thread; see the crate docs for why.
     ///
     /// # Errors
     ///
     /// - A [`MalformedInput`](ErrorKind::MalformedInput) error if an edit does
-    ///   not validate against the audit's report (it names an entity the report
-    ///   does not carry, contradicts itself, or targets the wrong modality).
+    ///   not apply to the audit's report (it names an entity the report does
+    ///   not carry, contradicts itself, or targets the wrong modality).
     /// - A [`Processing`](ErrorKind::Processing) error if the blocking task
     ///   panics or is cancelled.
     /// - Any error [`Engine::anonymize`] itself produces (an audit that
-    ///   describes no analyzed document, an undecodable document, a keyed
-    ///   operator with no key).
+    ///   describes no analyzed document, a document other than the one
+    ///   analyzed, a keyed operator with no key, a blank `by`).
     pub async fn anonymize(
         &self,
         document: Document,
-        policies: Vec<Policy>,
-        mut audit: Audit,
-        edits: Option<EditSet>,
-        key: Option<KeyConfig>,
+        mut redaction: Redaction,
     ) -> Result<Document> {
-        // Fold reviewer edits into the report before redacting, exactly as the
-        // server does. `validate` catches a contradictory or out-of-report edit
-        // up front; `apply` can still fail when an edit lands against the wrong
-        // modality.
-        if let Some(edits) = edits {
+        // `apply` checks every edit before recording any, so a set that cannot
+        // land in full lands not at all.
+        if let Some(edits) = redaction.edits.take() {
             edits
-                .validate(&audit.report)
-                .map_err(|err| Error::new(ErrorKind::MalformedInput, err))?;
-            edits
-                .apply(&mut audit.report)
+                .apply(&mut redaction.audit.report, &redaction.by)
                 .map_err(|err| Error::new(ErrorKind::MalformedInput, err))?;
         }
+
         self.on_blocking(move |engine| async move {
-            engine
-                .anonymize(document, &policies, &mut audit, key.as_ref())
-                .await
+            let request = AnonymizeRequest {
+                policies: &redaction.policies,
+                key: redaction.key.as_ref(),
+                by: &redaction.by,
+            };
+            let anonymized = engine
+                .anonymize(document, redaction.audit, &request)
+                .await?;
+            Ok(anonymized.document)
         })
         .await
     }

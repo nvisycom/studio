@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { FileText, Loader2 } from "@lucide/vue";
+import { FileText, FileX, Loader2 } from "@lucide/vue";
+import { EmptyState } from "#console/components/shared";
 import EntityDetailPopover from "../entities/EntityDetailPopover.vue";
 import { rendererFor } from "./renderers";
 import type { AudioTranscriptState } from "./AudioView.vue";
@@ -220,14 +221,14 @@ const scrollEl = ref<HTMLElement | null>(null);
 
 // Locate the on-screen chip for an entity. The previews mark it two ways: most
 // (code, CSV, PDF) set `data-entity`, while the DOCX overlay (SuperDoc decoration
-// spans) carries a `docx-eid-<id>` class instead. Query both so every view
-// anchors. A DOCX run can hold several ids (overlapping entities); the class
-// selector matches any of them.
+// spans) carries a `docx-eid-<id>` class instead. Overlapping entities share one
+// chip, which lists every id it covers: the code view in `data-entities`, a DOCX
+// run as one class per id. Query all of them so every entity anchors.
 function findChip(id: string): HTMLElement | null {
 	const escaped = CSS.escape(id);
 	return (
 		rootEl.value?.querySelector<HTMLElement>(
-			`[data-entity="${escaped}"], .docx-eid-${escaped}`,
+			`[data-entity="${escaped}"], [data-entities~="${escaped}"], .docx-eid-${escaped}`,
 		) ?? null
 	);
 }
@@ -363,25 +364,18 @@ watch(
       <!-- Single error overlay, driven by the active view's `error` phase. -->
       <div
         v-else-if="viewError"
-        class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 px-6 text-center bg-background"
+        class="absolute inset-0 z-20 bg-background px-6"
       >
-        <FileText :size="32" class="text-muted-foreground opacity-40" />
-        <p class="text-sm text-muted-foreground">{{ viewError }}</p>
+        <EmptyState :icon="FileX" :title="viewError" />
       </div>
 
       <!-- No file selected state -->
-      <div
+      <EmptyState
         v-if="!isLoading && !contentUrl"
-        class="h-full flex items-center justify-center"
-      >
-        <div class="text-center text-muted-foreground">
-          <FileText :size="64" class="mx-auto mb-4 opacity-20" />
-          <p class="text-sm font-normal">{{ t("studio.preview.emptyTitle") }}</p>
-          <p class="text-xs mt-2">
-            {{ t("studio.preview.emptyDescription") }}
-          </p>
-        </div>
-      </div>
+        :icon="FileText"
+        :title="t('studio.preview.emptyTitle')"
+        :description="t('studio.preview.emptyDescription')"
+      />
 
       <!-- The active file's preview: the registry resolves its renderer by the
            file's real extension and this dispatches to that renderer's lazily
@@ -411,18 +405,12 @@ watch(
       </div>
 
       <!-- Unsupported file type: a file whose extension no renderer handles. -->
-      <div
+      <EmptyState
         v-else-if="!isLoading && contentUrl"
-        class="h-full flex items-center justify-center"
-      >
-        <div class="text-center text-muted-foreground">
-          <FileText :size="64" class="mx-auto mb-4 opacity-20" />
-          <p class="text-sm font-normal">{{ displayName }}</p>
-          <p class="text-xs mt-2">
-            {{ t("studio.preview.unsupported") }}
-          </p>
-        </div>
-      </div>
+        :icon="FileX"
+        :title="displayName"
+        :description="t('studio.preview.unsupported')"
+      />
     </div>
   </div>
 </template>

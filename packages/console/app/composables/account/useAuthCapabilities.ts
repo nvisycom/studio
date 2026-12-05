@@ -35,7 +35,8 @@ export function useAuthCapabilities() {
 	return {
 		methods,
 		oidcProviders,
-		isLoading: capabilitiesQuery.isLoading,
+		/** Whether the methods aren't known yet: no answer (or error) so far. */
+		isPending: capabilitiesQuery.isPending,
 		error: capabilitiesQuery.error,
 	};
 }

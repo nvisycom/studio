@@ -45,8 +45,6 @@ interface Emits {
 		expiry: InviteExpiration,
 	): void;
 	(e: "generate-link", role: WorkspaceRole, expiry: InviteExpiration): void;
-	/** The parent performs the copy and reports whether it succeeded. */
-	(e: "copy-link", onResult: (ok: boolean) => void): void;
 }
 
 const props = defineProps<Props>();
@@ -58,7 +56,7 @@ const role = ref<WorkspaceRole>("editor");
 const expiry = ref<InviteExpiration>("in7Days");
 const draft = ref(""); // the in-progress email being typed
 const emails = ref<string[]>([]);
-const copied = ref(false);
+const { copied, copy } = useCopyToClipboard();
 
 const roleOptions: WorkspaceRole[] = ["owner", "admin", "editor", "reviewer"];
 const expiryOptions: InviteExpiration[] = ["in24Hours", "in7Days", "in30Days"];
@@ -146,16 +144,7 @@ function generateLink(): void {
 }
 
 function copyLink(): void {
-	if (!props.generatedLink) return;
-	// Show the success check only once the parent confirms the copy succeeded —
-	// the clipboard write can fail, and we shouldn't contradict the error toast.
-	emit("copy-link", (ok) => {
-		if (!ok) return;
-		copied.value = true;
-		setTimeout(() => {
-			copied.value = false;
-		}, 2000);
-	});
+	if (props.generatedLink) copy(props.generatedLink);
 }
 </script>
 
@@ -299,7 +288,7 @@ function copyLink(): void {
               :aria-label="t('members.table.actions.copyLink')"
               @click="copyLink"
             >
-              <Check v-if="copied" :size="15" class="text-green-600" />
+              <Check v-if="copied" :size="15" class="text-emerald-500" />
               <Copy v-else :size="15" />
             </Button>
           </div>

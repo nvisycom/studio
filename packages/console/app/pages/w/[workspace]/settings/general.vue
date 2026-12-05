@@ -64,7 +64,7 @@ const avatarSrc = computed(
 const workspaceName = ref("");
 const workspaceDescription = ref("");
 
-const copiedWorkspaceId = ref(false);
+const { copied: copiedWorkspaceId, copy } = useCopyToClipboard();
 
 // Dialog state
 const isLeaveDialogOpen = ref(false);
@@ -102,19 +102,8 @@ const hasInfoChanges = computed(() => {
 });
 
 // Functions
-async function copyWorkspaceId() {
-	if (!currentWorkspaceSlug.value) return;
-	try {
-		await navigator.clipboard.writeText(currentWorkspaceSlug.value);
-	} catch (err) {
-		toast.error(getErrorMessage(err, t("common.errors.tryAgain")));
-		return;
-	}
-	copiedWorkspaceId.value = true;
-	toast.success(t("settings.workspace.messages.idCopied"));
-	setTimeout(() => {
-		copiedWorkspaceId.value = false;
-	}, 2000);
+function copyWorkspaceId() {
+	if (currentWorkspaceSlug.value) copy(currentWorkspaceSlug.value);
 }
 
 async function saveWorkspaceInfo() {

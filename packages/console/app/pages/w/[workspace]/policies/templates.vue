@@ -64,10 +64,10 @@ type GdprTreatment = Extract<
 type GdprScope = NonNullable<
 	Extract<PolicyTemplate, { kind: "gdpr_article9" }>["scope"]
 >;
-type PciPart = Extract<PolicyTemplate, { kind: "pci_dss" }>["part"]["part"];
+type PciPart = Extract<PolicyTemplate, { kind: "pci_dss" }>["part"]["kind"];
 type PciRender = Extract<
 	Extract<PolicyTemplate, { kind: "pci_dss" }>["part"],
-	{ part: "pan_render" }
+	{ kind: "pan_render" }
 >["render"];
 
 // A policy template offered in the gallery: its kind and display category.
@@ -172,8 +172,8 @@ function buildTemplate(kind: TemplateKind): PolicyTemplate {
 				kind,
 				part:
 					pciPart.value === "pan_render"
-						? { part: "pan_render", render: pciRender.value }
-						: { part: "sav_erase" },
+						? { kind: "pan_render", render: pciRender.value }
+						: { kind: "sav_erase" },
 			};
 		case "ccpa":
 			return { kind };

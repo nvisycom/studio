@@ -12,21 +12,21 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::Duration;
 
-use notify::{EventKind, RecursiveMode};
+use notify::{EventKind, RecommendedWatcher, RecursiveMode};
 use notify_debouncer_full::{DebounceEventResult, Debouncer, RecommendedCache, new_debouncer};
-use serde::Serialize;
-use serde_json::json;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
-use super::dialog::{PickedFile, read_file};
+use super::dialog::read_file;
+use crate::error::{Error, Result};
 use crate::store;
 
 /// The persisted watched-folder configuration: the folder to watch and the
 /// workspace its files auto-upload to.
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WatchConfig {
     pub folder: String,
@@ -39,24 +39,17 @@ const WATCH_KEY: &str = "watch_folder";
 /// The watched-folder config, or `None` when no folder is watched (or the store
 /// can't be read).
 ///
-/// A config from before the `workspaceSlug` → `workspaceId` change stored a
-/// handle, which can't be used as the id the upload path now needs and can't be
-/// resolved here (no API client). Such a config is discarded — the stale key is
-/// deleted so it's a one-time clean forget, not a silent no-op every boot — and
-/// the user re-picks the folder, which persists it in the new shape.
+/// A stored value that doesn't parse as a [`WatchConfig`] is deleted, so it is
+/// forgotten once rather than skipped on every boot; the user re-picks the
+/// folder.
 fn stored_config<R: Runtime>(app: &AppHandle<R>) -> Option<WatchConfig> {
     let store = store::open(app)?;
     let value = store.get(WATCH_KEY)?;
-    let folder = value.get("folder")?.as_str()?.to_owned();
-    let Some(workspace_id) = value.get("workspaceId").and_then(|v| v.as_str()) else {
-        // Legacy (handle-based) or malformed config: drop it.
-        store.delete(WATCH_KEY);
-        return None;
-    };
-    Some(WatchConfig {
-        folder,
-        workspace_id: workspace_id.to_owned(),
-    })
+    serde_json::from_value(value)
+        .inspect_err(|_| {
+            store.delete(WATCH_KEY);
+        })
+        .ok()
 }
 
 /// Persist (or clear) the watched-folder config.
@@ -64,14 +57,13 @@ fn store_config<R: Runtime>(app: &AppHandle<R>, config: Option<&WatchConfig>) {
     let Some(store) = store::open(app) else {
         return;
     };
-    match config {
-        Some(c) => store.set(
-            WATCH_KEY,
-            json!({ "folder": c.folder, "workspaceId": c.workspace_id }),
-        ),
-        None => {
-            store.delete(WATCH_KEY);
-        }
+    let Some(config) = config else {
+        store.delete(WATCH_KEY);
+        return;
+    };
+    match serde_json::to_value(config) {
+        Ok(value) => store.set(WATCH_KEY, value),
+        Err(error) => log::warn!("failed to persist the watched folder: {error}"),
     }
 }
 
@@ -82,15 +74,10 @@ pub const FOLDER_FILE_EVENT: &str = "folder-file";
 /// several create/modify events) is handled once, after it settles.
 const DEBOUNCE: Duration = Duration::from_millis(750);
 
-/// The active watcher plus the config it was started with. Held in app state so
-/// setting a new folder replaces the previous watcher (dropping it stops it).
+/// The active watcher, held in app state so setting a new folder replaces the
+/// previous one. Dropping a watcher stops it.
 #[derive(Default)]
-pub struct WatchState(Mutex<Option<Active>>);
-
-struct Active {
-    // Kept alive to keep watching; dropping it stops the watch.
-    _debouncer: Debouncer<notify::RecommendedWatcher, RecommendedCache>,
-}
+pub struct WatchState(Mutex<Option<Debouncer<RecommendedWatcher, RecommendedCache>>>);
 
 /// A file surfaced from the watched folder, sent to the frontend to upload.
 #[derive(Clone, Serialize)]
@@ -103,29 +90,29 @@ struct FolderFile {
     workspace_id: String,
 }
 
-/// Start (or restart) watching `folder`, binding auto-uploads to `workspace_id`
-/// and accepting only files whose extension is in `extensions` (lower-case, no
-/// dot). Persists the config and watches for new arrivals; when `emit_backlog_now`
-/// is set, also emits the existing backlog (a fresh pick, where the frontend is
-/// ready to receive it). Returns an error if the folder can't be watched.
+/// Start (or restart) watching `config.folder`, binding auto-uploads to
+/// `config.workspace_id` and accepting only files whose extension is in
+/// `accepted` (lower-case, no dot; empty accepts all). Persists the config and
+/// watches for new arrivals; the existing backlog is the caller's to emit, via
+/// [`emit_backlog`], once the frontend is ready to receive it.
+///
+/// # Errors
+///
+/// When the folder isn't a folder or can't be watched.
 pub fn set_folder<R: Runtime>(
     app: &AppHandle<R>,
-    folder: String,
-    workspace_id: String,
-    extensions: Vec<String>,
-    emit_backlog_now: bool,
-) -> Result<(), String> {
-    let path = PathBuf::from(&folder);
+    config: &WatchConfig,
+    accepted: &HashSet<String>,
+) -> Result<()> {
+    let path = PathBuf::from(&config.folder);
     if !path.is_dir() {
-        return Err(format!("not a folder: {folder}"));
+        return Err(Error::NotAFolder(path));
     }
-    let accepted: HashSet<String> = extensions.into_iter().collect();
 
     // Watcher callback: on any create/modify, read the newly-present supported
-    // files under the changed paths and emit them. Clones move into the closure,
-    // leaving `workspace_id` for the config/backlog below.
+    // files under the changed paths and emit them.
     let handle = app.clone();
-    let callback_workspace_id = workspace_id.clone();
+    let workspace_id = config.workspace_id.clone();
     let exts = accepted.clone();
     let mut debouncer = new_debouncer(DEBOUNCE, None, move |result: DebounceEventResult| {
         let events = match result {
@@ -142,32 +129,18 @@ pub fn set_folder<R: Runtime>(
                 continue;
             }
             for path in &event.paths {
-                emit_file(&handle, path, &callback_workspace_id, &exts);
+                emit_file(&handle, path, &workspace_id, &exts);
             }
         }
-    })
-    .map_err(|error| format!("failed to start watcher: {error}"))?;
-
-    debouncer
-        .watch(&path, RecursiveMode::Recursive)
-        .map_err(|error| format!("failed to watch folder: {error}"))?;
+    })?;
+    debouncer.watch(&path, RecursiveMode::Recursive)?;
 
     // Replace any previous watcher (dropping it stops it) and persist the config.
-    *state(app).0.lock().map_err(lock_err)? = Some(Active {
-        _debouncer: debouncer,
-    });
-    let config = WatchConfig {
-        folder,
-        workspace_id: workspace_id.clone(),
-    };
-    store_config(app, Some(&config));
-
-    // Emit the existing backlog so a freshly-set folder catches up. (On a fresh
-    // pick the frontend is already authed to receive+upload these; the restore
-    // path skips this and lets the frontend `scan` once it's ready — see below.)
-    if emit_backlog_now {
-        emit_backlog(app, &path, &workspace_id, &accepted);
-    }
+    *state(app)
+        .0
+        .lock()
+        .map_err(|_| Error::Poisoned("watch state"))? = Some(debouncer);
+    store_config(app, Some(config));
     Ok(())
 }
 
@@ -194,20 +167,13 @@ pub fn scan<R: Runtime>(app: &AppHandle<R>, extensions: Vec<String>) {
     let Some(config) = stored_config(app) else {
         return;
     };
-    let path = PathBuf::from(&config.folder);
-    let accepted: HashSet<String> = extensions.into_iter().collect();
+    let accepted = extensions.into_iter().collect();
     // Re-arm the watcher with the allowlist so future arrivals filter too (the
     // boot-time `restore` armed it with none, since the frontend wasn't ready).
-    if let Err(error) = set_folder(
-        app,
-        config.folder,
-        config.workspace_id.clone(),
-        accepted.iter().cloned().collect(),
-        false,
-    ) {
+    if let Err(error) = set_folder(app, &config, &accepted) {
         log::warn!("failed to re-arm watched folder on scan: {error}");
     }
-    emit_backlog(app, &path, &config.workspace_id, &accepted);
+    emit_backlog(app, &config, &accepted);
 }
 
 /// On startup, the watched folder is left *disarmed*: the persisted config is
@@ -236,19 +202,14 @@ fn emit_file<R: Runtime>(
     if !path.is_file() || !is_accepted(path, accepted) {
         return;
     }
-    // Apply the same effective upload cap as native drops: a cheap metadata
-    // pre-check, plus the bounded read below, so an oversized file is never read
-    // into memory or emitted just for the server to reject it (and a file that
-    // grows after the metadata check still can't exceed the cap).
+    // Apply the same effective upload cap as native drops, so an oversized file
+    // is never read into memory or emitted just for the server to reject it.
     let max_bytes = app.state::<super::drop::DropLimit>().get();
-    if !super::dialog::within_limit(path, max_bytes) {
-        return;
-    }
     match read_file(path, max_bytes) {
-        Ok(PickedFile { name, data }) => {
+        Ok(picked) => {
             let file = FolderFile {
-                name,
-                data,
+                name: picked.name,
+                data: picked.data,
                 workspace_id: workspace_id.to_owned(),
             };
             if let Err(error) = app.emit(FOLDER_FILE_EVENT, file) {
@@ -263,13 +224,13 @@ fn emit_file<R: Runtime>(
 /// subfolders (matching the recursive watch). Traversal is iterative (an
 /// explicit stack, not recursion) so a deep tree can't overflow the call stack,
 /// and symlinked directories are skipped so a symlink cycle can't loop forever.
-fn emit_backlog<R: Runtime>(
+pub fn emit_backlog<R: Runtime>(
     app: &AppHandle<R>,
-    folder: &Path,
-    workspace_id: &str,
+    config: &WatchConfig,
     accepted: &HashSet<String>,
 ) {
-    let mut dirs = vec![folder.to_path_buf()];
+    let workspace_id = config.workspace_id.as_str();
+    let mut dirs = vec![PathBuf::from(&config.folder)];
     while let Some(dir) = dirs.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
@@ -296,14 +257,9 @@ fn is_accepted(path: &Path, accepted: &HashSet<String>) -> bool {
     }
     path.extension()
         .and_then(|ext| ext.to_str())
-        .map(|ext| accepted.contains(&ext.to_ascii_lowercase()))
-        .unwrap_or(false)
+        .is_some_and(|ext| accepted.contains(&ext.to_ascii_lowercase()))
 }
 
 fn state<R: Runtime>(app: &AppHandle<R>) -> tauri::State<'_, WatchState> {
     app.state::<WatchState>()
-}
-
-fn lock_err<T>(_: PoisonError<T>) -> String {
-    "watch state lock poisoned".to_owned()
 }

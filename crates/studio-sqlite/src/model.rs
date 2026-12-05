@@ -50,13 +50,15 @@ pub struct Page {
 }
 
 /// The default page size when a caller doesn't ask for one.
-pub(crate) const DEFAULT_LIMIT: i64 = 100;
+pub(crate) const DEFAULT_LIMIT: u16 = 100;
 /// The largest page the store will return, whatever a caller asks for.
-pub(crate) const MAX_LIMIT: i64 = 1000;
+pub(crate) const MAX_LIMIT: u16 = 1000;
 
 /// The effective page size for a query (defaulted and capped).
-pub(crate) fn page_limit(limit: Option<i64>) -> i64 {
-    limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT)
+pub(crate) fn page_limit(limit: Option<i64>) -> u16 {
+    limit.map_or(DEFAULT_LIMIT, |limit| {
+        u16::try_from(limit.clamp(1, i64::from(MAX_LIMIT))).unwrap_or(MAX_LIMIT)
+    })
 }
 
 /// A keyset cursor: the `(updated_at, id)` of the last row on a page.

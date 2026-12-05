@@ -1,4 +1,4 @@
-import type { FileProviders, FileServiceProvider } from "@nvisy/sdk/datatypes";
+import type { FileServiceProvider } from "@nvisy/sdk/datatypes";
 
 /**
  * Cloud file-service providers connected over OAuth (Google Drive, Dropbox,
@@ -8,22 +8,6 @@ import type { FileProviders, FileServiceProvider } from "@nvisy/sdk/datatypes";
  * through a credential form. Derived from the SDK's `FileServiceProvider` type.
  */
 export type FileProvider = FileServiceProvider;
-
-/**
- * Maps an OAuth file-service provider to its key on the catalog's
- * {@link FileProviders} flags object. The SDK provider tags are snake_case
- * (`google_drive`) while the catalog flags are camelCase (`googleDrive`), so
- * this bridges the two without an unsafe cast.
- */
-export const FILE_PROVIDER_CATALOG_KEY: Record<
-	FileProvider,
-	keyof FileProviders
-> = {
-	google_drive: "googleDrive",
-	dropbox: "dropbox",
-	one_drive: "oneDrive",
-	box: "box",
-};
 
 /**
  * Maps an explore-page card id to the OAuth file-service provider it connects.

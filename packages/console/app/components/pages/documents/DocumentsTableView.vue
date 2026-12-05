@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import type { WorkspaceDocument as NvisyDocument } from "@nvisy/sdk/datatypes";
+import type {
+	DocumentStage,
+	WorkspaceDocument as NvisyDocument,
+	WorkspaceDocumentSummary,
+} from "@nvisy/sdk/datatypes";
 import type { Selection } from "#console/composables/useSelection";
 import type { VirtualColumn } from "#console/components/ui/virtual-table";
 import { VirtualTable } from "#console/components/ui/virtual-table";
@@ -8,7 +12,7 @@ import { truncate, personLabel } from "#console/utils/naming";
 const { resolveAvatarUrl } = useAvatarUrl();
 
 interface Props {
-	documents: NvisyDocument[];
+	documents: WorkspaceDocumentSummary[];
 	selection: Selection;
 	loading?: boolean;
 }
@@ -17,6 +21,7 @@ interface Emits {
 	(e: "view", documentId: string): void;
 	(e: "edit", document: NvisyDocument): void;
 	(e: "download", document: NvisyDocument): void;
+	(e: "download-redacted", document: NvisyDocument): void;
 	(e: "delete", document: NvisyDocument): void;
 	(e: "export", document: NvisyDocument): void;
 	(e: "assign", document: NvisyDocument): void;
@@ -37,6 +42,7 @@ const { documentActions } = useDocumentActions(props.selection, {
 	view: (id) => emit("view", id),
 	edit: (f) => emit("edit", f),
 	download: (f) => emit("download", f),
+	downloadRedacted: (f) => emit("download-redacted", f),
 	delete: (f) => emit("delete", f),
 	exportDocument: (f) => emit("export", f),
 	assign: (f) => emit("assign", f),
@@ -61,11 +67,48 @@ const KIND_RING: Record<NvisyDocument["kind"], string> = {
 	redacted: "ring-1 ring-amber-400/60 dark:ring-amber-500/50",
 };
 
-const columns = computed<VirtualColumn<NvisyDocument>[]>(() => [
+// Where an original stands in its workflow, as a coloured dot beside its name:
+// grey until it has findings, amber while it needs someone, indigo once
+// redacted, emerald once a review approved it, red when detection failed.
+const STAGE_DOT: Record<DocumentStage, string> = {
+	uploaded: "bg-muted-foreground/40",
+	detecting: "bg-muted-foreground/40 animate-pulse",
+	failed: "bg-red-500",
+	detected: "bg-amber-500",
+	in_review: "bg-amber-500",
+	redacted: "bg-indigo-500 dark:bg-indigo-400",
+	approved: "bg-emerald-500",
+};
+
+// Where a document stands. A local original has no stage, but one with a
+// redaction on disk reads as redacted.
+function stageOf(
+	document: WorkspaceDocumentSummary,
+): DocumentStage | undefined {
+	return document.stage ?? (document.hasRedaction ? "redacted" : undefined);
+}
+
+const columns = computed<VirtualColumn<WorkspaceDocumentSummary>[]>(() => [
 	{
 		key: "name",
 		header: t("documents.table.headers.name"),
 		cell: () => ({ type: "custom" }),
+	},
+	{
+		key: "stage",
+		header: t("documents.table.headers.stage"),
+		width: "150px",
+		cell: () => ({ type: "custom" }),
+	},
+	{
+		key: "findings",
+		header: t("documents.table.headers.findings"),
+		width: "100px",
+		cell: (f) => ({
+			type: "text",
+			value: f.latestDetection?.findingCount?.toString() ?? "—",
+			muted: true,
+		}),
 	},
 	{
 		key: "uploadedBy",
@@ -145,6 +188,19 @@ const kindTitle = (document: NvisyDocument) =>
           {{ truncate(row.displayName, 40) }}
         </span>
       </div>
+    </template>
+    <template #cell-stage="{ row }">
+      <span
+        v-if="stageOf(row)"
+        class="flex items-center gap-2 text-sm text-muted-foreground"
+      >
+        <span
+          class="size-2 shrink-0 rounded-full"
+          :class="STAGE_DOT[stageOf(row)!]"
+          aria-hidden="true"
+        />
+        {{ t(`documents.stage.${stageOf(row)}`) }}
+      </span>
     </template>
     <template v-if="$slots.toolbar" #toolbar><slot name="toolbar" /></template>
     <template v-if="$slots['toolbar-search']" #toolbar-search><slot name="toolbar-search" /></template>

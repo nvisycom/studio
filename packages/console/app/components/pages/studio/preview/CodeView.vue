@@ -59,12 +59,16 @@ const KIND_CLASS: Record<TokenKind, string> = {
             v-if="seg.entity"
             type="button"
             :data-entity="seg.entity.id"
+            :data-entities="seg.entityIds.join(' ')"
             :data-category="seg.entity.category ?? undefined"
             :data-suppressed="seg.entity.suppressed || undefined"
             :data-start="seg.start"
             :title="seg.entity.label"
             class="chip"
-            :class="{ 'chip--active': activeEntityId === seg.entity.id }"
+            :class="{
+              'chip--active':
+                !!activeEntityId && seg.entityIds.includes(activeEntityId),
+            }"
             @click="$emit('focus-entity', seg.entity.id)"
           >{{ seg.text }}</button><span
             v-else-if="seg.kind"

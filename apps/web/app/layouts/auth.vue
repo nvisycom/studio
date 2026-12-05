@@ -1,100 +1,90 @@
 <script setup lang="ts">
 import ThemeToggle from "#console/components/layout/footer/ThemeToggle.vue";
 import LanguageSwitcher from "#console/components/layout/footer/LanguageSwitcher.vue";
-import { NvisyWordmark } from "#console/components/brand";
-import AuroraGlow from "@/components/auth/AuroraGlow.vue";
+import { NvisyLogo } from "#console/components/brand";
 
+/*
+ * The sign-in surfaces: one narrow column on a plain ground, the brand mark
+ * above it, and nothing competing with the form. The mark's dots arrive in
+ * sequence once on load (the dissolve, played forward); every other element is
+ * still. A page with more to show than a form (certificate verification) sets
+ * `authWide` in its page meta for a wider column.
+ */
 const { t } = useI18n();
+const route = useRoute();
+
+const LINKS = [
+	{ key: "privacy", href: "https://nvisy.com/legal/privacy-policy" },
+	{ key: "terms", href: "https://nvisy.com/legal/terms-of-service" },
+	{ key: "docs", href: "https://docs.nvisy.com" },
+] as const;
 </script>
 
 <template>
-  <div class="min-h-screen bg-background lg:grid lg:grid-cols-2">
-    <!-- Left: the auth form -->
-    <div class="relative flex min-h-screen flex-col lg:min-h-0">
-      <!-- Header -->
-      <header class="flex items-center justify-between px-6 py-4">
+  <!-- The page doesn't scroll (html and body hide overflow), so this does:
+       centred while it fits, scrolling when a short window can't hold it. -->
+  <div class="flex h-svh flex-col overflow-y-auto bg-background">
+    <main class="flex flex-1 items-center justify-center px-6 py-16">
+      <div
+        class="w-full"
+        :class="route.meta.authWide ? 'max-w-3xl' : 'max-w-[22rem]'"
+      >
         <NuxtLink
           to="/"
-          class="text-foreground transition-opacity hover:opacity-80"
+          class="auth-mark mx-auto mb-6 flex size-20 items-center justify-center rounded-xl text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <NvisyWordmark :size="24" />
+          <NvisyLogo :size="80" />
         </NuxtLink>
-        <LanguageSwitcher />
-      </header>
+        <slot />
+      </div>
+    </main>
 
-      <!-- Form -->
-      <main class="flex flex-1 items-center justify-center px-4 py-8">
-        <div class="w-full max-w-[400px]">
-          <slot />
-        </div>
-      </main>
-
-      <!-- Footer: legal links centered, theme toggle pinned bottom-right. -->
-      <!-- Legal links centered. The theme toggle lives in the right brand panel
-           on desktop; on mobile (panel hidden) it sits at the right here. -->
-      <footer
-        class="relative flex items-center justify-center px-6 py-4 text-xs text-muted-foreground"
-      >
-        <div class="flex items-center gap-4">
-          <a
-            href="https://nvisy.com/legal/privacy-policy"
-            target="_blank"
-            rel="noopener"
-            class="transition-colors hover:text-foreground"
-            >Privacy</a
-          >
-          <span class="text-muted-foreground/50">·</span>
-          <a
-            href="https://nvisy.com/legal/terms-of-service"
-            target="_blank"
-            rel="noopener"
-            class="transition-colors hover:text-foreground"
-            >Terms</a
-          >
-          <span class="text-muted-foreground/50">·</span>
-          <a
-            href="https://docs.nvisy.com"
-            target="_blank"
-            rel="noopener"
-            class="transition-colors hover:text-foreground"
-            >Docs</a
-          >
-        </div>
-        <div class="absolute right-4 top-1/2 -translate-y-1/2 lg:hidden">
-          <ThemeToggle />
-        </div>
-      </footer>
-    </div>
-
-    <!-- Right: brand panel (large screens only) -->
-    <aside
-      class="relative hidden overflow-hidden border-l border-border/60 bg-muted/30 lg:flex lg:flex-col"
+    <footer
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-xs text-muted-foreground sm:px-6"
     >
-      <!-- Drifting brand-colored aurora over a faint grid -->
-      <div class="pointer-events-none absolute inset-0">
-        <AuroraGlow />
-        <div
-          class="absolute inset-0 bg-[linear-gradient(to_right,hsl(var(--foreground)/0.02)_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--foreground)/0.02)_1px,transparent_1px)] bg-[size:3rem_3rem]"
-        />
-      </div>
-
-      <div class="relative z-10 flex flex-1 flex-col px-14 pt-20">
-        <div class="w-full max-w-md">
-          <p
-            class="text-4xl font-semibold leading-tight tracking-tight text-foreground"
-          >
-            {{ t("auth.panel.headline") }}
-          </p>
-          <p class="mt-5 text-base leading-relaxed text-muted-foreground">
-            {{ t("auth.panel.subline") }}
-          </p>
-        </div>
-      </div>
-
-      <!-- Theme toggle in the brand panel (desktop; mobile has it in the footer). -->
-      <div class="absolute bottom-4 right-6 z-10">
+      <nav class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <a
+          v-for="link in LINKS"
+          :key="link.key"
+          :href="link.href"
+          target="_blank"
+          rel="noopener"
+          class="transition-colors hover:text-foreground"
+        >
+          {{ t(`auth.footer.${link.key}`) }}
+        </a>
+      </nav>
+      <div class="flex items-center">
+        <LanguageSwitcher />
         <ThemeToggle />
       </div>
-    </aside>
+    </footer>
   </div>
 </template>
+
+<style scoped>
+/* The mark's three dots arrive left to right, each settling at its own
+   dissolve opacity (set on the SVG) once its animation ends. */
+.auth-mark :deep(circle) {
+	animation: dot-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.auth-mark :deep(circle:nth-child(2)) {
+	animation-delay: 110ms;
+}
+.auth-mark :deep(circle:nth-child(3)) {
+	animation-delay: 220ms;
+}
+
+@keyframes dot-in {
+	from {
+		opacity: 0;
+		transform: translateX(-6px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.auth-mark :deep(circle) {
+		animation: none;
+	}
+}
+</style>

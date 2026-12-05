@@ -8,7 +8,6 @@ import {
 	FileSpreadsheet,
 	ScanSearch,
 } from "@lucide/vue";
-import { toast } from "vue-sonner";
 import { Badge } from "#console/components/ui/badge";
 import { Button } from "#console/components/ui/button";
 import { EntityAvatar } from "#console/components/avatar";
@@ -84,28 +83,11 @@ watch(
 	{ immediate: true },
 );
 
-const copied = ref(false);
-let copyTimer: ReturnType<typeof setTimeout> | undefined;
+const { copied, copy } = useCopyToClipboard();
 
-async function copyDetectionId() {
-	if (!props.detection) return;
-	try {
-		await navigator.clipboard.writeText(props.detection.id);
-	} catch {
-		// Clipboard access can be denied (insecure context, permission) — tell the
-		// user rather than silently failing.
-		toast.error(t("detections.detail.copyFailed"));
-		return;
-	}
-	copied.value = true;
-	toast(t("detections.detail.copied"));
-	clearTimeout(copyTimer);
-	copyTimer = setTimeout(() => {
-		copied.value = false;
-	}, 1500);
+function copyDetectionId() {
+	if (props.detection) copy(props.detection.id);
 }
-
-onBeforeUnmount(() => clearTimeout(copyTimer));
 
 function openInStudio() {
 	if (props.detection) emit("open-in-studio", props.detection.inputDocumentId);

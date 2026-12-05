@@ -20,6 +20,7 @@ export interface BulkDownloadResult {
  * Composable for document operations with infinite scroll support.
  */
 export function useDocuments(options: UseDocumentsOptions = {}) {
+	const { t } = useI18n();
 	const { requireRepository, currentWorkspaceId } = useWorkspaceContext();
 	const { saveBlob } = useFileDownload();
 
@@ -133,6 +134,24 @@ export function useDocuments(options: UseDocumentsOptions = {}) {
 	}
 
 	/** Fetch a single document's metadata by id (e.g. to name a preselected one). */
+	// A document's newest redaction, saved as the document it produced and named
+	// after its source. Throws when the document has none.
+	async function downloadRedacted(documentId: string, fileName: string) {
+		const { repository, workspaceId } = requireRepository();
+		const { items } = await repository.redactions.listRedactions(workspaceId, {
+			documentId,
+			limit: 1,
+		});
+		const outputId = items[0]?.outputDocumentId;
+		if (!outputId) throw new Error(t("documents.errors.noRedaction"));
+		// From the workspace the lookup ran in, even if another is open by now.
+		const response = await repository.documents.downloadDocument(
+			workspaceId,
+			outputId,
+		);
+		return saveBlob(await response.blob(), redactedFileName(fileName));
+	}
+
 	async function getDocument(documentId: string) {
 		const { repository, workspaceId } = requireRepository();
 		return await repository.documents.getDocument(workspaceId, documentId);
@@ -174,6 +193,7 @@ export function useDocuments(options: UseDocumentsOptions = {}) {
 
 		// Actions
 		downloadDocument,
+		downloadRedacted,
 		downloadMultiple,
 	};
 }

@@ -1,4 +1,4 @@
-import type { Policy, PolicyRule, TextRedaction } from "@nvisy/sdk/datatypes";
+import type { Policy, TextRedaction } from "@nvisy/sdk/datatypes";
 import type {
 	EditableAction,
 	EditableLabel,
@@ -24,20 +24,20 @@ import { DEFAULT_TEXT_TEMPLATE } from "./model";
 function predicateToEditable(pred: SdkPredicate): EditablePredicate[] {
 	// Flatten a top-level `all` into individual conditions; anything else is a
 	// single condition. The discriminated `kind` narrows each arm — no casts.
-	const parts: SdkPredicate[] = pred.kind === "all" ? pred.all : [pred];
+	const parts: SdkPredicate[] = pred.kind === "all" ? pred.predicates : [pred];
 
 	const editable: EditablePredicate[] = [];
 	for (const p of parts) {
 		if (p.kind === "confidence") {
 			editable.push({ kind: "confidence", min: p.min });
-		} else if (p.kind === "labelOneOf") {
-			editable.push({ kind: "labelOneOf", values: p.labels.join(", ") });
-		} else if (p.kind === "tagOneOf") {
-			editable.push({ kind: "tagOneOf", values: p.tags.join(", ") });
-		} else if (p.kind === "labelInScope") {
-			editable.push({ kind: "labelInScope", values: p.scope });
-		} else if (p.kind === "coRef") {
-			editable.push({ kind: "coRef", values: p.coref });
+		} else if (p.kind === "label_one_of") {
+			editable.push({ kind: "label_one_of", values: p.labels.join(", ") });
+		} else if (p.kind === "tag_one_of") {
+			editable.push({ kind: "tag_one_of", values: p.tags.join(", ") });
+		} else if (p.kind === "label_in_scope") {
+			editable.push({ kind: "label_in_scope", values: p.scope });
+		} else if (p.kind === "co_ref") {
+			editable.push({ kind: "co_ref", values: p.cluster });
 		}
 		// any/not aren't representable in the flat editor; skip them.
 	}
@@ -168,26 +168,20 @@ export function matchersFromDefinition(_policy: Policy): EditableMatcher[] {
 	return [];
 }
 
-/** Narrow a `PolicyRule` to the table arm by its `kind` discriminant. */
-function isTableRule(
-	rule: PolicyRule,
-): rule is Extract<PolicyRule, { kind: "table" }> {
-	return rule.kind === "table";
-}
-
 /**
  * Reconstruct the editable rule list from a stored policy. Both predicated rules
  * (When → Then) and table rules (per-label action lookups) are represented.
  */
 export function rulesFromDefinition(policy: Policy): EditableRule[] {
 	return (policy.rules ?? []).map((r): EditableRule => {
-		if (isTableRule(r)) {
+		const dispatch = r.dispatch;
+		if (dispatch.kind === "table") {
 			return {
 				kind: "table",
 				key: crypto.randomUUID(),
 				name: r.name,
 				description: r.description,
-				entries: (r.operators ?? []).map((op) => ({
+				entries: (dispatch.operators ?? []).map((op) => ({
 					key: crypto.randomUUID(),
 					label: op.label,
 					action: actionToEditable(op.action),
@@ -199,8 +193,8 @@ export function rulesFromDefinition(policy: Policy): EditableRule[] {
 			key: crypto.randomUUID(),
 			name: r.name,
 			description: r.description,
-			predicates: predicateToEditable(r.predicate),
-			action: actionToEditable(r.action),
+			predicates: predicateToEditable(dispatch.predicate),
+			action: actionToEditable(dispatch.action),
 		};
 	});
 }

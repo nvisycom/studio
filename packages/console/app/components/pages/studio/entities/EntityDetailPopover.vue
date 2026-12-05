@@ -72,8 +72,9 @@ function onInteractOutside(event: {
 		event.preventDefault();
 	}
 }
+const formatConfidence = useConfidenceFormat();
 const confidencePct = computed(() =>
-	props.entity ? `${Math.round(props.entity.confidence * 100)}%` : "",
+	props.entity ? formatConfidence(props.entity.confidence) : "",
 );
 
 // "Detected by": the raw recognizer source. The pattern/model kind + name is
