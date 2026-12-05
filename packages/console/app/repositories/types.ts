@@ -94,6 +94,9 @@ export interface Repository {
 		| "deleteDocument"
 		| "deleteDocuments"
 	>;
+	// A document's redactions, each naming the document it produced. On desktop,
+	// a run's saved output, while that file is still the one the run wrote.
+	redactions: ResourceOf<Nvisy["redactions"], "listRedactions">;
 	// Per-workspace notification settings (which events fire a notification). The
 	// SDK exposes these on its `workspaces` resource, but they're workspace-scoped
 	// data, not lifecycle, so they live here. The local impl stores prefs on-device

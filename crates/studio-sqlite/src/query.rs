@@ -17,10 +17,19 @@ use crate::model::{Cursor, ListQuery, Page, Record, page_limit};
 
 /// Generates the repository for one entity: a type borrowing the store, with the
 /// list / get / upsert / delete queries against its `$table`, reading/writing via
-/// that table's `$row` / `$new` structs (from [`crate::model`]).
+/// that table's `$row` / `$new` structs (from [`crate::model`]), and the
+/// `Store::$table()` accessor documented by `$doc`.
 macro_rules! repo {
-    ($repo:ident, $table:ident, $row:ident, $new:ident) => {
+    ($repo:ident, $table:ident, $row:ident, $new:ident, $doc:literal) => {
         use crate::model::{$new, $row};
+
+        impl Store {
+            #[doc = $doc]
+            #[must_use]
+            pub fn $table(&self) -> $repo<'_> {
+                $repo(self)
+            }
+        }
 
         /// The typed repository for this entity, borrowing the store.
         pub struct $repo<'a>(pub(crate) &'a Store);
@@ -56,14 +65,15 @@ macro_rules! repo {
                 }
                 let rows: Vec<$row> = select
                     .order((t::updated_at.desc(), t::id.desc()))
-                    .limit(limit + 1)
+                    .limit(i64::from(limit) + 1)
                     .select($row::as_select())
                     .load(&mut *conn)
                     .await?;
 
                 let mut items: Vec<Record> = rows.into_iter().map(Record::from).collect();
-                let next_cursor = if items.len() as i64 > limit {
-                    items.truncate(limit as usize);
+                let page_len = usize::from(limit);
+                let next_cursor = if items.len() > page_len {
+                    items.truncate(page_len);
                     items
                         .last()
                         .map(|last| Cursor::encode(&last.updated_at, &last.id))
@@ -137,62 +147,66 @@ macro_rules! repo {
 }
 
 // One repository per entity. Each borrows the store and queries its own table.
-repo!(Policies, policies, PoliciesRow, PoliciesNewRow);
-repo!(Scopes, scopes, ScopesRow, ScopesNewRow);
-repo!(Matchers, matchers, MatchersRow, MatchersNewRow);
-repo!(Labels, labels, LabelsRow, LabelsNewRow);
-repo!(Detections, detections, DetectionsRow, DetectionsNewRow);
-repo!(Redactions, redactions, RedactionsRow, RedactionsNewRow);
-repo!(Workspaces, workspaces, WorkspacesRow, WorkspacesNewRow);
-repo!(Pipelines, pipelines, PipelinesRow, PipelinesNewRow);
-repo!(Documents, documents, DocumentsRow, DocumentsNewRow);
-
-/// The repository accessors on the store, one per entity (as the server's
-/// `PgConnection` exposes one repository trait per entity).
-impl Store {
-    /// The policies repository.
-    #[must_use]
-    pub fn policies(&self) -> Policies<'_> {
-        Policies(self)
-    }
-    /// The scopes repository.
-    #[must_use]
-    pub fn scopes(&self) -> Scopes<'_> {
-        Scopes(self)
-    }
-    /// The matchers repository.
-    #[must_use]
-    pub fn matchers(&self) -> Matchers<'_> {
-        Matchers(self)
-    }
-    /// The pipelines repository.
-    #[must_use]
-    pub fn pipelines(&self) -> Pipelines<'_> {
-        Pipelines(self)
-    }
-    /// The labels repository.
-    #[must_use]
-    pub fn labels(&self) -> Labels<'_> {
-        Labels(self)
-    }
-    /// The detections repository.
-    #[must_use]
-    pub fn detections(&self) -> Detections<'_> {
-        Detections(self)
-    }
-    /// The redactions repository.
-    #[must_use]
-    pub fn redactions(&self) -> Redactions<'_> {
-        Redactions(self)
-    }
-    /// The workspaces repository.
-    #[must_use]
-    pub fn workspaces(&self) -> Workspaces<'_> {
-        Workspaces(self)
-    }
-    /// The documents repository (the identity index for a workspace's folder).
-    #[must_use]
-    pub fn documents(&self) -> Documents<'_> {
-        Documents(self)
-    }
-}
+repo!(
+    Policies,
+    policies,
+    PoliciesRow,
+    PoliciesNewRow,
+    "The policies repository."
+);
+repo!(
+    Scopes,
+    scopes,
+    ScopesRow,
+    ScopesNewRow,
+    "The scopes repository."
+);
+repo!(
+    Matchers,
+    matchers,
+    MatchersRow,
+    MatchersNewRow,
+    "The matchers repository."
+);
+repo!(
+    Labels,
+    labels,
+    LabelsRow,
+    LabelsNewRow,
+    "The labels repository."
+);
+repo!(
+    Detections,
+    detections,
+    DetectionsRow,
+    DetectionsNewRow,
+    "The detections repository."
+);
+repo!(
+    Redactions,
+    redactions,
+    RedactionsRow,
+    RedactionsNewRow,
+    "The redactions repository."
+);
+repo!(
+    Workspaces,
+    workspaces,
+    WorkspacesRow,
+    WorkspacesNewRow,
+    "The workspaces repository."
+);
+repo!(
+    Pipelines,
+    pipelines,
+    PipelinesRow,
+    PipelinesNewRow,
+    "The pipelines repository."
+);
+repo!(
+    Documents,
+    documents,
+    DocumentsRow,
+    DocumentsNewRow,
+    "The documents repository (the identity index for a workspace's folder)."
+);

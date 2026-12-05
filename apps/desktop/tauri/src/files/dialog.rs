@@ -11,6 +11,9 @@ use tauri::{AppHandle, Runtime};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tokio::sync::oneshot;
 
+use super::read_bounded;
+use crate::error::Result;
+
 /// A file the user picked, delivered to the webview as its name plus raw bytes
 /// (which the frontend wraps back into a `File` for the upload pipeline).
 #[derive(Clone, Serialize)]
@@ -36,40 +39,36 @@ pub struct FileFilter {
 pub async fn pick_open_files<R: Runtime>(
     app: &AppHandle<R>,
     filters: Vec<FileFilter>,
-) -> Result<Vec<PickedFile>, String> {
+) -> Result<Vec<PickedFile>> {
     let mut builder = app.dialog().file();
     for filter in &filters {
         let exts: Vec<&str> = filter.extensions.iter().map(String::as_str).collect();
         builder = builder.add_filter(&filter.name, &exts);
     }
 
-    let paths = pick_files(builder).await;
-    let Some(paths) = paths else {
+    let Some(paths) = pick_files(builder).await else {
         return Ok(Vec::new());
     };
-
-    let mut files = Vec::with_capacity(paths.len());
-    for path in paths {
-        // The open picker applies no explicit cap (the upload pipeline enforces
-        // the workspace/server limits); read unbounded.
-        files.push(read_file(&into_path(path)?, None)?);
-    }
-    Ok(files)
+    // The open picker applies no explicit cap (the upload pipeline enforces the
+    // workspace/server limits); read unbounded.
+    paths
+        .into_iter()
+        .map(|path| read_file(&into_path(path)?, None))
+        .collect()
 }
 
 /// Show a native save panel seeded with `suggested_name` and write `data` to the
 /// chosen path. Returns `false` if the user cancels.
 pub async fn write_save_file<R: Runtime>(
     app: &AppHandle<R>,
-    suggested_name: String,
-    data: Vec<u8>,
-) -> Result<bool, String> {
-    let path = pick_save_path(app.dialog().file().set_file_name(&suggested_name)).await;
-    let Some(path) = path else {
+    suggested_name: &str,
+    data: &[u8],
+) -> Result<bool> {
+    let Some(path) = pick_save_path(app.dialog().file().set_file_name(suggested_name)).await else {
         return Ok(false);
     };
 
-    std::fs::write(into_path(path)?, &data).map_err(|error| error.to_string())?;
+    std::fs::write(into_path(path)?, data)?;
     Ok(true)
 }
 
@@ -97,77 +96,23 @@ async fn pick_save_path<R: Runtime>(
 
 /// Show a native folder picker and return the chosen directory, or `None` if the
 /// user cancelled. Used to choose the watched folder.
-pub async fn pick_folder<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, String> {
+pub async fn pick_folder<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>> {
     let (tx, rx) = oneshot::channel();
     app.dialog().file().pick_folder(move |path| {
         let _ = tx.send(path);
     });
-    match rx.await.ok().flatten() {
-        Some(path) => Ok(Some(into_path(path)?)),
-        None => Ok(None),
-    }
+    let picked = rx.await.ok().flatten();
+    picked.map(into_path).transpose()
 }
 
-/// Resolve a dialog `FilePath` to a real path. The panels always return a path
-/// (never a bare URI), so a missing path is an internal error, not a user one.
-fn into_path(path: FilePath) -> Result<PathBuf, String> {
-    path.into_path()
-        .map_err(|error| format!("unexpected non-path file selection: {error}"))
+/// A dialog selection as a filesystem path.
+fn into_path(path: FilePath) -> Result<PathBuf> {
+    Ok(path.into_path().map_err(tauri_plugin_dialog::Error::from)?)
 }
 
-/// Whether a path is within the cap. A file whose size can't be read is let
-/// through (the read step handles a genuine failure); only a known-too-large
-/// file is skipped here. Shared by the native-drop and watched-folder paths, so
-/// an oversized file is rejected by its metadata before it's read into memory.
-pub(crate) fn within_limit(path: &Path, max_bytes: Option<u64>) -> bool {
-    let Some(max) = max_bytes else {
-        return true;
-    };
-    match std::fs::metadata(path) {
-        Ok(meta) if meta.len() > max => {
-            log::warn!(
-                "skipping file {}: {} bytes exceeds cap {max}",
-                path.display(),
-                meta.len(),
-            );
-            false
-        }
-        _ => true,
-    }
-}
-
-/// Read one file into a `PickedFile`, naming it by its base name. Shared with
-/// the watched-folder module, which reads newly-seen files the same way.
-///
-/// `max_bytes` bounds the read itself (not just a prior metadata check): the file
-/// is streamed through a limited reader and the read fails if it would exceed the
-/// cap, so a file that grew or was replaced after its size was checked can't load
-/// more than the cap into memory. `None` reads without a bound.
-pub(crate) fn read_file(path: &Path, max_bytes: Option<u64>) -> Result<PickedFile, String> {
-    use std::io::Read;
-
-    let file = std::fs::File::open(path).map_err(|error| error.to_string())?;
-    let data = match max_bytes {
-        // Read one byte past the cap so an at-limit file passes but a larger one
-        // is caught, without trusting the (racy) metadata size.
-        Some(max) => {
-            let mut buf = Vec::new();
-            file.take(max.saturating_add(1))
-                .read_to_end(&mut buf)
-                .map_err(|error| error.to_string())?;
-            if buf.len() as u64 > max {
-                return Err(format!("{} exceeds cap {max} bytes", path.display()));
-            }
-            buf
-        }
-        None => {
-            let mut buf = Vec::new();
-            let mut file = file;
-            file.read_to_end(&mut buf)
-                .map_err(|error| error.to_string())?;
-            buf
-        }
-    };
+/// Reads `path` as a [`PickedFile`], refusing one over `max_bytes`.
+pub(crate) fn read_file(path: &Path, max_bytes: Option<u64>) -> Result<PickedFile> {
+    let data = read_bounded(path, max_bytes)?;
     let name = path
         .file_name()
         .and_then(|name| name.to_str())

@@ -58,7 +58,7 @@ const events = computed(() => {
 	return [...list].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 });
 
-const confidencePct = (c: number) => `${Math.round(c * 100)}%`;
+const confidencePct = useConfidenceFormat();
 
 // The dialog title: the finding's value. Text/tabular carry it directly; audio
 // and image have no text value, so name them by their span/region — otherwise the
@@ -121,12 +121,16 @@ function eventDetail(kind: string, detail: any): string {
 			return componentName(detail?.strategy);
 		case "resolved":
 		case "contested":
-			return detail?.competing_label
-				? t("studio.audit.trail.competing", {
+			if (!detail?.competing_label) return "";
+			// No competing score is shown as just the label, never as "0%".
+			return detail.competing_confidence == null
+				? t("studio.audit.trail.competingLabel", {
 						label: labelName(detail.competing_label),
-						confidence: confidencePct(detail.competing_confidence ?? 0),
 					})
-				: "";
+				: t("studio.audit.trail.competing", {
+						label: labelName(detail.competing_label),
+						confidence: confidencePct(detail.competing_confidence),
+					});
 		case "calibrated":
 			return detail?.factor != null ? `×${detail.factor}` : "";
 		case "refined":

@@ -1,13 +1,16 @@
 //! The on-device entity store, wired to the Tauri shell.
 //!
-//! The store itself is the Tauri-agnostic `studio-store` crate, which exposes one
+//! The store itself is the Tauri-agnostic `studio-sqlite` crate, which exposes one
 //! typed repository per entity. The web layer's local repository calls generic
 //! `store_*` commands naming a collection; this module resolves the collection
 //! to its typed repository and forwards the call. Each command passes the
 //! entity's JSON body opaquely — nothing here parses a body.
 
+use serde::Deserialize;
 use studio_sqlite::{ListQuery, Page, Record, Store};
 use tauri::{AppHandle, Manager, Runtime, State};
+
+use crate::error::Result;
 
 /// The database file name, created under the app's data directory.
 const DB_FILE: &str = "store.db";
@@ -17,62 +20,55 @@ const DB_FILE: &str = "store.db";
 ///
 /// # Errors
 ///
-/// - A string error if the data directory can't be resolved or created, or the
-///   store can't be opened.
-pub async fn open<R: Runtime>(app: &AppHandle<R>) -> Result<Store, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| "could not resolve the app data directory".to_owned())?;
-    std::fs::create_dir_all(&dir).map_err(|err| format!("could not create app data dir: {err}"))?;
-    Store::open(dir.join(DB_FILE))
-        .await
-        .map_err(|err| err.to_string())
+/// If the data directory can't be resolved or created, or the store can't be
+/// opened.
+pub async fn open<R: Runtime>(app: &AppHandle<R>) -> Result<Store> {
+    let dir = app.path().app_data_dir()?;
+    std::fs::create_dir_all(&dir)?;
+    Ok(Store::open(dir.join(DB_FILE)).await?)
 }
 
-/// Runs `$op` against the typed repository named by `$collection`, rejecting an
-/// unknown collection. Every repository shares the same method set, so one arm
-/// per collection forwards the call.
+/// A collection the web layer's local repository names, one per entity table.
+/// An unknown name fails to deserialize, so it never reaches a command body.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Collection {
+    Policies,
+    Scopes,
+    Matchers,
+    Pipelines,
+    Labels,
+    Detections,
+    Redactions,
+    Workspaces,
+    Documents,
+}
+
+/// Runs `$op` with `$repo` bound to the typed repository for `$collection`.
+///
+/// Every repository is a distinct type, so the operation is expanded once per
+/// collection rather than called through a shared trait object.
 macro_rules! dispatch {
     ($store:expr, $collection:expr, |$repo:ident| $op:expr) => {
+        dispatch!(@arms $store, $collection, |$repo| $op;
+            Policies => policies,
+            Scopes => scopes,
+            Matchers => matchers,
+            Pipelines => pipelines,
+            Labels => labels,
+            Detections => detections,
+            Redactions => redactions,
+            Workspaces => workspaces,
+            Documents => documents,
+        )
+    };
+    (@arms $store:expr, $collection:expr, |$repo:ident| $op:expr;
+        $($variant:ident => $accessor:ident,)*) => {
         match $collection {
-            "policies" => {
-                let $repo = $store.policies();
+            $(Collection::$variant => {
+                let $repo = $store.$accessor();
                 $op
-            }
-            "scopes" => {
-                let $repo = $store.scopes();
-                $op
-            }
-            "matchers" => {
-                let $repo = $store.matchers();
-                $op
-            }
-            "pipelines" => {
-                let $repo = $store.pipelines();
-                $op
-            }
-            "labels" => {
-                let $repo = $store.labels();
-                $op
-            }
-            "detections" => {
-                let $repo = $store.detections();
-                $op
-            }
-            "redactions" => {
-                let $repo = $store.redactions();
-                $op
-            }
-            "workspaces" => {
-                let $repo = $store.workspaces();
-                $op
-            }
-            "documents" => {
-                let $repo = $store.documents();
-                $op
-            }
-            other => return Err(format!("unknown collection `{other}`")),
+            })*
         }
     };
 }
@@ -82,57 +78,47 @@ macro_rules! dispatch {
 #[tauri::command]
 pub async fn store_list(
     store: State<'_, Store>,
-    collection: String,
+    collection: Collection,
     workspace_id: Option<String>,
     after: Option<String>,
     limit: Option<i64>,
-) -> Result<Page, String> {
+) -> Result<Page> {
     let query = ListQuery {
         workspace_id,
         after,
         limit,
     };
-    dispatch!(store.inner(), collection.as_str(), |repo| repo
-        .list(query)
-        .await
-        .map_err(|err| err.to_string()))
+    Ok(dispatch!(store, collection, |repo| repo.list(query).await)?)
 }
 
-/// Fetches one record by id, or `null` if absent.
+/// Fetches one record by id, or `None` if absent.
 #[tauri::command]
 pub async fn store_get(
     store: State<'_, Store>,
-    collection: String,
+    collection: Collection,
     id: String,
-) -> Result<Option<Record>, String> {
-    dispatch!(store.inner(), collection.as_str(), |repo| repo
-        .get(&id)
-        .await
-        .map_err(|err| err.to_string()))
+) -> Result<Option<Record>> {
+    Ok(dispatch!(store, collection, |repo| repo.get(&id).await)?)
 }
 
-/// Inserts or replaces a record.
+/// Inserts a record, or replaces the one with the same id.
 #[tauri::command]
 pub async fn store_upsert(
     store: State<'_, Store>,
-    collection: String,
+    collection: Collection,
     record: Record,
-) -> Result<(), String> {
-    dispatch!(store.inner(), collection.as_str(), |repo| repo
+) -> Result<()> {
+    Ok(dispatch!(store, collection, |repo| repo
         .upsert(record)
-        .await
-        .map_err(|err| err.to_string()))
+        .await)?)
 }
 
 /// Deletes a record by id. A no-op if it is absent.
 #[tauri::command]
 pub async fn store_delete(
     store: State<'_, Store>,
-    collection: String,
+    collection: Collection,
     id: String,
-) -> Result<(), String> {
-    dispatch!(store.inner(), collection.as_str(), |repo| repo
-        .delete(&id)
-        .await
-        .map_err(|err| err.to_string()))
+) -> Result<()> {
+    Ok(dispatch!(store, collection, |repo| repo.delete(&id).await)?)
 }

@@ -96,7 +96,8 @@
 			"placeholder": "Select a label"
 		},
 		"close": "Close",
-		"remove": "Remove"
+		"remove": "Remove",
+		"copyFailed": "Couldn't copy to the clipboard."
 	},
 	"settings": {
 		"workspace": {
@@ -185,7 +186,6 @@
 				}
 			},
 			"messages": {
-				"idCopied": "Workspace ID copied to clipboard",
 				"saved": "Workspace settings saved",
 				"optionsSaved": "Workspace options saved",
 				"left": "You have left the workspace",
@@ -203,6 +203,10 @@
 			"reviews": {
 				"title": "Reviews",
 				"description": "How document reviews reach approval.",
+				"required": {
+					"label": "Require review",
+					"description": "Every redaction needs an approved review before its certificate shows it as complete."
+				},
 				"minApprovals": {
 					"label": "Required approvals",
 					"description": "How many reviewers must approve before a review is approved."
@@ -210,6 +214,10 @@
 				"authorCanApprove": {
 					"label": "Author can approve",
 					"description": "Allow a review's author to count as one of the approvals."
+				},
+				"gateDownloads": {
+					"label": "Hold downloads until approved",
+					"description": "A redacted file can be downloaded only once a review approves its redaction."
 				},
 				"footer": "Applies to new approvals across the workspace."
 			}
@@ -445,6 +453,8 @@
 		"table": {
 			"headers": {
 				"name": "Name",
+				"stage": "Status",
+				"findings": "Findings",
 				"size": "Size",
 				"created": "Created",
 				"updated": "Updated",
@@ -465,6 +475,7 @@
 		"actions": {
 			"upload": "Upload",
 			"download": "Download",
+			"downloadRedacted": "Download redacted",
 			"edit": "Edit",
 			"open": "Open",
 			"openInStudio": "Open in Studio",
@@ -533,7 +544,8 @@
 			"importUnavailable": "Import isn't available for this connection.",
 			"importPopupBlocked": "The picker was blocked. Allow pop-ups for this site and try again.",
 			"importPickerLoadFailed": "Couldn't load the file picker. Check your connection and try again.",
-			"importAuthFailed": "Couldn't authenticate with the file service. Please reconnect it and try again."
+			"importAuthFailed": "Couldn't authenticate with the file service. Please reconnect it and try again.",
+			"noRedaction": "No redacted version was found."
 		},
 		"kind": {
 			"original": "Original",
@@ -545,6 +557,15 @@
 		"view": {
 			"list": "List view",
 			"grid": "Grid view"
+		},
+		"stage": {
+			"uploaded": "Uploaded",
+			"detecting": "Detecting",
+			"failed": "Detection failed",
+			"detected": "To redact",
+			"redacted": "Redacted",
+			"in_review": "In review",
+			"approved": "Approved"
 		}
 	},
 	"members": {
@@ -613,7 +634,6 @@
 		"messages": {
 			"inviteFooter": "Invited members will receive an email with instructions to join the workspace.",
 			"inviteSent": "Invitation sent successfully",
-			"linkCopied": "Invite link copied to clipboard",
 			"memberRemoved": "Member removed successfully",
 			"memberUpdated": "Member role updated successfully",
 			"membersRemoved": "Members removed successfully",
@@ -626,7 +646,6 @@
 		},
 		"errors": {
 			"inviteFailed": "Failed to send invitation",
-			"linkCopyFailed": "Failed to copy invite link",
 			"linkFailed": "Failed to generate invite link",
 			"removeFailed": "Failed to remove member",
 			"updateFailed": "Failed to update member",
@@ -1381,6 +1400,7 @@
 				"kept": "Kept",
 				"empty": "No audit trail for this finding.",
 				"competing": "vs {label} ({confidence})",
+				"competingLabel": "vs {label}",
 				"kind": {
 					"pattern": "Pattern match",
 					"model": "Model recognition",
@@ -1461,7 +1481,8 @@
 			"locationUnavailable": "Location unavailable",
 			"locationUnavailableHint": "This finding’s position in the document is invalid, so it can’t be shown or redacted in place.",
 			"nothingToRedact": "Nothing to redact",
-			"runFirst": "Run a detection first"
+			"runFirst": "Run a detection first",
+			"redacted": "Redacted"
 		},
 		"preview": {
 			"loading": "Loading document...",
@@ -1618,9 +1639,9 @@
 			"removeRule": "Remove rule",
 			"addCondition": "Add condition",
 			"valuesPlaceholder": {
-				"tagOneOf": "comma, separated tags",
-				"coRef": "cluster id",
-				"labelInScope": "scope name"
+				"tag_one_of": "comma, separated tags",
+				"co_ref": "cluster id",
+				"label_in_scope": "scope name"
 			},
 			"summary": {
 				"line": "When {conditions}, {action}.",
@@ -1635,9 +1656,9 @@
 			},
 			"predicate": {
 				"confidence": "Confidence ≥",
-				"tagOneOf": "Tag is one of",
-				"coRef": "Coreference of",
-				"labelInScope": "Label in scope",
+				"tag_one_of": "Tag is one of",
+				"co_ref": "Coreference of",
+				"label_in_scope": "Label in scope",
 				"scopeEmpty": "Define a scope first"
 			},
 			"textKind": {
@@ -1744,7 +1765,8 @@
 				"patternPlaceholder": "Regular expression, e.g. ACME-\\d{'{'}6{'}'}",
 				"termsPlaceholder": "Add a term and press Enter",
 				"labelPlaceholder": "Label to apply"
-			}
+			},
+			"unreadable": "This policy can't be opened in the editor"
 		},
 		"delete": {
 			"title": "Delete {name}?",
@@ -1928,14 +1950,12 @@
 	},
 	"auth": {
 		"restoring": "Restoring your session…",
-		"panel": {
-			"headline": "Redact sensitive data from your documents with AI.",
-			"subline": "Detect and remove PII across text, images, and audio, with policies your team controls."
-		},
 		"shared": {
-			"orContinueWithEmail": "or continue with email",
 			"google": "Google",
 			"microsoft": "Microsoft",
+			"continueWith": "Continue with {provider}",
+			"continueWithEmail": "Continue with email",
+			"otherMethods": "Use another method",
 			"email": "Email",
 			"emailPlaceholder": "name{'@'}example.com",
 			"password": "Password",
@@ -1946,16 +1966,13 @@
 		},
 		"login": {
 			"title": "Sign in",
-			"heading": "Welcome back",
-			"subtitle": "Sign in to your account to continue",
+			"heading": "Sign in to Nvisy",
 			"identifier": "Email or username",
-			"identifierPlaceholder": "you{'@'}example.com or username",
-			"passwordPlaceholder": "Enter your password",
 			"forgotPassword": "Forgot password?",
 			"rememberMe": "Keep me signed in",
 			"genericError": "An error occurred during login",
 			"submit": "Sign in",
-			"submitting": "Signing in...",
+			"submitting": "Signing in…",
 			"noAccount": "Don't have an account?",
 			"connect": {
 				"heading": "Connect a server",
@@ -1965,12 +1982,10 @@
 		},
 		"signup": {
 			"title": "Sign up",
-			"heading": "Create an account",
-			"subtitle": "Get started with your free account",
+			"heading": "Create your Nvisy account",
 			"username": "Username",
 			"usernamePlaceholder": "john-doe",
 			"usernameError": "Use lowercase letters, numbers, and single dashes between characters.",
-			"passwordPlaceholder": "Create a password",
 			"agreePrefix": "I agree to the",
 			"terms": "Terms",
 			"and": "and",
@@ -1978,7 +1993,7 @@
 			"termsError": "You must agree to the terms to continue",
 			"genericError": "An error occurred during signup",
 			"submit": "Create account",
-			"submitting": "Creating account...",
+			"submitting": "Creating account…",
 			"hasAccount": "Already have an account?"
 		},
 		"forgotPassword": {
@@ -1987,7 +2002,7 @@
 			"heading": "Forgot password?",
 			"subtitle": "Enter your email and we'll send you a reset link",
 			"submit": "Send reset link",
-			"submitting": "Sending...",
+			"submitting": "Sending…",
 			"rememberPassword": "Remember your password?",
 			"successHeading": "Check your email",
 			"successSubtitlePrefix": "We sent a password reset link to",
@@ -2006,7 +2021,7 @@
 			"confirmPasswordPlaceholder": "Confirm new password",
 			"passwordsDontMatch": "Passwords do not match",
 			"submit": "Reset password",
-			"submitting": "Resetting...",
+			"submitting": "Resetting…",
 			"rememberPassword": "Remember your password?",
 			"successHeading": "Password reset",
 			"successSubtitle": "Your password has been successfully updated",
@@ -2020,6 +2035,11 @@
 			"closeHint": "Didn't switch back? Use the button above to open the app.",
 			"expired": "This sign-in link has expired or was already used. Sign in again from the Nvisy app.",
 			"backToLogin": "Back to sign in"
+		},
+		"footer": {
+			"privacy": "Privacy",
+			"terms": "Terms",
+			"docs": "Docs"
 		}
 	},
 	"account": {
@@ -2485,7 +2505,6 @@
 				"confirm": "Delete review"
 			},
 			"noRedactions": "No redactions yet.",
-			"redactionReady": "Ready",
 			"redactionPending": "Pending",
 			"redactionsFailed": "Couldn't load redactions.",
 			"assistant": "Assistant",
@@ -2592,11 +2611,9 @@
 			"input": "Input",
 			"detectionId": "Detection ID",
 			"copy": "Copy detection ID",
-			"copied": "Detection ID copied",
 			"downloadJson": "Download JSON",
 			"downloadCsv": "Download CSV",
-			"none": "-",
-			"copyFailed": "Couldn't copy the detection id"
+			"none": "-"
 		},
 		"openInStudioFailed": "Couldn't open the document in Studio."
 	},
@@ -2626,6 +2643,86 @@
 			"description": "Inspect the selected row.",
 			"previous": "Previous row",
 			"next": "Next row"
+		}
+	},
+	"certificates": {
+		"title": "Redaction certificate",
+		"downloadPdf": "Download PDF",
+		"downloadFailed": "Couldn't download the certificate.",
+		"copyLink": "Copy verification link",
+		"copy": "Copy {name}",
+		"copied": "Copied",
+		"loadFailed": "Couldn't load this certificate.",
+		"unavailable": "Certificates are issued for redactions made on the server.",
+		"open": "View certificate",
+		"withheld": {
+			"title": "Withheld"
+		},
+		"disclosed": {
+			"title": "Left visible"
+		},
+		"stripped": {
+			"title": "Hidden content removed",
+			"kind": {
+				"metadata": "Metadata",
+				"collaboration": "Comments and tracked changes",
+				"preview": "Embedded previews",
+				"external_reference": "External references",
+				"active_content": "Macros and scripts",
+				"fingerprint": "Identifying fingerprints",
+				"remnant": "Leftover content",
+				"unextracted": "Content that couldn't be read",
+				"embedded_object": "Embedded objects"
+			}
+		},
+		"verify": {
+			"title": "Verify a certificate",
+			"description": "Enter the reference printed on a redaction certificate.",
+			"input": "Certificate reference",
+			"placeholder": "CERT-12345678",
+			"submit": "Verify",
+			"invalid": "A reference is CERT- followed by eight digits.",
+			"verifiedTitle": "Certificate verified",
+			"notFoundTitle": "No certificate found",
+			"notFoundDescription": "No certificate has the reference {reference}. Check it against the one printed on the certificate.",
+			"failed": "Couldn't verify the certificate. Try again.",
+			"retry": "Try again",
+			"another": "Verify another certificate"
+		},
+		"breadcrumb": "Certificates",
+		"status": "Status",
+		"policy": "Policy",
+		"findings": "Findings",
+		"qr": "QR code for this certificate's verification page",
+		"activity": {
+			"title": "Activity",
+			"uploaded": "{name} uploaded the file",
+			"detected": "{name} ran the detection",
+			"reviewed": "{name} reviewed no findings | {name} reviewed 1 finding | {name} reviewed {count} findings",
+			"redacted": "{name} redacted no findings | {name} redacted 1 finding | {name} redacted {count} findings",
+			"approved": "{name} approved the redaction"
+		},
+		"fingerprints": {
+			"output": "Redacted file",
+			"outputHint": "SHA-256 of the file handed over, as sha256sum prints it.",
+			"sealed": "Original file (sealed)",
+			"sealedNote": "The original's digest is sealed with a salt its issuer keeps, and checks only with that salt."
+		},
+		"issued": "Issued",
+		"redactedBy": "Redacted by",
+		"issuer": "Issuer",
+		"noFindings": "No findings were recorded.",
+		"state": {
+			"approved": "Approved",
+			"complete": "Complete",
+			"pending": "Awaiting approval",
+			"needsReview": "Needs review",
+			"superseded": "Superseded"
+		},
+		"stateHint": {
+			"pending": "A review hasn't approved this redaction yet.",
+			"needsReview": "A finding was left visible that no rule covered, and nobody has reviewed it.",
+			"superseded": "A later redaction of this document was approved in its place."
 		}
 	}
 }

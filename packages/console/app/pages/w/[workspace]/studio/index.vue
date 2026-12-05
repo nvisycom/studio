@@ -164,11 +164,13 @@ const redaction = useStudioRedaction({
 });
 
 // Applying a redaction completes the Detect → Audit → Review progression, so move
-// to the Review tab once it lands (on the transition to `done`).
+// to the Review tab once one the reviewer ran lands. Only from `redacting`:
+// opening a detection that already has a redaction restores it straight to
+// `done`, and that shouldn't pull the reviewer off the tab they're on.
 watch(
 	() => redaction.redactPhase.value,
 	(phase, prev) => {
-		if (phase === "done" && prev !== "done") panelTab.value = "review";
+		if (phase === "done" && prev === "redacting") panelTab.value = "review";
 	},
 );
 

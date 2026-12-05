@@ -2,7 +2,10 @@
 import { ref, computed } from "vue";
 import { useResizeObserver } from "@vueuse/core";
 import { useVirtualizer } from "@tanstack/vue-virtual";
-import type { WorkspaceDocument as NvisyDocument } from "@nvisy/sdk/datatypes";
+import type {
+	WorkspaceDocument as NvisyDocument,
+	WorkspaceDocumentSummary,
+} from "@nvisy/sdk/datatypes";
 import type { Selection } from "#console/composables/useSelection";
 import { Checkbox } from "#console/components/ui/checkbox";
 import {
@@ -13,7 +16,7 @@ import {
 import RowActionItems from "#console/components/pages/RowActionItems.vue";
 
 interface Props {
-	documents: NvisyDocument[];
+	documents: WorkspaceDocumentSummary[];
 	selection: Selection;
 }
 
@@ -21,6 +24,7 @@ interface Emits {
 	(e: "view", documentId: string): void;
 	(e: "edit", document: NvisyDocument): void;
 	(e: "download", document: NvisyDocument): void;
+	(e: "download-redacted", document: NvisyDocument): void;
 	(e: "delete", document: NvisyDocument): void;
 	(e: "export", document: NvisyDocument): void;
 	(e: "assign", document: NvisyDocument): void;
@@ -41,6 +45,7 @@ const { documentActions } = useDocumentActions(props.selection, {
 	view: (id) => emit("view", id),
 	edit: (f) => emit("edit", f),
 	download: (f) => emit("download", f),
+	downloadRedacted: (f) => emit("download-redacted", f),
 	delete: (f) => emit("delete", f),
 	exportDocument: (f) => emit("export", f),
 	assign: (f) => emit("assign", f),
@@ -69,9 +74,9 @@ const columnsPerRow = computed(() => {
 	return Math.max(2, Math.min(6, Math.floor((w + GAP) / (MIN_CARD + GAP))));
 });
 
-const rows = computed<NvisyDocument[][]>(() => {
+const rows = computed<WorkspaceDocumentSummary[][]>(() => {
 	const cols = columnsPerRow.value;
-	const out: NvisyDocument[][] = [];
+	const out: WorkspaceDocumentSummary[][] = [];
 	for (let i = 0; i < props.documents.length; i += cols) {
 		out.push(props.documents.slice(i, i + cols));
 	}

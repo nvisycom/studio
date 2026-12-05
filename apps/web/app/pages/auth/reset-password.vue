@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Eye, EyeOff, CheckCircle } from "@lucide/vue";
+import { Eye, EyeOff } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import { Input } from "#console/components/ui/input";
 import { Label } from "#console/components/ui/label";
+import AuthHeading from "@/components/auth/AuthHeading.vue";
 
 const { t } = useI18n();
 
@@ -69,37 +70,25 @@ async function handleResetPassword(): Promise<void> {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div>
     <!-- Success State -->
     <template v-if="isSuccess">
-      <div class="space-y-2 text-center">
-        <div class="flex justify-center mb-4">
-          <div
-            class="w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center"
-          >
-            <CheckCircle :size="24" class="text-emerald-500" />
-          </div>
-        </div>
-        <h1 class="text-2xl font-semibold tracking-tight">{{ t("auth.resetPassword.successHeading") }}</h1>
-        <p class="text-sm text-muted-foreground">
-          {{ t("auth.resetPassword.successSubtitle") }}
-        </p>
-      </div>
+      <AuthHeading
+        :title="t('auth.resetPassword.successHeading')"
+        :description="t('auth.resetPassword.successSubtitle')"
+      />
 
-      <Button as-child class="w-full h-10">
+      <Button as-child class="h-11 w-full">
         <NuxtLink to="/auth/login"> {{ t("auth.resetPassword.continueToLogin") }} </NuxtLink>
       </Button>
     </template>
 
     <!-- Form State -->
     <template v-else>
-      <!-- Header -->
-      <div class="space-y-2 text-center">
-        <h1 class="text-2xl font-semibold tracking-tight">{{ t("auth.resetPassword.heading") }}</h1>
-        <p class="text-sm text-muted-foreground">
-          {{ t("auth.resetPassword.subtitle") }}
-        </p>
-      </div>
+      <AuthHeading
+        :title="t('auth.resetPassword.heading')"
+        :description="t('auth.resetPassword.subtitle')"
+      />
 
       <!-- Form -->
       <form @submit.prevent="handleResetPassword" class="space-y-4">
@@ -113,7 +102,7 @@ async function handleResetPassword(): Promise<void> {
               v-model="password"
               :type="showPassword ? 'text' : 'password'"
               :placeholder="t('auth.resetPassword.newPasswordPlaceholder')"
-              class="h-10 pr-10"
+              class="h-11 pr-10"
               :class="{ 'border-destructive': passwordError }"
               required
               autocomplete="new-password"
@@ -146,7 +135,7 @@ async function handleResetPassword(): Promise<void> {
               v-model="confirmPassword"
               :type="showConfirmPassword ? 'text' : 'password'"
               :placeholder="t('auth.resetPassword.confirmPasswordPlaceholder')"
-              class="h-10 pr-10"
+              class="h-11 pr-10"
               :class="{ 'border-destructive': confirmPasswordError }"
               required
               autocomplete="new-password"
@@ -166,17 +155,17 @@ async function handleResetPassword(): Promise<void> {
           </p>
         </div>
 
-        <Button type="submit" class="w-full h-10" :disabled="isLoading">
+        <Button type="submit" class="h-11 w-full" :disabled="isLoading">
           {{ isLoading ? t("auth.resetPassword.submitting") : t("auth.resetPassword.submit") }}
         </Button>
       </form>
 
       <!-- Login Link -->
-      <p class="text-center text-sm text-muted-foreground">
+      <p class="mt-10 text-center text-sm text-muted-foreground">
         {{ t("auth.resetPassword.rememberPassword") }}
         <NuxtLink
           to="/auth/login"
-          class="text-foreground hover:underline font-medium"
+          class="font-medium text-foreground underline-offset-4 hover:underline"
         >
           {{ t("auth.shared.signIn") }}
         </NuxtLink>

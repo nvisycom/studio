@@ -7,10 +7,12 @@ import type {
 	WorkspaceDeletedDocuments,
 	WorkspaceDocument,
 	WorkspaceDocumentDetails,
-	WorkspaceDocumentPage,
+	WorkspaceDocumentSummaryPage,
 } from "@nvisy/sdk/datatypes";
 import type { Repository } from "#console/repositories/types";
+import { sha256Hex } from "~/utils/hash";
 import { ensureBound } from "./folder";
+import { currentOutputs } from "./runs";
 import {
 	parseBody,
 	type StoreRecord,
@@ -39,7 +41,7 @@ import {
  */
 
 /** The author stamped on locally-created records: no account exists offline. */
-const LOCAL_AUTHOR: AccountRef = { id: "local", username: "local" };
+export const LOCAL_AUTHOR: AccountRef = { id: "local", username: "local" };
 
 /** One file the Rust scan reported: its folder-relative path, size, and hash. */
 interface ScannedFile {
@@ -57,7 +59,10 @@ interface ScanResult {
 
 /** A stored document record: the SDK document plus its path within the folder,
  *  and the free-form metadata a caller set on it (absent until one does). */
-type LocalDocument = WorkspaceDocument & { path: string; metadata?: unknown };
+export type LocalDocument = WorkspaceDocument & {
+	path: string;
+	metadata?: unknown;
+};
 
 /** Split a file name into its base (display) name and lower-case extension. */
 function splitName(fileName: string): {
@@ -99,7 +104,7 @@ function toRecord(doc: LocalDocument): StoreRecord {
 /** A file's name and raw bytes, ready to write into the folder. */
 interface NamedBytes {
 	name: string;
-	bytes: Uint8Array;
+	bytes: Uint8Array<ArrayBuffer>;
 }
 
 /** Normalize a Blob/File to its name and bytes for writing into the folder. */
@@ -109,20 +114,22 @@ async function toNamedBytes(blob: Blob, index: number): Promise<NamedBytes> {
 	return { name, bytes };
 }
 
+/** Every stored record for a workspace, parsed — across all pages. */
+export async function allRecords(
+	workspaceId: string,
+): Promise<LocalDocument[]> {
+	const out: LocalDocument[] = [];
+	let after: string | undefined;
+	do {
+		const page = await storeList("documents", { workspaceId, after });
+		out.push(...page.items.map((r) => parseBody<LocalDocument>(r)));
+		after = page.nextCursor;
+	} while (after);
+	return out;
+}
+
 /** The local store's documents resource, backed by the workspace folder. */
 export function createDocumentsRepository(): Repository["documents"] {
-	/** Every stored record for a workspace, parsed — across all pages. */
-	async function allRecords(workspaceId: string): Promise<LocalDocument[]> {
-		const out: LocalDocument[] = [];
-		let after: string | undefined;
-		do {
-			const page = await storeList("documents", { workspaceId, after });
-			out.push(...page.items.map((r) => parseBody<LocalDocument>(r)));
-			after = page.nextCursor;
-		} while (after);
-		return out;
-	}
-
 	/** The workspace's URL handle (not its display name), for document records. */
 	async function workspaceHandle(workspaceId: string): Promise<string> {
 		const record = await storeGet("workspaces", workspaceId);
@@ -136,7 +143,7 @@ export function createDocumentsRepository(): Repository["documents"] {
 		workspaceId: string,
 		workspaceHandle: string,
 		path: string,
-		bytes: Uint8Array,
+		bytes: Uint8Array<ArrayBuffer>,
 		kind: WorkspaceDocument["kind"],
 	): Promise<LocalDocument> {
 		// The filename shares the payload, so it goes through JSON and the bytes
@@ -188,7 +195,7 @@ export function createDocumentsRepository(): Repository["documents"] {
 		listDocuments: async (
 			workspaceId: string,
 			query?: ListWorkspaceDocuments & CursorPagination,
-		): Promise<WorkspaceDocumentPage> => {
+		): Promise<WorkspaceDocumentSummaryPage> => {
 			await ensureBound(workspaceId);
 			const handle = await workspaceHandle(workspaceId);
 
@@ -286,17 +293,31 @@ export function createDocumentsRepository(): Repository["documents"] {
 				await storeDelete("documents", orphan.id);
 			}
 
-			// Return the reconciled set, newest-first, applying the search filter.
-			let items = (await allRecords(workspaceId)).sort((a, b) =>
-				b.updatedAt.localeCompare(a.updatedAt),
-			);
+			// Return the reconciled set, newest-first, applying the kind and search
+			// filters. Like the server, list originals unless `kind` says otherwise.
+			const current = await allRecords(workspaceId);
+			const kinds = query?.kind ?? ["original"];
+			let items = current
+				.filter((d) => kinds.includes(d.kind))
+				.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 			const search = query?.search?.trim().toLowerCase();
 			if (search) {
 				items = items.filter((d) =>
 					d.displayName.toLowerCase().includes(search),
 				);
 			}
-			return { items };
+			// An original has a redaction while a run's output is still on disk.
+			const redacted = new Set(
+				(await currentOutputs(workspaceId, current)).map(
+					({ run }) => run.fileId,
+				),
+			);
+			return {
+				items: items.map((d) => ({
+					...d,
+					hasRedaction: d.kind === "original" && redacted.has(d.id),
+				})),
+			};
 		},
 
 		getDocument,
@@ -409,16 +430,4 @@ export function createDocumentsRepository(): Repository["documents"] {
 			return { deleted, skipped };
 		},
 	};
-}
-
-/** Lower-case hex SHA-256 of bytes, via the Web Crypto API. */
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-	// Copy into a fresh ArrayBuffer so the digest input is an exact-length
-	// `ArrayBuffer` (not a view over a larger/shared buffer, which the strict
-	// BufferSource type rejects).
-	const buffer = bytes.slice().buffer as ArrayBuffer;
-	const digest = await crypto.subtle.digest("SHA-256", buffer);
-	return Array.from(new Uint8Array(digest))
-		.map((b) => b.toString(16).padStart(2, "0"))
-		.join("");
 }

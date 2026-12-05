@@ -4,7 +4,7 @@
 name = "nvisy-desktop"
 description = "Nvisy"
 version = "0.1.0"
-rust-version = "1.97"
+rust-version = "1.99"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
@@ -51,6 +51,9 @@ notify-debouncer-full = { version = "0.7" }
 # Serialization
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
+
+# The error every command returns, serialized to the webview as its message.
+thiserror = { workspace = true }
 
 # Content hashing for the local documents index (matches the server's SHA-256).
 sha2 = { version = "0.10" }

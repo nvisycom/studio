@@ -8,10 +8,20 @@ import type { Audit, EditSet } from "@nvisy/sdk/datatypes";
  * `RedactionOutput` is a union, and the studio routes the download accordingly.
  */
 
-/** A redaction's output: a server file id, or local bytes to save directly. */
+/**
+ * A redaction's output: a server file id (with the redaction behind it, whose
+ * certificate vouches for the file), or local bytes to save directly. Either
+ * way, `redactedAt` is when it was made.
+ */
 export type RedactionOutput =
-	| { kind: "server"; fileId: string; fileName: string }
-	| { kind: "local"; bytes: Uint8Array; fileName: string };
+	| {
+			kind: "server";
+			redactionId: string;
+			fileId: string;
+			fileName: string;
+			redactedAt: string;
+	  }
+	| { kind: "local"; bytes: Uint8Array; fileName: string; redactedAt: string };
 
 /** Everything a redaction needs, from the studio's detection state. */
 export interface RedactionInput {
@@ -33,8 +43,8 @@ export interface RedactionProvider {
 	produce(input: RedactionInput): Promise<RedactionOutput>;
 
 	/** The existing redaction output for a detection, or `null` — restored so the
-	 *  panel offers the download without re-running. Local runs have none until
-	 *  redacted in-session, so the local provider returns `null`. `sourceName` is
+	 *  panel offers the download without re-running. Locally that's the output
+	 *  file the run's redaction wrote, when it has one. `sourceName` is
 	 *  the source document's name, so the restored output downloads with a real
 	 *  file name (and extension), not the opaque output id. */
 	findLatest(

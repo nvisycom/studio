@@ -1,7 +1,11 @@
-import type { WorkspaceDocument as NvisyDocument } from "@nvisy/sdk/datatypes";
+import type {
+	WorkspaceDocument as NvisyDocument,
+	WorkspaceDocumentSummary,
+} from "@nvisy/sdk/datatypes";
 import {
 	ArrowUpFromLine,
 	Download,
+	FileCheck2,
 	Eye,
 	Pencil,
 	Trash2,
@@ -15,6 +19,8 @@ export interface DocumentActionHandlers {
 	view: (documentId: string) => void;
 	edit: (document: NvisyDocument) => void;
 	download: (document: NvisyDocument) => void;
+	/** Download an original's newest redacted output. */
+	downloadRedacted: (document: NvisyDocument) => void;
 	delete: (document: NvisyDocument) => void;
 	/** Export one document to a file-service connection (opens the export dialog). */
 	exportDocument: (document: NvisyDocument) => void;
@@ -38,7 +44,7 @@ export function useDocumentActions(
 ) {
 	const { t } = useI18n();
 
-	function documentActions(document: NvisyDocument): RowAction[] {
+	function documentActions(document: WorkspaceDocumentSummary): RowAction[] {
 		const selected = selection.selected.value;
 		if (selected.has(document.id) && selected.size > 1) {
 			const n = selected.size;
@@ -90,6 +96,16 @@ export function useDocumentActions(
 				icon: Download,
 				select: () => handlers.download(document),
 			},
+			...(document.hasRedaction
+				? [
+						{
+							key: "download-redacted",
+							label: t("documents.actions.downloadRedacted"),
+							icon: FileCheck2,
+							select: () => handlers.downloadRedacted(document),
+						},
+					]
+				: []),
 			{
 				key: "export",
 				label: t("documents.actions.export"),

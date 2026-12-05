@@ -154,3 +154,12 @@ export function getFileIconForExtension(ext: string): Component {
 export function getFileIcon(fileName: string): Component {
 	return getFileIconForExtension(getFileExtension(fileName));
 }
+
+/** The download name for a redaction of `fileName`, e.g. `report.redacted.pdf`:
+ *  the same `.redacted.` convention the on-device engine writes. */
+export function redactedFileName(fileName: string): string {
+	const dot = fileName.lastIndexOf(".");
+	return dot > 0
+		? `${fileName.slice(0, dot)}.redacted${fileName.slice(dot)}`
+		: `${fileName}.redacted`;
+}

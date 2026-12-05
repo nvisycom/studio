@@ -59,6 +59,7 @@ const {
 	isUpdating,
 	uploadDocumentsAsync,
 	downloadDocument,
+	downloadRedacted,
 	downloadMultiple,
 	loadMore,
 	hasMore,
@@ -117,6 +118,17 @@ async function handleDownloadFile(file: NvisyDocument) {
 		if (saved) toast.success(t("documents.messages.downloadStarted"));
 	} catch {
 		toast.error(t("documents.errors.downloadFailed"));
+	}
+}
+
+async function handleDownloadRedacted(file: NvisyDocument) {
+	try {
+		const saved = await downloadRedacted(file.id, file.displayName);
+		if (saved) toast.success(t("documents.messages.downloadStarted"));
+	} catch (err) {
+		toast.error(t("documents.errors.downloadFailed"), {
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
+		});
 	}
 }
 
@@ -425,6 +437,7 @@ function handleLoadMore() {
             @view="viewFile"
             @edit="openEditDialog"
             @download="handleDownloadFile"
+            @download-redacted="handleDownloadRedacted"
             @delete="openDeleteDialog"
             @export="handleExportFile"
             @assign="openAssignDialog"
@@ -448,6 +461,7 @@ function handleLoadMore() {
             @view="viewFile"
             @edit="openEditDialog"
             @download="handleDownloadFile"
+            @download-redacted="handleDownloadRedacted"
             @delete="openDeleteDialog"
             @export="handleExportFile"
             @assign="openAssignDialog"

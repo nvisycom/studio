@@ -1,4 +1,8 @@
-import type { Audit, WorkspaceRedactionResult } from "@nvisy/sdk/datatypes";
+import type {
+	WorkspaceRedactionCertificate,
+	WorkspaceRedactionResult,
+	WorkspaceRedactionReview,
+} from "@nvisy/sdk/datatypes";
 
 /**
  * Composable for redaction operations (workspace-scoped). A redaction is the
@@ -25,10 +29,12 @@ export function useRedactions() {
 	}
 
 	/**
-	 * A redaction's review audit — the trail of what it redacted and which
-	 * reviewer edits were applied, keyed by redaction id.
+	 * A redaction's review: the applied report (what it redacted and which
+	 * reviewer edits were applied) plus the accounts its decisions name.
 	 */
-	async function getReview(redactionId: string): Promise<Audit> {
+	async function getReview(
+		redactionId: string,
+	): Promise<WorkspaceRedactionReview> {
 		const { client, workspaceId } = requireContext();
 		return await client.redactions.getReview(workspaceId, redactionId);
 	}
@@ -86,5 +92,47 @@ export function useDocumentRedactions(documentId: MaybeRef<string>) {
 		isLoading: q.isLoading,
 		error: q.error,
 		refresh: q.refresh,
+	};
+}
+
+/**
+ * A redaction's certificate: what it withheld and left visible and why, the
+ * files it read and wrote by digest, the policies it ran under, and every
+ * reviewer decision behind it, with the accounts it names resolved. Also
+ * downloads the certificate as the PDF the recipient is handed.
+ */
+export function useRedactionCertificate(redactionId: MaybeRefOrGetter<string>) {
+	const { currentWorkspaceId, requireContext } = useWorkspaceContext();
+	const { saveBlob } = useFileDownload();
+
+	const q = workspaceQuery<WorkspaceRedactionCertificate>(
+		"redaction-certificate",
+		({ client, workspaceId }) =>
+			client.redactions.getCertificate(workspaceId, toValue(redactionId)),
+		{
+			key: () => [
+				"redaction-certificate",
+				currentWorkspaceId.value,
+				toValue(redactionId),
+			],
+			enabled: () => !!toValue(redactionId),
+		},
+	);
+
+	/** Download the certificate PDF, saved under `fileName`. */
+	async function downloadPdf(fileName: string): Promise<void> {
+		const { client, workspaceId } = requireContext();
+		const response = await client.redactions.downloadCertificate(
+			workspaceId,
+			toValue(redactionId),
+		);
+		await saveBlob(await response.blob(), fileName);
+	}
+
+	return {
+		certificate: q.data,
+		isLoading: q.isLoading,
+		error: q.error,
+		downloadPdf,
 	};
 }

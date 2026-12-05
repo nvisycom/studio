@@ -15,6 +15,7 @@ export function createServerRepository(client: Nvisy): Repository {
 	return {
 		policies: client.policies,
 		documents: client.documents,
+		redactions: client.redactions,
 		// Notification settings live on the SDK's `workspaces` resource.
 		notificationSettings: client.workspaces,
 	};

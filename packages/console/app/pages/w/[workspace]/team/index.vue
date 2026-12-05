@@ -196,18 +196,6 @@ async function handleGenerateLink(
 	}
 }
 
-async function handleCopyGeneratedLink(onResult: (ok: boolean) => void) {
-	if (!generatedLink.value) return onResult(false);
-	try {
-		await navigator.clipboard.writeText(generatedLink.value);
-		toast.success(t("members.messages.linkCopied"));
-		onResult(true);
-	} catch {
-		toast.error(t("members.errors.linkCopyFailed"));
-		onResult(false);
-	}
-}
-
 // ===== Member Deletion Functions =====
 
 function openDeleteMemberDialog(memberId: string) {
@@ -365,7 +353,6 @@ function handleSortingChange(
         @update:open="isInviteModalOpen = $event"
         @send="handleSendInvites"
         @generate-link="handleGenerateLink"
-        @copy-link="handleCopyGeneratedLink"
       />
 
       <TeamListCard
