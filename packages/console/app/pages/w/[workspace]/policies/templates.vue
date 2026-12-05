@@ -3,17 +3,16 @@ import type {
 	CreateWorkspacePolicy,
 	PolicyTemplate,
 } from "@nvisy/sdk/datatypes";
-import { Loader2, ShieldCheck, Search } from "@lucide/vue";
+import { Loader2, ShieldCheck } from "@lucide/vue";
 import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
 import { Button } from "#console/components/ui/button";
 import { Input } from "#console/components/ui/input";
 import { Label } from "#console/components/ui/label";
+import { EmptyState } from "#console/components/shared";
 import {
-	Card,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "#console/components/ui/card";
+	TableSearch,
+	TableToolbar,
+} from "#console/components/ui/virtual-table";
 import {
 	Dialog,
 	DialogContent,
@@ -40,7 +39,6 @@ useHead({ title: "Policy Templates" });
 
 definePageMeta({
 	pageCategory: "header.category.policies",
-	hideCategory: true,
 });
 
 const { createPolicyAsync, isCreating } = usePolicies();
@@ -206,91 +204,64 @@ async function create() {
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6">
-    <div class="mx-auto w-full max-w-6xl">
-      <!-- Section tabs live in the app header via the socket; the search sits
-           in its actions slot. -->
-      <HeaderSocket>
-        <SectionTabs :tabs="sectionTabs.policies.value">
-          <template #actions>
-            <div class="relative w-56">
-              <Search
-                :size="16"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                v-model="searchQuery"
-                :placeholder="t('policies.templates.searchPlaceholder')"
-                class="h-9 pl-10"
-              />
-            </div>
-          </template>
-        </SectionTabs>
-      </HeaderSocket>
+  <div class="flex min-h-0 flex-1 flex-col">
+    <!-- The section's tabs, then search on the right. -->
+    <HeaderSocket>
+      <SectionTabs :tabs="sectionTabs.policies.value" />
+    </HeaderSocket>
+    <HeaderSocket end>
+      <TableToolbar in-header>
+        <template #search>
+          <TableSearch
+            v-model="searchQuery"
+            :placeholder="t('policies.templates.searchPlaceholder')"
+          />
+        </template>
+      </TableToolbar>
+    </HeaderSocket>
 
-      <div class="mb-6" />
+    <EmptyState
+      v-if="filteredTemplates.length === 0"
+      class="flex-1"
+      :icon="ShieldCheck"
+      :title="t('policies.templates.noResults')"
+    >
+      <Button variant="outline" size="sm" @click="searchQuery = ''">
+        {{ t("policies.templates.clearSearch") }}
+      </Button>
+    </EmptyState>
 
-      <!-- No results -->
+    <!-- One row per template: what it covers, and the way to start one. -->
+    <div v-else class="min-h-0 flex-1 overflow-y-auto">
       <div
-        v-if="filteredTemplates.length === 0"
-        class="py-12 text-center"
+        v-for="template in filteredTemplates"
+        :key="template.kind"
+        class="grid min-h-11 grid-cols-[1.75rem_minmax(9rem,14rem)_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 px-4 py-2 text-[13px] hover:bg-muted/40"
       >
-        <div
-          class="mx-auto mb-4 flex size-10 items-center justify-center rounded-lg bg-muted/50"
+        <span
+          class="flex size-7 items-center justify-center rounded-md border border-border/60 bg-muted/40 text-muted-foreground"
         >
-          <ShieldCheck class="size-5 text-muted-foreground" />
-        </div>
-        <p class="mb-1 text-sm text-foreground">
-          {{ t("policies.templates.noResults") }}
-        </p>
-        <Button variant="outline" size="sm" @click="searchQuery = ''">
-          {{ t("policies.templates.clearSearch") }}
+          <ShieldCheck :size="14" />
+        </span>
+        <span class="min-w-0">
+          <span class="block truncate font-medium text-foreground">
+            {{ t(`policies.templates.${template.kind}.name`) }}
+          </span>
+          <span class="block truncate text-xs text-muted-foreground">
+            {{ template.category }}
+          </span>
+        </span>
+        <span class="line-clamp-2 text-muted-foreground">
+          {{ t(`policies.templates.${template.kind}.description`) }}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          :data-testid="`policy-template-${template.kind}`"
+          @click="openDialog(template.kind)"
+        >
+          {{ t("policies.templates.use") }}
         </Button>
-      </div>
-
-      <!-- Template cards grid -->
-      <div v-else class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-        <Card
-          v-for="template in filteredTemplates"
-          :key="template.kind"
-          class="flex flex-col border-neutral-200 transition-all duration-200 hover:scale-[1.02] hover:border-neutral-300 hover:shadow-md dark:border-neutral-800 dark:hover:border-neutral-700"
-        >
-          <CardHeader class="pb-2">
-            <div class="flex items-center gap-3">
-              <div
-                class="flex size-10 flex-shrink-0 items-center justify-center rounded-lg bg-neutral-100 dark:bg-neutral-800"
-              >
-                <ShieldCheck :size="20" class="text-muted-foreground" />
-              </div>
-              <div class="min-w-0 flex-1">
-                <CardTitle class="truncate text-base font-normal">
-                  {{ t(`policies.templates.${template.kind}.name`) }}
-                </CardTitle>
-                <p
-                  class="mt-0.5 truncate text-xs font-normal text-neutral-500 dark:text-neutral-400"
-                >
-                  {{ template.category }}
-                </p>
-              </div>
-            </div>
-            <p
-              class="mt-3 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400"
-            >
-              {{ t(`policies.templates.${template.kind}.description`) }}
-            </p>
-          </CardHeader>
-
-          <CardFooter class="mt-auto pt-2">
-            <Button
-              variant="outline"
-              class="w-full font-normal"
-              :data-testid="`policy-template-${template.kind}`"
-              @click="openDialog(template.kind)"
-            >
-              {{ t("policies.templates.use") }}
-            </Button>
-          </CardFooter>
-        </Card>
       </div>
     </div>
 
@@ -462,15 +433,16 @@ async function create() {
         </div>
 
         <DialogFooter>
-          <Button variant="outline" @click="selected = null">
+          <Button size="sm" variant="ghost" @click="selected = null">
             {{ t("policies.templates.cancel") }}
           </Button>
           <Button
+            size="sm"
             data-testid="policy-create"
             :disabled="!isValid || isCreating"
             @click="create"
           >
-            <Loader2 v-if="isCreating" class="mr-2 h-4 w-4 animate-spin" />
+            <Loader2 v-if="isCreating" :size="14" class="animate-spin" />
             {{ t("policies.templates.create") }}
           </Button>
         </DialogFooter>
