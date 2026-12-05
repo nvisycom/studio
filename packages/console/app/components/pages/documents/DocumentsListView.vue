@@ -291,6 +291,14 @@ const totalSize = computed(() => virtualizer.value.getTotalSize());
                 >
                   {{ t("documents.stage.approved") }}
                 </span>
+                <!-- A local original has no stage, but one with a redaction
+                     on disk reads as redacted. -->
+                <span
+                  v-else-if="!entry.row.stage && entry.row.hasRedaction"
+                  class="shrink-0 text-xs text-muted-foreground"
+                >
+                  {{ t("documents.stage.redacted") }}
+                </span>
               </span>
               <span class="flex min-w-0 justify-end">
                 <span
