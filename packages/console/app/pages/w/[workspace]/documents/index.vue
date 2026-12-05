@@ -4,14 +4,14 @@ import type {
 	WorkspaceDocument as NvisyDocument,
 	UpdateWorkspaceDocument,
 } from "@nvisy/sdk/datatypes";
-import { FileText, Loader2, Upload } from "@lucide/vue";
+import { CircleAlert, FileText, Loader2, Upload } from "@lucide/vue";
+import { EmptyState } from "#console/components/shared";
 import { toast } from "vue-sonner";
 import {
 	AssignDocumentDialog,
 	DeleteDocumentDialog,
 	EditDocumentDialog,
-	DocumentsGridView,
-	DocumentsTableView,
+	DocumentsListView,
 	UploadDocumentsDialog,
 } from "#console/components/pages/documents";
 import {
@@ -39,7 +39,6 @@ definePageMeta({
 
 // Search/filter/view state is shared with the header controls via useDocumentsView.
 const {
-	viewMode,
 	uploadOpen: uploadDialogOpen,
 	importOpen: importDialogOpen,
 	documentsQuery,
@@ -355,7 +354,7 @@ onDragStateChanged((over) => {
 
 // Publish the workspace's effective upload cap so the desktop host can skip an
 // oversized OS drop by its size before reading it over IPC. No-op on the web.
-const { currentWorkspace } = useWorkspaces();
+const { currentWorkspace, currentWorkspaceIsLocal } = useWorkspaces();
 watchEffect(() => {
 	setDropSizeLimit(currentWorkspace.value?.settings.maxUploadBytes);
 });
@@ -369,14 +368,14 @@ function handleLoadMore() {
 
 <template>
   <div
-    class="flex flex-col gap-4 p-4 pt-4 pb-6 relative h-[calc(100vh-5.5rem)]"
+    class="relative flex min-h-0 flex-1 flex-col"
     @dragenter="handleDragEnter"
     @dragover="handleDragOver"
     @dragleave="handleDragLeave"
     @drop="handleDrop"
   >
-    <div class="max-w-7xl mx-auto w-full flex flex-col flex-1 min-h-0">
-      <!-- Search, filters, view toggle, and upload live in the app header via
+    <div class="flex min-h-0 w-full flex-1 flex-col">
+      <!-- Search, filters, and upload live in the app header via
            the socket, sharing state with this page via useDocumentsView. -->
       <HeaderSocket>
         <DocumentsHeaderControls />
@@ -388,14 +387,13 @@ function handleLoadMore() {
       </div>
 
       <!-- Error State -->
-      <div
+      <EmptyState
         v-else-if="error"
-        class="p-4 bg-destructive/10 border border-destructive/20 rounded-lg"
-      >
-        <p class="text-sm text-destructive">
-          {{ error.message || t("documents.errors.loadFailed") }}
-        </p>
-      </div>
+        class="flex-1"
+        :icon="CircleAlert"
+        :title="t('documents.errors.loadFailed')"
+        :description="error.message"
+      />
 
       <template v-else>
         <!-- Files Content Area -->
@@ -409,55 +407,23 @@ function handleLoadMore() {
           >
             <div
               v-if="isDraggingOver"
-              class="absolute inset-0 z-50 flex items-center justify-center rounded-lg bg-background/70 backdrop-blur-sm"
+              class="absolute inset-2 z-50 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-background/85"
             >
-              <div
-                class="flex flex-col items-center gap-3 rounded-xl bg-muted/80 px-8 py-6 shadow-sm"
-              >
-                <div
-                  class="flex size-11 items-center justify-center rounded-full bg-background"
-                >
-                  <Upload :size="22" class="text-muted-foreground" />
-                </div>
-                <p class="text-sm font-medium text-foreground">
-                  {{ t("documents.dialogs.upload.dropHint") }}
-                </p>
-              </div>
+              <Upload :size="20" :stroke-width="1.5" class="text-muted-foreground" />
+              <p class="text-[13px] font-medium text-foreground">
+                {{ t("documents.dialogs.upload.dropHint") }}
+              </p>
             </div>
           </Transition>
 
-          <!-- List View (Data Table). The VirtualTable fills its parent's
-               height on its own (its scroll container is `h-full`), so no class
-               is passed here — VirtualTable is multi-root, so an inherited
-               `class` would be dropped with a Vue warning anyway. -->
-          <DocumentsTableView
-            v-if="viewMode === 'list'"
-            :documents="documents"
-            :selection="documentsSelection"
-            @view="viewFile"
-            @edit="openEditDialog"
-            @download="handleDownloadFile"
-            @download-redacted="handleDownloadRedacted"
-            @delete="openDeleteDialog"
-            @export="handleExportFile"
-            @assign="openAssignDialog"
-            @bulk-open="handleBulkOpen"
-            @bulk-download="handleBulkDownload"
-            @bulk-export="handleBulkExport"
-            @bulk-delete="openBulkDeleteDialog"
-            @load-more="handleLoadMore"
-          />
-
-          <!-- Grid View -->
-          <DocumentsGridView
-            v-else
+          <!-- List view: the documents grouped by where each stands. -->
+          <DocumentsListView
             class="h-full"
             :documents="documents"
+            :query="documentsQuery"
+            :grouped="!currentWorkspaceIsLocal"
             :selection="documentsSelection"
-            @bulk-open="handleBulkOpen"
-            @bulk-download="handleBulkDownload"
-            @bulk-export="handleBulkExport"
-            @bulk-delete="openBulkDeleteDialog"
+            :loading="isLoadingMore"
             @view="viewFile"
             @edit="openEditDialog"
             @download="handleDownloadFile"
@@ -465,33 +431,26 @@ function handleLoadMore() {
             @delete="openDeleteDialog"
             @export="handleExportFile"
             @assign="openAssignDialog"
+            @bulk-open="handleBulkOpen"
+            @bulk-download="handleBulkDownload"
+            @bulk-export="handleBulkExport"
+            @bulk-delete="openBulkDeleteDialog"
             @load-more="handleLoadMore"
           />
+
         </div>
 
-        <!-- Empty State -->
-        <div
+        <EmptyState
           v-else
-          class="py-16 text-center flex-1 flex flex-col items-center justify-center"
+          class="flex-1"
+          :icon="FileText"
+          :title="t('documents.table.empty.title')"
+          :description="
+            hasFilters
+              ? t('documents.table.empty.filterDescription')
+              : t('documents.table.empty.description')
+          "
         >
-          <div
-            class="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-muted/50"
-          >
-            <FileText class="h-5 w-5 text-muted-foreground" />
-          </div>
-          <p class="text-sm font-medium text-foreground mb-1">
-            {{ t("documents.table.empty.title") }}
-          </p>
-          <p
-            class="text-sm text-muted-foreground max-w-sm"
-            :class="hasFilters ? 'mb-4' : ''"
-          >
-            {{
-              hasFilters
-                ? t("documents.table.empty.filterDescription")
-                : t("documents.table.empty.description")
-            }}
-          </p>
           <Button
             v-if="hasFilters"
             variant="outline"
@@ -500,7 +459,7 @@ function handleLoadMore() {
           >
             {{ t("documents.actions.clearFilters") }}
           </Button>
-        </div>
+        </EmptyState>
       </template>
     </div>
 
