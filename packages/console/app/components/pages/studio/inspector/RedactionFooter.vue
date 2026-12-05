@@ -32,7 +32,7 @@ const props = defineProps<{
 	redactError?: string;
 	/** The redacted output produced by redaction, once done. */
 	output?: RedactionOutput | null;
-	/** Total entity count. */
+	/** How many findings there are, detected and added by the reviewer. */
 	count: number;
 	/** How many entities the redaction will actually redact (total minus kept). */
 	effectiveRedactCount?: number;

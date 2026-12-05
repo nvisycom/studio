@@ -159,19 +159,6 @@ function locationLabel(entity: StudioEntityView): string {
 	return t("studio.audit.bytes", { start: entity.start, end: entity.end });
 }
 
-/** The primary label for an added-entity row: its matched text when it has one
- * (text spans), else a modality descriptor (a drawn image region / an audio span
- * carry no text value). */
-function addedValueLabel(entity: StudioEntityView): string {
-	if (entity.text) return entity.text;
-	if (entity.modality === "audio")
-		return t("studio.audit.timeSpan", {
-			start: formatTimecode(entity.span.start),
-			end: formatTimecode(entity.span.end),
-		});
-	return t("studio.audit.imageRegion");
-}
-
 // Whether an entity can be located in the document/image/audio (highlighted +
 // focused). Text entities detected only in metadata (e.g. a DOCX hyperlink target)
 // can't; their value still shows but the row isn't clickable. Image and audio
@@ -283,7 +270,7 @@ function clusterActiveClass(cluster: EntityCluster<StudioEntityView>): string {
                 class="min-w-0 flex-1 truncate text-left text-[13px] text-foreground"
                 @click="emit('focus-entity', item.id)"
               >
-                {{ addedValueLabel(item) }}
+                {{ findingValue(item) }}
                 <span class="ml-1 text-xs text-muted-foreground">
                   {{ labelName(item.label) }}
                 </span>
@@ -372,7 +359,7 @@ function clusterActiveClass(cluster: EntityCluster<StudioEntityView>): string {
                       class="truncate"
                       :class="clusterAllRedact(cluster) ? '' : 'line-through'"
                     >
-                      {{ cluster.lead.text || locationLabel(cluster.lead) }}
+                      {{ findingValue(cluster.lead) || locationLabel(cluster.lead) }}
                     </span>
                     <!-- Metadata-only (no position by design): a quiet tag. -->
                     <span
@@ -502,7 +489,7 @@ function clusterActiveClass(cluster: EntityCluster<StudioEntityView>): string {
       :can-redact="canRedact"
       :redact-error="redactError"
       :output="output"
-      :count="count"
+      :count="count + (added?.length ?? 0)"
       :effective-redact-count="effectiveRedactCount"
       @redact="emit('redact')"
       @download-output="emit('download-output')"

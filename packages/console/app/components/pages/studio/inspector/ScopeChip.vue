@@ -36,10 +36,21 @@ watch(open, (isOpen) => {
 
 const chipText = computed(() => listSummary(model.value) || props.anyLabel);
 
+// The options, plus values added by hand, so those can be unticked too.
+const allOptions = computed(() => {
+	const known = new Set(props.options.map((o) => o.value));
+	return [
+		...props.options,
+		...model.value
+			.filter((value) => !known.has(value))
+			.map((value) => ({ value, label: value })),
+	];
+});
+
 // Chosen values first, then the rest; both narrowed by the search.
 const filtered = computed(() => {
 	const q = term.value.trim().toLowerCase();
-	const matches = props.options.filter(
+	const matches = allOptions.value.filter(
 		(option) =>
 			!q ||
 			option.value.toLowerCase().includes(q) ||
@@ -52,12 +63,23 @@ const filtered = computed(() => {
 	];
 });
 
-// A typed value not among the options, offered as its own row.
+// The option the typed text names exactly, by code ("us" → US, not Australia)
+// or by name ("Poland" → PL).
+const exact = computed(() => {
+	const typed = term.value.trim().toLowerCase();
+	if (!typed) return null;
+	const value = props.normalize(term.value);
+	return (
+		allOptions.value.find(
+			(o) => o.value === value || o.label.toLowerCase() === typed,
+		) ?? null
+	);
+});
+
+// A typed value that names no option, offered as its own row.
 const custom = computed(() => {
 	const value = props.normalize(term.value);
-	if (!value) return null;
-	const known = props.options.some((o) => o.value === value);
-	return known || model.value.includes(value) ? null : value;
+	return value && !exact.value ? value : null;
 });
 
 function toggle(value: string) {
@@ -65,12 +87,11 @@ function toggle(value: string) {
 		? model.value.filter((v) => v !== value)
 		: [...model.value, value];
 }
-// Enter takes the exact code typed first ("us" → US, not Australia), then a
-// value to add by hand, then the first match.
+// Enter takes the option typed exactly first, then a value to add by hand,
+// then the first match.
 function onEnter() {
-	const exact = props.normalize(term.value);
-	if (exact && props.options.some((o) => o.value === exact)) {
-		toggle(exact);
+	if (exact.value) {
+		toggle(exact.value.value);
 		term.value = "";
 	} else if (custom.value) addCustom();
 	else if (filtered.value[0]) toggle(filtered.value[0].value);
@@ -124,7 +145,7 @@ function addCustom() {
           v-for="option in filtered"
           :key="option.value"
           type="button"
-          role="menuitemcheckbox"
+          role="checkbox"
           :aria-checked="model.includes(option.value)"
           :class="MENU_ROW_CLASS"
           @click="toggle(option.value)"

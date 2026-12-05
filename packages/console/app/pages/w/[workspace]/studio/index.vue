@@ -105,7 +105,7 @@ const openReview = computed(() =>
 );
 function openComments() {
 	if (openReview.value) navigateTo(wLink(`/reviews/${openReview.value.id}`));
-	else panelTab.value = "review";
+	else showReview();
 }
 
 // The active file's content, derived from its preview blob in the shapes the
@@ -265,6 +265,12 @@ useEventListener(document, "keydown", (e: KeyboardEvent) => {
 const inspectorPanel = ref<InstanceType<typeof SplitterPanel> | null>(null);
 const inspectorCollapsed = ref(false);
 
+/** Open the inspector on its Review tab, expanding it if it's collapsed. */
+function showReview() {
+	panelTab.value = "review";
+	if (inspectorPanel.value?.isCollapsed) inspectorPanel.value.expand();
+}
+
 function toggleInspector() {
 	const panel = inspectorPanel.value;
 	if (!panel) return;
@@ -330,7 +336,7 @@ const auditProps = computed(() => ({
           >
             <MessageSquare :size="15" />
           </Button>
-          <Button variant="outline" size="sm" @click="panelTab = 'review'">
+          <Button variant="outline" size="sm" @click="showReview">
             {{ t("studio.requestReview") }}
           </Button>
         </div>
