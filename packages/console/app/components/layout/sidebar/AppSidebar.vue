@@ -184,8 +184,9 @@ const { total: awaitingMe } = useReviews(
 );
 const myReviewsUrl = computed(() => `${wLink("/reviews")}?assignee=me`);
 
-// The inbox: account notifications, with the live unread count. Server-only.
-const { unreadCount } = useNotifications();
+// The inbox: this workspace's notifications and how many are unread.
+// Server-only.
+const { unreadCount } = useWorkspaceNotifications();
 const topItems = computed(() => [
 	...(showMyReviews.value
 		? [

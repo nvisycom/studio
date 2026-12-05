@@ -5,7 +5,8 @@ import { Button } from "#console/components/ui/button";
 import { EmptyState, SectionHeader } from "#console/components/shared";
 
 /**
- * The inbox: what happened that concerns you, newest first, grouped by day.
+ * The inbox: what happened in this workspace that concerns you, newest first,
+ * grouped by day.
  * A dot marks what's unread; opening a row marks it read, and the header can
  * mark them all. Each row links to where it happened.
  */
@@ -20,7 +21,6 @@ definePageMeta({ pageCategory: "inbox.title" });
 const {
 	notifications,
 	isLoading,
-	load,
 	hasMore,
 	loadMore,
 	isLoadingMore,
@@ -28,7 +28,7 @@ const {
 	markRead,
 	markAllRead,
 	isMarkingAllRead,
-} = useNotifications();
+} = useWorkspaceNotifications({ list: true });
 
 // Read here since the list was loaded, so a row loses its dot at once.
 const readHere = ref(new Set<string>());
@@ -48,7 +48,6 @@ function onScroll(event: Event) {
 	const nearEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 240;
 	if (nearEnd && hasMore.value && !isLoadingMore.value) loadMore();
 }
-onMounted(load);
 
 const timeFormat = computed(
 	() =>
@@ -104,7 +103,7 @@ const days = computed(() => {
 			message: t(messageKey, params),
 			at,
 			unread: !notification.readAt && !readHere.value.has(notification.id),
-			to: to ? wLink(to) : null,
+			to: to ? wLink(to, notification.workspaceHandle) : null,
 		});
 		groups.set(label, rows);
 	}
