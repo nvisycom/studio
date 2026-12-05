@@ -2,6 +2,7 @@ import type { Repository } from "#console/repositories/types";
 import { createDocumentsRepository } from "./documents";
 import { createNotificationSettingsRepository } from "./notification-settings";
 import { createPoliciesRepository } from "./policies";
+import { createRedactionsRepository } from "./redactions";
 
 /*
  * The local, store-backed repository: the within-workspace data source for a
@@ -17,6 +18,7 @@ export function createLocalRepository(): Repository {
 	return {
 		policies: createPoliciesRepository(),
 		documents: createDocumentsRepository(),
+		redactions: createRedactionsRepository(),
 		notificationSettings: createNotificationSettingsRepository(),
 	};
 }
