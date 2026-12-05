@@ -5,15 +5,15 @@ import type {
 	WorkspaceRedactionsQuery,
 } from "@nvisy/sdk/datatypes";
 import type { Repository } from "#console/repositories/types";
-import { allRecords, LOCAL_AUTHOR } from "./documents";
+import { LOCAL_AUTHOR, reconcileFolder } from "./documents";
 import { currentOutputs } from "./runs";
 
 /*
  * The redactions resource of the local store. A local run keeps only its latest
  * redaction (its saved output), and every run of a document writes the same
  * file beside it, so a run's redaction is listed only while that file is still
- * the one it wrote. Each one names that file's record as its output document,
- * which downloads like any other.
+ * the one it wrote, checked against a fresh scan of the folder. Each one names
+ * that file's record as its output document, which downloads like any other.
  */
 
 /** The local store's redactions resource, newest first. */
@@ -23,7 +23,7 @@ export function createRedactionsRepository(): Repository["redactions"] {
 			workspaceId: string,
 			query?: CursorPagination & WorkspaceRedactionsQuery,
 		): Promise<WorkspaceRedactionResultPage> => {
-			const records = await allRecords(workspaceId);
+			const records = await reconcileFolder(workspaceId);
 			const items = (await currentOutputs(workspaceId, records))
 				.filter(
 					({ run }) =>

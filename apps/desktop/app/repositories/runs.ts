@@ -75,15 +75,19 @@ export async function getRun(id: string): Promise<LocalRun | null> {
 }
 
 /**
- * All runs in a workspace, newest-first — the detection-history list offline.
- *
- * The store lists `detections` newest-first and workspace-scoped already, so
- * this just maps each record's body back to a run. Unbounded at a single user's
- * scale (the store caps a page at 1000, the same bound restore-latest uses).
+ * All runs in a workspace, newest-first — the detection-history list offline,
+ * and where redaction outputs are found. The store lists `detections`
+ * newest-first and workspace-scoped, a page at a time; every page is read.
  */
 export async function listRuns(workspaceId: string): Promise<LocalRun[]> {
-	const page = await storeList("detections", { workspaceId, limit: 1000 });
-	return page.items.map(parseRun);
+	const runs: LocalRun[] = [];
+	let after: string | undefined;
+	do {
+		const page = await storeList("detections", { workspaceId, after });
+		runs.push(...page.items.map(parseRun));
+		after = page.nextCursor;
+	} while (after);
+	return runs;
 }
 
 /** A run whose redacted output is still on disk, with that file's record. */
@@ -96,8 +100,8 @@ export interface CurrentOutput {
 /**
  * The runs whose redacted output is still the file they wrote. Every run of a
  * document writes the same file beside it, so a run's output stands only while
- * that file's record (refreshed by each folder scan) has the digest the run
- * saved.
+ * that file's record has the digest the run saved; `records` should come
+ * straight from a folder scan, so the comparison is against the file as it is.
  */
 export async function currentOutputs(
 	workspaceId: string,

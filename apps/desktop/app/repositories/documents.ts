@@ -115,9 +115,7 @@ async function toNamedBytes(blob: Blob, index: number): Promise<NamedBytes> {
 }
 
 /** Every stored record for a workspace, parsed — across all pages. */
-export async function allRecords(
-	workspaceId: string,
-): Promise<LocalDocument[]> {
+async function allRecords(workspaceId: string): Promise<LocalDocument[]> {
 	const out: LocalDocument[] = [];
 	let after: string | undefined;
 	do {
@@ -128,16 +126,120 @@ export async function allRecords(
 	return out;
 }
 
-/** The local store's documents resource, backed by the workspace folder. */
-export function createDocumentsRepository(): Repository["documents"] {
-	/** The workspace's URL handle (not its display name), for document records. */
-	async function workspaceHandle(workspaceId: string): Promise<string> {
-		const record = await storeGet("workspaces", workspaceId);
-		return record
-			? (parseBody<{ handle: string }>(record).handle ?? workspaceId)
-			: workspaceId;
+/** The workspace's URL handle (not its display name), for document records. */
+async function workspaceHandle(workspaceId: string): Promise<string> {
+	const record = await storeGet("workspaces", workspaceId);
+	return record
+		? (parseBody<{ handle: string }>(record).handle ?? workspaceId)
+		: workspaceId;
+}
+
+/**
+ * Bring the index in line with the folder and return its records: a new file
+ * gets a record, a changed one its new hash and size, a renamed one keeps its id,
+ * and a deleted one loses its record. What every read of the folder starts from.
+ */
+export async function reconcileFolder(
+	workspaceId: string,
+): Promise<LocalDocument[]> {
+	await ensureBound(workspaceId);
+	const handle = await workspaceHandle(workspaceId);
+	const scan = await invoke<ScanResult>("documents_scan", {
+		workspaceId,
+	});
+	const byPath = new Map(scan.files.map((f) => [f.path, f]));
+	// Paths that exist on disk but couldn't be read this scan: keep their
+	// records untouched (a transient lock/permission error must not drop a
+	// document's stable id by looking like a deletion).
+	const skipped = new Set(scan.skipped);
+	const records = await allRecords(workspaceId);
+	const seen = new Set<string>();
+	// Records whose path no longer exists on disk — candidates for a rename
+	// match (by content hash) before we treat them as deleted.
+	const orphans: LocalDocument[] = [];
+
+	for (const doc of records) {
+		const file = byPath.get(doc.path);
+		if (!file) {
+			// A skipped (unreadable) path still exists — keep the record as-is,
+			// don't orphan it.
+			if (skipped.has(doc.path)) {
+				seen.add(doc.path);
+			} else {
+				orphans.push(doc);
+			}
+			continue;
+		}
+		seen.add(doc.path);
+		// The bytes changed on disk: refresh size/hash, keep the id.
+		if (file.hash !== doc.hash || file.size !== doc.size) {
+			const next: LocalDocument = {
+				...doc,
+				size: file.size,
+				hash: file.hash,
+				updatedAt: new Date().toISOString(),
+			};
+			await storeUpsert("documents", toRecord(next));
+		}
 	}
 
+	// Match new scanned files to orphaned records by hash first — that's a
+	// rename (keep the id, so studio tabs / runs stay bound); only a file
+	// with no orphan match is genuinely new and gets a fresh id.
+	const orphansByHash = new Map(orphans.map((d) => [d.hash, d]));
+	for (const file of scan.files) {
+		if (seen.has(file.path)) continue;
+		const now = new Date().toISOString();
+		const renamed = orphansByHash.get(file.hash);
+		if (renamed) {
+			orphansByHash.delete(file.hash);
+			const { displayName, extension } = splitName(file.path);
+			await storeUpsert(
+				"documents",
+				toRecord({
+					...renamed,
+					path: file.path,
+					displayName,
+					extension,
+					updatedAt: now,
+				}),
+			);
+			continue;
+		}
+		const { displayName, extension } = splitName(file.path);
+		// A `.redacted.` sibling is a redaction output; everything else is an
+		// original.
+		const kind: WorkspaceDocument["kind"] = /\.redacted\.[^.]+$/.test(file.path)
+			? "redacted"
+			: "original";
+		const doc: LocalDocument = {
+			id: crypto.randomUUID(),
+			path: file.path,
+			displayName,
+			extension,
+			originalFilename: file.path,
+			size: file.size,
+			hash: file.hash,
+			kind,
+			createdAt: now,
+			updatedAt: now,
+			uploadedBy: LOCAL_AUTHOR,
+			workspaceId,
+			workspaceHandle: handle,
+		};
+		await storeUpsert("documents", toRecord(doc));
+	}
+
+	// Any orphan not matched to a rename is genuinely gone — drop its record.
+	for (const orphan of orphansByHash.values()) {
+		await storeDelete("documents", orphan.id);
+	}
+
+	return allRecords(workspaceId);
+}
+
+/** The local store's documents resource, backed by the workspace folder. */
+export function createDocumentsRepository(): Repository["documents"] {
 	/** Write a file into the folder and persist its record, returning the doc. */
 	async function writeDocument(
 		workspaceId: string,
@@ -196,106 +298,9 @@ export function createDocumentsRepository(): Repository["documents"] {
 			workspaceId: string,
 			query?: ListWorkspaceDocuments & CursorPagination,
 		): Promise<WorkspaceDocumentSummaryPage> => {
-			await ensureBound(workspaceId);
-			const handle = await workspaceHandle(workspaceId);
-
-			// Reconcile the index against the folder.
-			const scan = await invoke<ScanResult>("documents_scan", {
-				workspaceId,
-			});
-			const byPath = new Map(scan.files.map((f) => [f.path, f]));
-			// Paths that exist on disk but couldn't be read this scan: keep their
-			// records untouched (a transient lock/permission error must not drop a
-			// document's stable id by looking like a deletion).
-			const skipped = new Set(scan.skipped);
-			const records = await allRecords(workspaceId);
-			const seen = new Set<string>();
-			// Records whose path no longer exists on disk — candidates for a rename
-			// match (by content hash) before we treat them as deleted.
-			const orphans: LocalDocument[] = [];
-
-			for (const doc of records) {
-				const file = byPath.get(doc.path);
-				if (!file) {
-					// A skipped (unreadable) path still exists — keep the record as-is,
-					// don't orphan it.
-					if (skipped.has(doc.path)) {
-						seen.add(doc.path);
-					} else {
-						orphans.push(doc);
-					}
-					continue;
-				}
-				seen.add(doc.path);
-				// The bytes changed on disk: refresh size/hash, keep the id.
-				if (file.hash !== doc.hash || file.size !== doc.size) {
-					const next: LocalDocument = {
-						...doc,
-						size: file.size,
-						hash: file.hash,
-						updatedAt: new Date().toISOString(),
-					};
-					await storeUpsert("documents", toRecord(next));
-				}
-			}
-
-			// Match new scanned files to orphaned records by hash first — that's a
-			// rename (keep the id, so studio tabs / runs stay bound); only a file
-			// with no orphan match is genuinely new and gets a fresh id.
-			const orphansByHash = new Map(orphans.map((d) => [d.hash, d]));
-			for (const file of scan.files) {
-				if (seen.has(file.path)) continue;
-				const now = new Date().toISOString();
-				const renamed = orphansByHash.get(file.hash);
-				if (renamed) {
-					orphansByHash.delete(file.hash);
-					const { displayName, extension } = splitName(file.path);
-					await storeUpsert(
-						"documents",
-						toRecord({
-							...renamed,
-							path: file.path,
-							displayName,
-							extension,
-							updatedAt: now,
-						}),
-					);
-					continue;
-				}
-				const { displayName, extension } = splitName(file.path);
-				// A `.redacted.` sibling is a redaction output; everything else is an
-				// original.
-				const kind: WorkspaceDocument["kind"] = /\.redacted\.[^.]+$/.test(
-					file.path,
-				)
-					? "redacted"
-					: "original";
-				const doc: LocalDocument = {
-					id: crypto.randomUUID(),
-					path: file.path,
-					displayName,
-					extension,
-					originalFilename: file.path,
-					size: file.size,
-					hash: file.hash,
-					kind,
-					createdAt: now,
-					updatedAt: now,
-					uploadedBy: LOCAL_AUTHOR,
-					workspaceId,
-					workspaceHandle: handle,
-				};
-				await storeUpsert("documents", toRecord(doc));
-			}
-
-			// Any orphan not matched to a rename is genuinely gone — drop its record.
-			for (const orphan of orphansByHash.values()) {
-				await storeDelete("documents", orphan.id);
-			}
-
-			// Return the reconciled set, newest-first, applying the kind and search
-			// filters. Like the server, list originals unless `kind` says otherwise.
-			const current = await allRecords(workspaceId);
+			// Like the server, list originals unless `kind` says otherwise, newest
+			// first, narrowed by the search.
+			const current = await reconcileFolder(workspaceId);
 			const kinds = query?.kind ?? ["original"];
 			let items = current
 				.filter((d) => kinds.includes(d.kind))
