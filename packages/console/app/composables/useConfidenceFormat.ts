@@ -15,9 +15,15 @@ export function useConfidenceFormat() {
 	return (value: number) => formatter.value.format(value);
 }
 
-/** A 0–1 fraction as the whole percentage a policy input edits. */
+/**
+ * A 0–1 fraction as the percentage a policy input edits, exactly (0.145 is
+ * 14.5), so saving it untouched stores what was there. Twelve significant
+ * digits drop the float noise of the multiplication (14.499999999999998).
+ */
 export function toConfidencePercent(value: number | undefined) {
-	return value === undefined ? undefined : Math.round(value * 100);
+	return value === undefined
+		? undefined
+		: Number((value * 100).toPrecision(12));
 }
 
 /**
