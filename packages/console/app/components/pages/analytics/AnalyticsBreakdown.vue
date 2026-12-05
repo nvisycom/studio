@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SectionHeader from "#console/components/shared/SectionHeader.vue";
 import { ChevronRight } from "@lucide/vue";
 
 /** One row of a breakdown: a label, its formatted value, and its share (0–1). */
@@ -32,22 +33,19 @@ const pct = (f: number) => `${Math.round(f * 100)}%`;
 </script>
 
 <template>
-  <section class="rounded-xl border border-border/60 bg-card">
-    <header
-      class="flex items-baseline justify-between gap-3 border-b border-border/60 px-4 py-3"
-    >
-      <h3 class="text-sm font-medium text-foreground">{{ title }}</h3>
+  <section class="flex flex-col">
+    <SectionHeader :title="title">
       <span v-if="caption" class="text-xs text-muted-foreground">
         {{ caption }}
       </span>
-    </header>
-    <ul v-if="rows.length" class="divide-y divide-border/50">
+    </SectionHeader>
+    <ul v-if="rows.length" class="divide-y divide-border/60 border-b border-border/60 text-[13px]">
       <li v-for="row in rows" :key="row.key">
         <component
           :is="row.to ? resolveComponent('NuxtLink') : 'div'"
           :to="row.to"
-          class="group grid grid-cols-[minmax(0,1fr)_6rem_auto_2.75rem_1rem] items-center gap-3 px-4 py-2.5 text-sm"
-          :class="row.to && 'transition-colors hover:bg-muted/30'"
+          class="group grid grid-cols-[minmax(0,1fr)_6rem_auto_2.75rem_1rem] items-center gap-3 px-4 py-2.5"
+          :class="row.to && 'hover:bg-muted/50'"
         >
           <div class="min-w-0">
             <p class="truncate text-foreground">{{ row.label }}</p>
@@ -57,7 +55,7 @@ const pct = (f: number) => `${Math.round(f * 100)}%`;
           </div>
           <div class="h-1.5 overflow-hidden rounded-full bg-muted">
             <div
-              class="h-full rounded-full bg-foreground/60"
+              class="h-full rounded-full bg-signal"
               :style="{
                 width: `${Math.max(row.fraction * 100, row.fraction > 0 ? 3 : 0)}%`,
               }"
@@ -78,7 +76,7 @@ const pct = (f: number) => `${Math.round(f * 100)}%`;
         </component>
       </li>
     </ul>
-    <p v-else class="px-4 py-6 text-center text-sm text-muted-foreground">
+    <p v-else class="border-b border-border/60 px-4 py-6 text-center text-[13px] text-muted-foreground">
       {{ emptyText }}
     </p>
   </section>

@@ -19,19 +19,17 @@ import {
 	ShieldCheck,
 	Users,
 	Webhook as WebhookIcon,
+	ChevronRight,
 } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import { personLabel } from "#console/utils/naming";
 import { activityContent } from "#console/utils/activities";
 import { ActivityIcon } from "#console/components/shared";
-import { VirtualTable } from "#console/components/ui/virtual-table";
 import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "#console/components/ui/select";
+	FilterOptions,
+	VirtualTable,
+} from "#console/components/ui/virtual-table";
+import { FILTER_ROW_CLASS } from "#console/components/ui/virtual-table/menu";
 import {
 	Popover,
 	PopoverContent,
@@ -61,7 +59,6 @@ useHead({ title: "Logs" });
 
 definePageMeta({
 	pageCategory: "header.category.analytics",
-	hideCategory: true,
 });
 
 // ── Filters (server-side, via listActivities) ──────────────────────────────
@@ -257,9 +254,9 @@ async function handleExport(format: "csv" | "json") {
 </script>
 
 <template>
-  <!-- Fixed-height page so the virtual table fills and scrolls (like /files). -->
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6 h-[calc(100vh-5.5rem)]">
-    <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 min-h-0">
+  <!-- Edge to edge in the content panel; the table fills and scrolls. -->
+  <div class="flex min-h-0 flex-1 flex-col">
+    <div class="flex min-h-0 w-full flex-1 flex-col">
       <!-- Section tabs in the app-header socket. -->
       <HeaderSocket>
         <SectionTabs :tabs="sectionTabs.observability.value" />
@@ -281,31 +278,25 @@ async function handleExport(format: "csv" | "json") {
           @load-more="loadMore"
         >
           <template #toolbar-filters>
-            <Select v-model="category">
-              <SelectTrigger class="h-8 w-[170px]">
-                <SelectValue :placeholder="t('analytics.logs.category.placeholder')" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">
-                  {{ t("analytics.logs.category.all") }}
-                </SelectItem>
-                <SelectItem v-for="c in CATEGORIES" :key="c" :value="c">
-                  {{ t(`activities.category.${c}`) }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
+            <FilterOptions
+              v-model="category"
+              :label="t('analytics.logs.category.placeholder')"
+              :options="[
+                { value: 'all', label: t('analytics.logs.category.all') },
+                ...CATEGORIES.map((c) => ({ value: c, label: t(`activities.category.${c}`) })),
+              ]"
+            />
 
             <Popover v-model:open="isCalendarOpen">
               <PopoverTrigger as-child>
-                <Button
-                  variant="outline"
-                  class="h-8 w-64 justify-start text-left font-normal"
-                >
-                  <Calendar :size="16" class="mr-2 text-muted-foreground" />
-                  <span class="truncate">{{ rangeLabel }}</span>
-                </Button>
+                <button type="button" :class="FILTER_ROW_CLASS">
+                  <Calendar :size="14" class="shrink-0 text-muted-foreground" />
+                  <span class="min-w-0 flex-1 truncate">{{ t("analytics.logs.date") }}</span>
+                  <span class="max-w-32 truncate text-muted-foreground">{{ rangeLabel }}</span>
+                  <ChevronRight :size="13" class="shrink-0 text-muted-foreground" />
+                </button>
               </PopoverTrigger>
-              <PopoverContent class="w-auto p-0" align="start">
+              <PopoverContent class="w-auto p-0" side="right" align="start" :side-offset="8">
                 <RangeCalendar v-model="calendarRange" />
               </PopoverContent>
             </Popover>
@@ -319,7 +310,7 @@ async function handleExport(format: "csv" | "json") {
                 :disabled="isExporting"
                 @click="handleExport('csv')"
               >
-                <Loader2 v-if="isExporting" :size="16" class="mr-2 animate-spin" />
+                <Loader2 v-if="isExporting" :size="14" class="animate-spin" />
                 <Download v-else :size="16" class="mr-2" />
                 {{ t("analytics.logs.export") }}
               </Button>

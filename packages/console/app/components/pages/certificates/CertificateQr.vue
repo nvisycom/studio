@@ -32,6 +32,7 @@ const qr = computed(() => {
     shape-rendering="crispEdges"
     role="img"
     :aria-label="label"
+    class="dark:rounded-sm dark:bg-white dark:p-1 dark:text-black"
   >
     <path :d="qr.path" fill="currentColor" />
   </svg>

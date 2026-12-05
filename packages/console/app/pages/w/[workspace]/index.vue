@@ -16,10 +16,12 @@ const hasWorkspace = computed(() => !!currentWorkspaceSlug.value);
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-6 p-4 pt-4 pb-6">
+  <!-- The workspace overview runs edge to edge; with no workspace, the
+       getting-started view stays centred. -->
+  <WithWorkspace v-if="hasWorkspace" />
+  <div v-else class="flex flex-1 flex-col p-4 pb-6">
     <div class="mx-auto w-full max-w-6xl">
-      <WithoutWorkspace v-if="!hasWorkspace" />
-      <WithWorkspace v-else />
+      <WithoutWorkspace />
     </div>
   </div>
 </template>

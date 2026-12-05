@@ -49,40 +49,38 @@ async function openFolder() {
 <template>
   <div class="flex min-h-[60vh] flex-col items-center justify-center">
     <div class="mx-auto w-full max-w-md text-center">
-      <h1 class="mb-3 text-2xl font-semibold tracking-tight text-foreground">
+      <h1 class="text-[17px] font-semibold tracking-tight text-foreground">
         {{ t("overview.welcome.titleFirst")
         }}<span v-if="firstName">, {{ firstName }}</span
         >!
       </h1>
-      <p class="mb-8 text-sm leading-relaxed text-muted-foreground">
+      <p class="mt-1.5 text-[13px] text-muted-foreground">
         {{ canCreateServer ? t("overview.welcome.description") : t("overview.welcome.localDescription") }}
       </p>
 
-      <div class="flex items-center justify-center gap-3">
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-2">
         <!-- Open a folder (desktop): creates a local folder-workspace, no account. -->
         <Button
           v-if="canOpenFolder"
-          size="default"
-          class="cursor-pointer gap-2"
+          size="sm"
           :disabled="isOpeningFolder"
           data-testid="onboarding-open-folder"
           @click="openFolder"
         >
-          <Loader2 v-if="isOpeningFolder" :size="16" class="animate-spin" />
-          <FolderOpen v-else :size="16" />
+          <Loader2 v-if="isOpeningFolder" :size="14" class="animate-spin" />
+          <FolderOpen v-else :size="14" />
           {{ t("overview.welcome.openFolder") }}
         </Button>
 
         <!-- Create a server workspace (signed in). -->
         <Button
           v-if="canCreateServer"
-          size="default"
+          size="sm"
           :variant="canOpenFolder ? 'outline' : 'default'"
-          class="cursor-pointer gap-2"
           data-testid="onboarding-create-workspace"
           @click="isCreateWorkspaceSheetOpen = true"
         >
-          <Layers :size="16" />
+          <Layers :size="14" />
           {{ t("overview.welcome.createWorkspace") }}
         </Button>
 
@@ -90,12 +88,11 @@ async function openFolder() {
         <Button
           v-if="canCreateServer && !canOpenFolder"
           as-child
-          size="default"
+          size="sm"
           variant="outline"
-          class="gap-2"
         >
           <NuxtLink to="/account/general">
-            <User :size="16" />
+            <User :size="14" />
             {{ t("overview.welcome.setupProfile") }}
           </NuxtLink>
         </Button>
