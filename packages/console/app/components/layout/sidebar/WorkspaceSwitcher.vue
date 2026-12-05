@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Workspace } from "@nvisy/sdk/datatypes";
-import { ChevronsUpDown, Plus, Layers, HardDrive } from "@lucide/vue";
+import { ChevronDown, Plus, Layers, HardDrive } from "@lucide/vue";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -61,8 +61,7 @@ function folderPath(workspace: Workspace): string {
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
           <SidebarMenuButton
-            size="lg"
-            class="data-[state=open]:bg-sidebar-accent/50 group-data-[collapsible=icon]:justify-center"
+            class="h-8 gap-2 px-1.5 data-[state=open]:bg-sidebar-accent/50 group-data-[collapsible=icon]:justify-center"
           >
             <!-- Local workspace → a drive glyph (no avatar); server → its avatar;
                  none selected → the generic layers mark. -->
@@ -86,7 +85,7 @@ function folderPath(workspace: Workspace): string {
               <Layers class="size-3.5 text-sidebar-foreground/70" />
             </div>
             <div
-              class="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden"
+              class="grid min-w-0 text-left leading-tight group-data-[collapsible=icon]:hidden"
             >
               <span
                 class="truncate text-sm font-medium text-sidebar-foreground"
@@ -97,15 +96,9 @@ function folderPath(workspace: Workspace): string {
                     : t("workspace.select")
                 }}
               </span>
-              <span
-                v-if="currentWorkspace?.description"
-                class="truncate text-xs text-sidebar-foreground/60"
-              >
-                {{ currentWorkspace.description }}
-              </span>
             </div>
-            <ChevronsUpDown
-              class="ml-auto size-4 text-sidebar-foreground/50 group-data-[collapsible=icon]:hidden"
+            <ChevronDown
+              class="size-3.5 shrink-0 text-sidebar-foreground/50 group-data-[collapsible=icon]:hidden"
             />
           </SidebarMenuButton>
         </DropdownMenuTrigger>
