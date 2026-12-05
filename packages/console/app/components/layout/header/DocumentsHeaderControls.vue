@@ -24,6 +24,7 @@ const {
 	openUpload,
 	openImport,
 } = useDocumentsView();
+const { currentWorkspaceIsLocal } = useWorkspaces();
 </script>
 
 <template>
@@ -34,7 +35,9 @@ const {
     <span class="shrink-0 text-sm font-medium text-foreground">
       {{ t("sidebar.documents") }}
     </span>
+    <!-- Stages are the server's; a local workspace's documents have none. -->
     <HeaderTabs
+      v-if="!currentWorkspaceIsLocal"
       v-model="tab"
       class="ml-2"
       :label="t('documents.tabs.label')"

@@ -528,7 +528,6 @@
 			"deleteFailed": "Failed to delete document",
 			"updateFailed": "Failed to update document",
 			"downloadFailed": "Failed to download document",
-			"loadFailed": "Failed to load documents",
 			"exportFailed": "Failed to export documents",
 			"importFailed": "Failed to import documents",
 			"importUnavailable": "Import isn't available for this connection.",
@@ -563,8 +562,10 @@
 		"list": {
 			"findings": "No findings | 1 finding | {count} findings",
 			"select": "Select {name}",
+			"selectGroup": "Select all in {name}",
 			"actions": "Actions for {name}",
-			"showMore": "Show more · {n} left"
+			"showMore": "Show more · {n} left",
+			"groupFailed": "These documents couldn't load."
 		},
 		"tabs": {
 			"all": "All",

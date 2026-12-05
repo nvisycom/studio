@@ -16,6 +16,8 @@ export interface Selection<K extends string | number = string> {
 	allSelected: ComputedRef<boolean>;
 	toggle: (key: K) => void;
 	toggleAll: () => void;
+	/** Select every one of `keys`, or clear them all. */
+	setMany: (keys: K[], selected: boolean) => void;
 }
 
 /**
@@ -30,6 +32,14 @@ export function useSelection<T, K extends string | number>(
 	const selected = shallowRef(new Set<K>());
 
 	const selectableItems = computed(() => items.value.filter(isSelectable));
+
+	// Only items on hand stay selected: one that's gone (deleted, or filtered out
+	// of the list) is dropped, so an action never reaches what isn't shown.
+	watch(items, (list) => {
+		const present = new Set(list.map(getKey));
+		const kept = [...selected.value].filter((key) => present.has(key));
+		if (kept.length !== selected.value.size) selected.value = new Set(kept);
+	});
 
 	const allSelected = computed(() => {
 		if (selectableItems.value.length === 0) return false;
@@ -60,6 +70,15 @@ export function useSelection<T, K extends string | number>(
 		selected.value = new Set<K>();
 	}
 
+	function setMany(keys: K[], on: boolean) {
+		const newSet = new Set(selected.value);
+		for (const key of keys) {
+			if (on) newSet.add(key);
+			else newSet.delete(key);
+		}
+		selected.value = newSet;
+	}
+
 	function select(key: K) {
 		const newSet = new Set(selected.value);
 		newSet.add(key);
@@ -77,6 +96,7 @@ export function useSelection<T, K extends string | number>(
 		allSelected,
 		toggle,
 		toggleAll,
+		setMany,
 		clear,
 		select,
 		deselect,
