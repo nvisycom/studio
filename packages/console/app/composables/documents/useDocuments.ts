@@ -144,7 +144,12 @@ export function useDocuments(options: UseDocumentsOptions = {}) {
 		});
 		const outputId = items[0]?.outputDocumentId;
 		if (!outputId) throw new Error(t("documents.errors.noRedaction"));
-		return downloadDocument(outputId, redactedFileName(fileName));
+		// From the workspace the lookup ran in, even if another is open by now.
+		const response = await repository.documents.downloadDocument(
+			workspaceId,
+			outputId,
+		);
+		return saveBlob(await response.blob(), redactedFileName(fileName));
 	}
 
 	async function getDocument(documentId: string) {
