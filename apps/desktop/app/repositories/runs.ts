@@ -36,7 +36,18 @@ export interface LocalRun {
 	/** The detection result, kept so the run can be restored and redacted. */
 	audit: Audit;
 	/** The output this run's latest redaction wrote, once it has one. */
-	output?: { path: string; redactedAt: string };
+	output?: RunOutput;
+}
+
+/**
+ * A redaction's output on disk. The file is the document's one redacted
+ * sibling, which a later redaction (from any run) or an edit in the folder
+ * replaces, so its digest says whether it is still this run's.
+ */
+export interface RunOutput {
+	path: string;
+	redactedAt: string;
+	sha256: string;
 }
 
 /** Parse a run's body (the audit is serialized within it). */

@@ -7,15 +7,16 @@ import type {
 } from "#console/providers/redaction";
 import type { Repository } from "#console/repositories/types";
 import { locateDocument } from "~/repositories/folder";
-import { getRun, saveRun } from "~/repositories/runs";
+import { getRun, type RunOutput, saveRun } from "~/repositories/runs";
+import { sha256Hex } from "~/utils/hash";
 
 /*
  * The local, engine-backed redaction provider: applies the reviewer's edits to a
  * local run's audit in-process. The engine reads the input from disk and writes
  * the redacted output as a sibling in the workspace folder (so it becomes a
  * persisted `redacted` document), returning its path; this provider reads that
- * output back for the studio's download, then or after a restart. Desktop-only;
- * injected by the plugin.
+ * output back for the studio's download, then or after a restart, as long as
+ * the file is still the one this run wrote. Desktop-only; injected by the plugin.
  */
 
 /** The output the engine's `redact` command writes and returns. */
@@ -40,23 +41,30 @@ async function policiesForRun(
 	return policies.map((p: WorkspacePolicy) => p.definition);
 }
 
-/** A redacted output on disk, read back as a downloadable local output. */
-async function readOutput(
+/** A file in the workspace folder, read whole. */
+async function readFile(
 	workspaceId: string,
 	path: string,
-	redactedAt: string,
-): Promise<RedactionOutput> {
+): Promise<Uint8Array<ArrayBuffer>> {
 	// A raw response; number[] on the WebKitGTK fallback, which `Uint8Array`
 	// accepts too.
 	const raw = await invoke<ArrayBuffer | number[]>("documents_read", {
 		workspaceId,
 		path,
 	});
+	return new Uint8Array(raw);
+}
+
+/** A run's output as a downloadable local output. */
+function toRedactionOutput(
+	output: RunOutput,
+	bytes: Uint8Array<ArrayBuffer>,
+): RedactionOutput {
 	return {
 		kind: "local",
-		bytes: new Uint8Array(raw),
-		fileName: path.split("/").pop() ?? path,
-		redactedAt,
+		bytes,
+		fileName: output.path.split("/").pop() ?? output.path,
+		redactedAt: output.redactedAt,
 	};
 }
 
@@ -87,20 +95,26 @@ export function createLocalRedactionProvider(
 			});
 
 			// The run remembers its output, so a restart can offer it again.
-			const output = {
+			const bytes = await readFile(ws, redacted.path);
+			const output: RunOutput = {
 				path: redacted.path,
 				redactedAt: new Date().toISOString(),
+				sha256: await sha256Hex(bytes),
 			};
 			await saveRun({ ...run, output });
-			return readOutput(ws, output.path, output.redactedAt);
+			return toRedactionOutput(output, bytes);
 		},
 
 		// The output this run's redaction wrote, so the studio offers its
-		// download again after a restart.
+		// download again after a restart; none once the file has been replaced.
 		async findLatest(detectionId: string): Promise<RedactionOutput | null> {
 			const run = await getRun(detectionId);
 			if (!run?.output) return null;
-			return readOutput(workspaceId(), run.output.path, run.output.redactedAt);
+			const bytes = await readFile(workspaceId(), run.output.path).catch(
+				() => null,
+			);
+			if (!bytes || (await sha256Hex(bytes)) !== run.output.sha256) return null;
+			return toRedactionOutput(run.output, bytes);
 		},
 	};
 }

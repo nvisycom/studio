@@ -10,6 +10,7 @@ import type {
 	WorkspaceDocumentSummaryPage,
 } from "@nvisy/sdk/datatypes";
 import type { Repository } from "#console/repositories/types";
+import { sha256Hex } from "~/utils/hash";
 import { ensureBound } from "./folder";
 import {
 	parseBody,
@@ -109,7 +110,7 @@ function toRecord(doc: LocalDocument): StoreRecord {
 /** A file's name and raw bytes, ready to write into the folder. */
 interface NamedBytes {
 	name: string;
-	bytes: Uint8Array;
+	bytes: Uint8Array<ArrayBuffer>;
 }
 
 /** Normalize a Blob/File to its name and bytes for writing into the folder. */
@@ -146,7 +147,7 @@ export function createDocumentsRepository(): Repository["documents"] {
 		workspaceId: string,
 		workspaceHandle: string,
 		path: string,
-		bytes: Uint8Array,
+		bytes: Uint8Array<ArrayBuffer>,
 		kind: WorkspaceDocument["kind"],
 	): Promise<LocalDocument> {
 		// The filename shares the payload, so it goes through JSON and the bytes
@@ -433,16 +434,4 @@ export function createDocumentsRepository(): Repository["documents"] {
 			return { deleted, skipped };
 		},
 	};
-}
-
-/** Lower-case hex SHA-256 of bytes, via the Web Crypto API. */
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-	// Copy into a fresh ArrayBuffer so the digest input is an exact-length
-	// `ArrayBuffer` (not a view over a larger/shared buffer, which the strict
-	// BufferSource type rejects).
-	const buffer = bytes.slice().buffer as ArrayBuffer;
-	const digest = await crypto.subtle.digest("SHA-256", buffer);
-	return Array.from(new Uint8Array(digest))
-		.map((b) => b.toString(16).padStart(2, "0"))
-		.join("");
 }
