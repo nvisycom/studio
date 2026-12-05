@@ -18,7 +18,7 @@ const forwardedProps = useForwardProps(delegatedProps);
   <DialogDescription
     data-slot="dialog-description"
     v-bind="forwardedProps"
-    :class="cn('text-muted-foreground text-sm font-normal', props.class)"
+    :class="cn('text-muted-foreground text-[13px] font-normal', props.class)"
   >
     <slot />
   </DialogDescription>

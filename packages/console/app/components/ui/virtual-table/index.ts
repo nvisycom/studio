@@ -14,3 +14,5 @@ export type {
 } from "./filters";
 
 export { default as TableSearch } from "./TableSearch.vue";
+export { default as FilterOptions } from "./FilterOptions.vue";
+export { default as FilterSeparator } from "./FilterSeparator.vue";

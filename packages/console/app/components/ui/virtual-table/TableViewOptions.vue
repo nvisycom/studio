@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Columns3 } from "@lucide/vue";
+import { SlidersHorizontal } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import {
 	DropdownMenu,
@@ -32,9 +32,14 @@ const visibleCount = computed(
 <template>
   <DropdownMenu>
     <DropdownMenuTrigger as-child>
-      <Button variant="outline" size="sm" class="gap-2"><Columns3 :size="14" />{{ t("table.view.title") }}</Button>
+      <Button variant="ghost" size="sm" class="gap-1.5 text-muted-foreground"><SlidersHorizontal :size="14" />{{ t("table.view.title") }}</Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" class="w-56">
+      <!-- A table's own display options (its ordering) lead the menu. -->
+      <template v-if="$slots.default">
+        <slot />
+        <DropdownMenuSeparator />
+      </template>
       <DropdownMenuLabel>{{ t("table.view.columns") }}</DropdownMenuLabel>
       <DropdownMenuCheckboxItem v-for="column in columns" :key="column.key" :model-value="column.visible" :disabled="!column.hideable || (column.visible && visibleCount === 1)" @update:model-value="emit('toggleColumn', column.key)" @select.prevent>
         {{ column.label }}

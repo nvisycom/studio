@@ -5,10 +5,16 @@ import {
 	AvatarImage,
 } from "#console/components/ui/avatar";
 import { getInitials, gradientForName } from "#console/utils/naming";
+import { cn } from "#console/utils/shadcn";
+
+// Attributes from the caller (a class, a title) land on the avatar itself, not
+// the link or box around it.
+defineOptions({ inheritAttrs: false });
+const attrs = useAttrs();
 
 interface Props {
 	href?: string;
-	size?: "sm" | "md" | "lg";
+	size?: "xs" | "sm" | "md" | "lg";
 	name?: string;
 	src?: string;
 	alt?: string;
@@ -20,12 +26,14 @@ const props = withDefaults(defineProps<Props>(), {
 
 const sizeClasses = computed(() => {
 	switch (props.size) {
+		case "xs":
+			return "size-5 text-[9px]";
 		case "sm":
-			return "h-6 w-6 text-xs";
+			return "size-6 text-xs";
 		case "lg":
-			return "h-12 w-12 text-lg";
+			return "size-12 text-lg";
 		default:
-			return "h-8 w-8 text-sm";
+			return "size-8 text-sm";
 	}
 });
 
@@ -43,10 +51,13 @@ const gradientStyle = computed(() => {
 
 <template>
   <component :is="href ? 'NuxtLink' : 'div'" :to="href" class="inline-block">
-    <Avatar :class="['rounded-full', sizeClasses]">
+    <Avatar
+      v-bind="attrs"
+      :class="cn('rounded-full', sizeClasses, attrs.class as string)"
+    >
       <AvatarImage v-if="src" :src="src" :alt="alt || name || 'Avatar'" />
       <AvatarFallback
-        class="rounded-full text-white font-medium"
+        class="rounded-[inherit] text-white font-medium"
         :style="gradientStyle"
       >
         {{ initials }}

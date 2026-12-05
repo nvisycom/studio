@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Component } from "vue";
 import {
 	Loader2,
 	ChevronDown,
@@ -9,14 +10,6 @@ import {
 } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import type { CreateWorkspace, RasterPolicy } from "@nvisy/sdk/datatypes";
-import {
-	Sheet,
-	SheetContent,
-	SheetDescription,
-	SheetFooter,
-	SheetHeader,
-	SheetTitle,
-} from "#console/components/ui/sheet";
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -42,6 +35,7 @@ import {
 	formToRetention,
 } from "#console/utils/retention";
 import { slugify } from "#console/utils/naming";
+import SidePanel from "./SidePanel.vue";
 
 const { t } = useI18n();
 const open = defineModel<boolean>("open", { required: true });
@@ -58,6 +52,25 @@ const canLocal = computed(() => !!host.value.pickFolder);
 const canRemote = isAuthenticated;
 type Mode = "local" | "remote";
 const mode = ref<Mode>("remote");
+const MODE_OPTIONS: {
+	value: Mode;
+	icon: Component;
+	title: string;
+	hint: string;
+}[] = [
+	{
+		value: "local",
+		icon: HardDrive,
+		title: "typeLocalTitle",
+		hint: "typeLocalHint",
+	},
+	{
+		value: "remote",
+		icon: Cloud,
+		title: "typeRemoteTitle",
+		hint: "typeRemoteHint",
+	},
+];
 // Both kinds offered → a real choice; one kind → that one, no card row.
 const showTypeChoice = computed(() => canLocal.value && canRemote.value);
 
@@ -65,8 +78,9 @@ const showTypeChoice = computed(() => canLocal.value && canRemote.value);
 const displayName = ref("");
 const description = ref("");
 
-// Remote-only form state
-const slug = ref("");
+// Remote-only form state. The slug is immutable and always derived from the
+// workspace name.
+const slug = computed(() => slugify(displayName.value));
 const raster = ref<RasterPolicy>("auto");
 const retention = ref(defaultRetentionForm());
 
@@ -76,11 +90,6 @@ const authorCanApprove = ref(true);
 
 // Local-only form state
 const folder = ref<string | null>(null);
-
-// The slug is immutable and always derived from the workspace name.
-watch(displayName, (value) => {
-	slug.value = slugify(value);
-});
 
 // Collapsible sections (remote advanced)
 const advancedOpen = ref(false);
@@ -94,10 +103,7 @@ const isFormValid = computed(() => {
 });
 
 function resetForm() {
-	// Default the mode to the only (or the richer) option available.
-	mode.value = canRemote.value ? "remote" : "local";
 	displayName.value = "";
-	slug.value = "";
 	description.value = "";
 	raster.value = "auto";
 	retention.value = defaultRetentionForm();
@@ -108,13 +114,11 @@ function resetForm() {
 	retentionOpen.value = false;
 }
 
-// Reset form when the sheet closes (and initialize the mode on open).
+// Opening defaults the mode to the only (or the richer) kind available;
+// closing clears the form.
 watch(open, (isOpen) => {
-	if (isOpen) {
-		mode.value = canRemote.value ? "remote" : "local";
-	} else {
-		resetForm();
-	}
+	if (isOpen) mode.value = canRemote.value ? "remote" : "local";
+	else resetForm();
 });
 
 // Pick the folder for a local workspace; default the name from its last segment.
@@ -178,250 +182,252 @@ const folderDisplay = computed(() => {
 </script>
 
 <template>
-  <Sheet v-model:open="open">
-    <SheetContent
-      side="right"
-      class="flex w-full flex-col gap-0 p-0 sm:max-w-2xl"
+  <SidePanel
+    v-model:open="open"
+    :title="t('workspace.create.title')"
+    :description="t('workspace.create.description')"
+  >
+    <form
+      id="create-workspace-form"
+      @submit.prevent="isFormValid && !isCreating && createWorkspace()"
     >
-      <SheetHeader class="border-b border-border/50">
-        <SheetTitle>{{ t("workspace.create.title") }}</SheetTitle>
-        <SheetDescription>
-          {{ t("workspace.create.description") }}
-        </SheetDescription>
-      </SheetHeader>
+      <div class="space-y-5">
+        <!-- Error Alert -->
+        <Alert v-if="createError" variant="destructive">
+          <AlertDescription>
+            {{ createError.message || t("workspace.create.error") }}
+          </AlertDescription>
+        </Alert>
 
-      <form
-        class="flex min-h-0 flex-1 flex-col"
-        @submit.prevent="isFormValid && !isCreating && createWorkspace()"
-      >
-        <div class="flex-1 space-y-6 overflow-y-auto p-6">
-          <!-- Error Alert -->
-          <Alert v-if="createError" variant="destructive">
-            <AlertDescription>
-              {{ createError.message || t("workspace.create.error") }}
-            </AlertDescription>
-          </Alert>
+        <!-- Type choice (only when both kinds are available). -->
+        <div v-if="showTypeChoice" class="grid grid-cols-2 gap-3">
+          <button
+            v-for="opt in MODE_OPTIONS"
+            :key="opt.value"
+            type="button"
+            class="flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left transition-colors"
+            :class="mode === opt.value
+              ? 'border-foreground/30 bg-muted/50'
+              : 'border-border/60 hover:bg-muted/40'"
+            @click="mode = opt.value"
+          >
+            <div class="flex w-full items-center gap-2">
+              <component :is="opt.icon" :size="14" class="text-foreground" />
+              <span class="text-[13px] font-medium">{{ t(`workspace.create.${opt.title}`) }}</span>
+              <Check
+                v-if="mode === opt.value"
+                :size="14"
+                class="ml-auto text-foreground"
+              />
+            </div>
+            <span class="text-xs text-muted-foreground">
+              {{ t(`workspace.create.${opt.hint}`) }}
+            </span>
+          </button>
+        </div>
 
-          <!-- Type choice (only when both kinds are available). -->
-          <div v-if="showTypeChoice" class="grid grid-cols-2 gap-3">
-            <button
-              v-for="opt in [
-                { value: 'local', icon: HardDrive, title: 'typeLocalTitle', hint: 'typeLocalHint' },
-                { value: 'remote', icon: Cloud, title: 'typeRemoteTitle', hint: 'typeRemoteHint' },
-              ]"
-              :key="opt.value"
-              type="button"
-              class="flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left transition-colors"
-              :class="mode === opt.value
-                ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                : 'border-border/60 hover:border-border hover:bg-muted/40'"
-              @click="mode = opt.value as Mode"
+        <!-- LOCAL: a folder + a name. -->
+        <template v-if="mode === 'local'">
+          <div class="space-y-1.5">
+            <Label>{{ t("workspace.create.folderLabel") }}</Label>
+            <div
+              v-if="folder"
+              class="flex items-center gap-2.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5"
             >
-              <div class="flex w-full items-center gap-2">
-                <component :is="opt.icon" :size="16" class="text-foreground" />
-                <span class="text-sm font-medium">{{ t(`workspace.create.${opt.title}`) }}</span>
-                <Check
-                  v-if="mode === opt.value"
-                  :size="15"
-                  class="ml-auto text-primary"
-                />
-              </div>
-              <span class="text-xs text-muted-foreground">
-                {{ t(`workspace.create.${opt.hint}`) }}
-              </span>
-            </button>
-          </div>
-
-          <!-- LOCAL: a folder + a name. -->
-          <template v-if="mode === 'local'">
-            <div class="space-y-2">
-              <Label>{{ t("workspace.create.folderLabel") }}</Label>
-              <div
-                v-if="folder"
-                class="flex items-center gap-2.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5"
-              >
-                <HardDrive :size="16" class="shrink-0 text-muted-foreground" />
-                <span class="min-w-0 flex-1 truncate font-mono text-sm">{{ folderDisplay }}</span>
-                <button
-                  type="button"
-                  class="shrink-0 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                  @click="chooseFolder"
-                >
-                  {{ t("workspace.create.folderChange") }}
-                </button>
-              </div>
-              <Button
-                v-else
+              <HardDrive :size="16" class="shrink-0 text-muted-foreground" />
+              <span class="min-w-0 flex-1 truncate font-mono text-[13px]">{{ folderDisplay }}</span>
+              <button
                 type="button"
-                variant="outline"
-                class="h-10 w-full justify-start gap-2"
-                :disabled="isChoosingFolder"
+                class="shrink-0 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                 @click="chooseFolder"
               >
-                <Loader2 v-if="isChoosingFolder" :size="16" class="animate-spin" />
-                <FolderOpen v-else :size="16" />
-                {{ t("workspace.create.folderChoose") }}
-              </Button>
-              <p class="text-xs text-muted-foreground">
-                {{ t("workspace.create.folderHint") }}
-              </p>
+                {{ t("workspace.create.folderChange") }}
+              </button>
             </div>
+            <Button
+              v-else
+              type="button"
+              variant="outline"
+              class="w-full justify-start"
+              :disabled="isChoosingFolder"
+              @click="chooseFolder"
+            >
+              <Loader2 v-if="isChoosingFolder" :size="14" class="animate-spin" />
+              <FolderOpen v-else :size="14" />
+              {{ t("workspace.create.folderChoose") }}
+            </Button>
+            <p class="text-xs text-muted-foreground">
+              {{ t("workspace.create.folderHint") }}
+            </p>
+          </div>
 
-            <div class="space-y-2">
-              <Label for="local-name" required>
+          <div class="space-y-1.5">
+            <Label for="local-name" required>
+              {{ t("workspace.create.nameLabel") }}
+            </Label>
+            <Input
+              id="local-name"
+              v-model="displayName"
+              :placeholder="t('workspace.create.namePlaceholder')"
+              maxlength="100"
+            />
+          </div>
+        </template>
+
+        <!-- REMOTE: the full server form. -->
+        <template v-else>
+          <!-- Workspace Name + Slug -->
+          <div class="space-y-5">
+            <div class="space-y-1.5">
+              <Label for="display-name" required>
                 {{ t("workspace.create.nameLabel") }}
               </Label>
               <Input
-                id="local-name"
+                id="display-name"
                 v-model="displayName"
+                data-testid="workspace-name"
                 :placeholder="t('workspace.create.namePlaceholder')"
                 maxlength="100"
               />
             </div>
-          </template>
+            <div class="space-y-1.5">
+              <Label for="workspace-slug">{{
+                t("workspace.create.slugLabel")
+              }}</Label>
+              <Input
+                id="workspace-slug"
+                :model-value="slug"
+                readonly
+                tabindex="-1"
+                aria-readonly="true"
+                class="font-mono text-sm text-muted-foreground"
+                :placeholder="t('workspace.create.slugPlaceholder')"
+              />
+              <p class="text-xs text-muted-foreground">
+                {{ t("workspace.create.slugHint") }}
+              </p>
+            </div>
+          </div>
 
-          <!-- REMOTE: the full server form. -->
-          <template v-else>
-            <!-- Workspace Name + Slug -->
-            <div class="grid gap-5 sm:grid-cols-2">
-              <div class="space-y-2">
-                <Label for="display-name" required>
-                  {{ t("workspace.create.nameLabel") }}
-                </Label>
-                <Input
-                  id="display-name"
-                  v-model="displayName"
-                  data-testid="workspace-name"
-                  :placeholder="t('workspace.create.namePlaceholder')"
-                  maxlength="100"
-                />
-              </div>
-              <div class="space-y-2">
-                <Label for="workspace-slug">{{
-                  t("workspace.create.slugLabel")
-                }}</Label>
-                <Input
-                  id="workspace-slug"
-                  :model-value="slug"
-                  readonly
-                  tabindex="-1"
-                  aria-readonly="true"
-                  class="font-mono text-sm text-muted-foreground"
-                  :placeholder="t('workspace.create.slugPlaceholder')"
-                />
-                <p class="text-xs text-muted-foreground">
-                  {{ t("workspace.create.slugHint") }}
-                </p>
-              </div>
+          <!-- Description -->
+          <div class="space-y-1.5">
+            <Label for="description">{{
+              t("workspace.create.descriptionLabel")
+            }}</Label>
+            <Textarea
+              id="description"
+              v-model="description"
+              :placeholder="t('workspace.create.descriptionPlaceholder')"
+              class="min-h-[72px]"
+              maxlength="200"
+            />
+          </div>
+
+          <!-- Advanced Settings -->
+          <Collapsible v-model:open="advancedOpen" class="space-y-3">
+          <CollapsibleTrigger as-child>
+            <button
+              type="button"
+              class="flex w-full items-center justify-between text-[13px] font-medium text-muted-foreground hover:text-foreground"
+            >
+              {{ t("workspace.create.advancedSettings") }}
+              <ChevronDown
+                :size="14"
+                class="transition-transform"
+                :class="advancedOpen ? 'rotate-180' : ''"
+              />
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent class="space-y-5">
+            <!-- Raster policy -->
+            <div class="flex items-center justify-between gap-4">
+              <Label>{{
+                t("settings.workspace.options.raster.label")
+              }}</Label>
+              <Select v-model="raster">
+                <SelectTrigger class="h-9 w-[200px] shrink-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem v-for="p in RASTER_POLICIES" :key="p" :value="p">
+                    {{ t(`settings.workspace.options.raster.policies.${p}`) }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
-            <!-- Description -->
-            <div class="space-y-2">
-              <Label for="description">{{
-                t("workspace.create.descriptionLabel")
+            <!-- Review: required approvals -->
+            <div class="flex items-center justify-between gap-4">
+              <Label>{{
+                t("settings.workspace.reviews.minApprovals.label")
               }}</Label>
-              <Textarea
-                id="description"
-                v-model="description"
-                :placeholder="t('workspace.create.descriptionPlaceholder')"
-                class="min-h-[72px]"
-                maxlength="200"
+              <Input
+                v-model.number="minApprovals"
+                type="number"
+                min="1"
+                max="100"
+                class="h-9 w-20 shrink-0"
               />
             </div>
 
-            <!-- Advanced Settings -->
-            <Collapsible v-model:open="advancedOpen" class="space-y-3">
-            <CollapsibleTrigger as-child>
-              <button
-                type="button"
-                class="flex w-full items-center justify-between text-sm font-medium text-muted-foreground hover:text-foreground"
-              >
-                {{ t("workspace.create.advancedSettings") }}
-                <ChevronDown
-                  :size="16"
-                  class="transition-transform"
-                  :class="advancedOpen ? 'rotate-180' : ''"
-                />
-              </button>
-            </CollapsibleTrigger>
-            <CollapsibleContent class="space-y-5">
-              <!-- Raster policy -->
-              <div class="flex items-center justify-between gap-4">
-                <Label class="font-normal">{{
-                  t("settings.workspace.options.raster.label")
-                }}</Label>
-                <Select v-model="raster">
-                  <SelectTrigger class="h-9 w-[200px] shrink-0">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem v-for="p in RASTER_POLICIES" :key="p" :value="p">
-                      {{ t(`settings.workspace.options.raster.policies.${p}`) }}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            <!-- Review: author can approve -->
+            <div class="flex items-center justify-between gap-4">
+              <Label>{{
+                t("settings.workspace.reviews.authorCanApprove.label")
+              }}</Label>
+              <Switch v-model="authorCanApprove" class="shrink-0" />
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
 
-              <!-- Review: required approvals -->
-              <div class="flex items-center justify-between gap-4">
-                <Label class="font-normal">{{
-                  t("settings.workspace.reviews.minApprovals.label")
-                }}</Label>
-                <Input
-                  v-model.number="minApprovals"
-                  type="number"
-                  min="1"
-                  max="100"
-                  class="h-9 w-20 shrink-0"
-                />
-              </div>
-
-              <!-- Review: author can approve -->
-              <div class="flex items-center justify-between gap-4">
-                <Label class="font-normal">{{
-                  t("settings.workspace.reviews.authorCanApprove.label")
-                }}</Label>
-                <Switch v-model="authorCanApprove" class="shrink-0" />
-              </div>
+        <!-- Retention -->
+        <Collapsible v-model:open="retentionOpen" class="space-y-3">
+          <CollapsibleTrigger as-child>
+            <button
+              type="button"
+              class="flex w-full items-center justify-between text-[13px] font-medium text-muted-foreground hover:text-foreground"
+            >
+              {{ t("settings.workspace.options.retention.label") }}
+              <ChevronDown
+                :size="14"
+                class="transition-transform"
+                :class="retentionOpen ? 'rotate-180' : ''"
+              />
+            </button>
+          </CollapsibleTrigger>
+            <CollapsibleContent>
+              <RetentionFields v-model:retention="retention" />
             </CollapsibleContent>
           </Collapsible>
+        </template>
+      </div>
 
-          <!-- Retention -->
-          <Collapsible v-model:open="retentionOpen" class="space-y-3">
-            <CollapsibleTrigger as-child>
-              <button
-                type="button"
-                class="flex w-full items-center justify-between text-sm font-medium text-muted-foreground hover:text-foreground"
-              >
-                {{ t("settings.workspace.options.retention.label") }}
-                <ChevronDown
-                  :size="16"
-                  class="transition-transform"
-                  :class="retentionOpen ? 'rotate-180' : ''"
-                />
-              </button>
-            </CollapsibleTrigger>
-              <CollapsibleContent>
-                <RetentionFields v-model:retention="retention" />
-              </CollapsibleContent>
-            </Collapsible>
-          </template>
-        </div>
+    </form>
 
-        <SheetFooter class="flex-row justify-end border-t border-border/50">
-          <Button type="button" variant="outline" @click="open = false">
-            {{ t("workspace.create.cancelButton") }}
-          </Button>
-          <Button
-            type="submit"
-            data-testid="workspace-submit"
-            :disabled="!isFormValid || isCreating"
-          >
-            <Loader2 v-if="isCreating" class="mr-2 h-4 w-4 animate-spin" />
-            {{ mode === "local" ? t("workspace.create.submitLocalButton") : t("workspace.create.submitButton") }}
-          </Button>
-        </SheetFooter>
-      </form>
-    </SheetContent>
-  </Sheet>
+    <template #footer>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="ml-auto"
+        @click="open = false"
+      >
+        {{ t("workspace.create.cancelButton") }}
+      </Button>
+      <Button
+        type="submit"
+        form="create-workspace-form"
+        size="sm"
+        data-testid="workspace-submit"
+        :disabled="!isFormValid || isCreating"
+      >
+        <Loader2 v-if="isCreating" :size="14" class="animate-spin" />
+        {{
+          mode === "local"
+            ? t("workspace.create.submitLocalButton")
+            : t("workspace.create.submitButton")
+        }}
+      </Button>
+    </template>
+  </SidePanel>
 </template>

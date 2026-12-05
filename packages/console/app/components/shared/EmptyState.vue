@@ -1,45 +1,52 @@
 <script setup lang="ts">
-import type { Component } from "vue";
+import type { Component, HTMLAttributes } from "vue";
+import { cn } from "#console/utils/shadcn";
 
 /**
- * The shared empty-state tile: an icon in a rounded muted square, a title, and an
- * optional description, centered in its container. Matches the empty state the
- * data tables render, so "nothing here yet" reads the same across the app. An
- * optional default slot renders a CTA under the text.
+ * The shared empty state: a thin-line icon, a title, and an optional
+ * description, centred in its container. The data tables render it too, so
+ * "nothing here yet" reads the same across the app. An optional default slot
+ * renders the action under the text.
  */
-defineProps<{
+const props = defineProps<{
 	icon: Component;
 	title: string;
 	description?: string;
 	/** Smaller variant for a narrow panel (e.g. the studio inspector). */
 	compact?: boolean;
+	class?: HTMLAttributes["class"];
 }>();
 </script>
 
 <template>
   <div
-    class="flex h-full flex-col items-center justify-center text-center"
-    :class="compact ? 'gap-1 p-6' : 'min-h-[240px] py-16'"
+    :class="
+      cn(
+        'flex h-full flex-col items-center justify-center text-center',
+        compact ? 'gap-1 p-6' : 'min-h-[240px] pt-12 pb-24',
+        props.class,
+      )
+    "
   >
-    <div
-      class="flex items-center justify-center rounded-lg bg-muted/50"
-      :class="compact ? 'mb-2 size-9' : 'mb-4 size-10'"
-    >
-      <component
-        :is="icon"
-        class="text-muted-foreground"
-        :class="compact ? 'size-4.5' : 'size-5'"
-      />
-    </div>
-    <p class="text-sm font-medium text-foreground">{{ title }}</p>
+    <component
+      :is="icon"
+      :stroke-width="1.25"
+      class="text-muted-foreground/60"
+      :class="compact ? 'mb-2 size-7' : 'mb-4 size-10'"
+    />
+    <p class="text-[13px] font-medium text-foreground">{{ title }}</p>
     <p
       v-if="description"
-      class="max-w-sm text-sm text-muted-foreground"
+      class="max-w-xs text-[13px] text-muted-foreground"
       :class="compact ? '' : 'mt-1'"
     >
       {{ description }}
     </p>
-    <div v-if="$slots.default" :class="compact ? 'mt-3' : 'mt-4'">
+    <div
+      v-if="$slots.default"
+      class="flex flex-wrap justify-center gap-2"
+      :class="compact ? 'mt-3' : 'mt-5'"
+    >
       <slot />
     </div>
   </div>

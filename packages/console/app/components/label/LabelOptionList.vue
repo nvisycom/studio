@@ -33,7 +33,7 @@ defineProps<{
     </ComboboxEmpty>
     <ComboboxGroup v-for="section in sections" :key="section.key">
       <ComboboxLabel
-        class="px-2 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+        class="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground"
       >
         {{ section.label || t("common.labelPicker.uncategorized") }}
       </ComboboxLabel>
