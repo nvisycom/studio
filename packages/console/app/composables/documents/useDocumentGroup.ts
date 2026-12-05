@@ -131,13 +131,29 @@ export function useDocumentGroups(
 	} satisfies Record<DocumentGroup, ReturnType<typeof useDocumentGroup>>;
 	const keys = Object.keys(all) as DocumentGroup[];
 
+	// Each group is its own snapshot, so a document that moved stage between two
+	// reads can be in both. It shows once, in the group of its newest copy.
+	const home = computed(() => {
+		const newest = new Map<string, { key: DocumentGroup; updatedAt: string }>();
+		for (const key of keys) {
+			for (const row of all[key].documents.value) {
+				const seen = newest.get(row.id);
+				if (!seen || row.updatedAt > seen.updatedAt)
+					newest.set(row.id, { key, updatedAt: row.updatedAt });
+			}
+		}
+		return newest;
+	});
+
 	const groups = computed<DocumentGroupView[]>(() =>
 		keys
 			.map((key) => {
 				const group = all[key];
 				return {
 					key,
-					rows: group.documents.value,
+					rows: group.documents.value.filter(
+						(row) => home.value.get(row.id)?.key === key,
+					),
 					total: group.total.value,
 					hasMore: group.hasMore.value,
 					loadMore: group.loadMore,

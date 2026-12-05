@@ -202,7 +202,7 @@ const totalSize = computed(() => virtualizer.value.getTotalSize());
           </span>
           <button
             type="button"
-            class="flex h-full flex-1 items-center gap-2 pr-4 pl-2 text-left focus-visible:outline-none"
+            class="flex h-full flex-1 items-center gap-2 pr-4 pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
             :aria-expanded="!collapsed.has(entry.group.key)"
             @click="toggleGroup(entry.group.key)"
           >
