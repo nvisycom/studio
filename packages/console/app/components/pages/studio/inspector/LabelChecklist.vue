@@ -65,62 +65,63 @@ function toggleSection(
 </script>
 
 <template>
-  <div class="@container space-y-0.5">
-    <p v-if="isLoading" class="px-1 py-2 text-sm text-muted-foreground">
+  <div class="@container">
+    <p v-if="isLoading" class="px-2 py-2 text-[13px] text-muted-foreground">
       {{ t("common.labelPicker.loading") }}
     </p>
     <Collapsible
       v-for="section in sections"
       :key="section.key"
       :default-open="true"
-      class="group/category"
+      class="group/category py-0.5"
     >
-      <!-- Category header: a bulk checkbox + the collapse trigger with the colour
-           dot, name, and a selected/total count. A muted band like the audit
-           list's category headers. -->
-      <div class="flex items-center gap-2 rounded-md bg-muted px-3 py-1.5">
+      <!-- Category row: a bulk checkbox, then the collapse trigger with the
+           colour dot, name, and how many of its labels are picked. -->
+      <div class="flex h-[1.875rem] items-center gap-2 rounded-md px-2 hover:bg-muted/50">
         <Checkbox
           :model-value="sectionState(section.items)"
           :aria-label="categoryName(sectionCategory(section.key))"
           @update:model-value="(v) => toggleSection(section.items, v)"
         />
         <CollapsibleTrigger
-          class="section-label flex min-w-0 flex-1 items-center gap-1.5 transition-colors hover:text-foreground"
+          class="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px]"
         >
-          <ChevronRight
-            :size="11"
-            class="shrink-0 transition-transform duration-200 group-data-[state=open]/category:rotate-90"
-          />
           <span
-            class="category-dot shrink-0"
+            class="category-dot size-1.5! shrink-0"
             :data-category="sectionCategory(section.key) ?? undefined"
             aria-hidden="true"
           />
-          <span class="truncate">
+          <span class="truncate font-medium text-foreground">
             {{
               sectionCategory(section.key)
                 ? categoryName(sectionCategory(section.key))
                 : (section.label ?? categoryName(null))
             }}
           </span>
-          <span
-            class="ml-auto rounded-full bg-foreground/10 px-1.5 text-[10px] font-semibold leading-4 text-foreground/70"
-          >
-            {{ sectionSelectedCount(section.items) }}/{{ section.items.length }}
+          <span class="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
+            {{
+              t("studio.detections.countOf", {
+                n: sectionSelectedCount(section.items),
+                total: section.items.length,
+              })
+            }}
           </span>
+          <ChevronRight
+            :size="12"
+            class="shrink-0 text-muted-foreground opacity-0 transition-transform group-hover/category:opacity-100 group-data-[state=open]/category:rotate-90"
+          />
         </CollapsibleTrigger>
       </div>
 
       <CollapsibleContent>
-        <!-- Two columns once the panel is wide enough (container query, so it
-             tracks the panel's width, not the viewport). The grid lives on a
-             plain div inside CollapsibleContent — reka's content element drives
-             the expand/collapse animation and shouldn't also be the grid. -->
-        <div class="grid grid-cols-1 gap-x-2 pl-6 pt-0.5 @md:grid-cols-2">
+        <!-- Two columns once the panel is wide enough (container query). The
+             grid lives on a plain div: reka's content element drives the
+             expand/collapse animation and shouldn't also be the grid. -->
+        <div class="grid grid-cols-1 gap-x-2 @md:grid-cols-2">
           <label
             v-for="label in section.items"
             :key="label.id"
-            class="flex cursor-pointer items-center gap-2 rounded-md py-1 pl-1 pr-1 text-sm transition-colors hover:bg-muted"
+            class="flex h-7 cursor-pointer items-center gap-2 rounded-md pr-2 pl-6 text-[13px] hover:bg-muted/50"
           >
             <Checkbox
               class="shrink-0"
