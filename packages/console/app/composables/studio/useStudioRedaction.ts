@@ -619,21 +619,27 @@ export function useStudioRedaction(target: RedactionTarget) {
 	}
 
 	// Whenever the target detection changes, reset edits + output and — for a
-	// detection that already has a redaction on the server — restore its output so
-	// the panel offers the download without re-running. Guarded against a detection
-	// that changes again mid-lookup.
+	// detection that already has a redaction — restore its output so the panel
+	// offers the download without re-running. Dropped if, mid-lookup, the
+	// detection changes, the reviewer edits, or a redaction starts.
 	watch(
 		detectionId,
 		async (id) => {
 			resetEdits();
 			resetRedaction();
 			if (!id) return;
+			const revision = editRevision;
 			try {
 				const restored = await requireRedactionProvider().findLatest(
 					id,
 					detectionFileName.value ?? undefined,
 				);
-				if (detectionId.value !== id) return;
+				if (
+					detectionId.value !== id ||
+					editRevision !== revision ||
+					redactPhase.value !== "idle"
+				)
+					return;
 				if (restored) {
 					output.value = restored;
 					redactPhase.value = "done";
