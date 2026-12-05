@@ -1,14 +1,8 @@
 <script setup lang="ts">
 import { FolderSync, Loader2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "#console/components/ui/card";
 import { Button } from "#console/components/ui/button";
+import SettingsSection from "./SettingsSection.vue";
 
 /**
  * Desktop-only card for the watched folder: files dropped into the chosen folder
@@ -71,55 +65,52 @@ async function stop() {
 </script>
 
 <template>
-  <Card class="py-0 pt-6 rounded-xl border-border/50">
-    <CardHeader class="pb-4">
-      <CardTitle
-        class="text-xs font-medium tracking-wide uppercase text-muted-foreground"
-        >{{ t("settings.watchedFolder.title") }}</CardTitle
-      >
-      <CardDescription class="text-sm">{{
-        t("settings.watchedFolder.description")
-      }}</CardDescription>
-    </CardHeader>
-    <CardContent class="pb-6">
-      <div class="flex items-center justify-between gap-4">
-        <div class="min-w-0 space-y-0.5">
-          <p class="text-sm font-medium text-foreground">
-            <span v-if="config" class="flex items-center gap-2">
-              <FolderSync :size="15" class="shrink-0 text-muted-foreground" />
-              <span class="truncate font-mono text-xs">{{ config.folder }}</span>
-            </span>
-            <span v-else class="text-muted-foreground">{{
-              t("settings.watchedFolder.none")
-            }}</span>
-          </p>
-          <p v-if="boundElsewhere" class="text-xs text-amber-600">
-            {{ t("settings.watchedFolder.boundElsewhere") }}
-          </p>
-          <p v-else class="text-xs text-muted-foreground">
-            {{ t("settings.watchedFolder.hint") }}
-          </p>
-        </div>
-        <div class="flex shrink-0 items-center gap-2">
-          <Button
-            v-if="config"
-            variant="ghost"
-            size="sm"
-            :disabled="busy"
-            @click="stop"
-          >
-            {{ t("settings.watchedFolder.stop") }}
-          </Button>
-          <Button size="sm" :disabled="busy" @click="choose">
-            <Loader2 v-if="busy" :size="15" class="mr-1.5 animate-spin" />
-            {{
-              config
-                ? t("settings.watchedFolder.change")
-                : t("settings.watchedFolder.choose")
-            }}
-          </Button>
-        </div>
+  <SettingsSection
+    :title="t('settings.watchedFolder.title')"
+    :description="t('settings.watchedFolder.description')"
+  >
+    <div class="flex flex-wrap items-center gap-4 px-4 py-3.5 text-[13px]">
+      <div class="min-w-0 flex-[1_1_17.5rem]">
+        <p class="font-medium text-foreground">
+          <span v-if="config" class="flex items-center gap-2">
+            <FolderSync :size="15" class="shrink-0 text-muted-foreground" />
+            <span class="truncate font-mono text-xs">{{ config.folder }}</span>
+          </span>
+          <span v-else class="text-muted-foreground">{{
+            t("settings.watchedFolder.none")
+          }}</span>
+        </p>
+        <p v-if="boundElsewhere" class="mt-0.5 text-xs text-amber-600">
+          {{ t("settings.watchedFolder.boundElsewhere") }}
+        </p>
+        <p v-else class="mt-0.5 text-xs text-muted-foreground">
+          {{ t("settings.watchedFolder.hint") }}
+        </p>
       </div>
-    </CardContent>
-  </Card>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <Button
+          v-if="config"
+          variant="ghost"
+          size="sm"
+          :disabled="busy"
+          @click="stop"
+        >
+          {{ t("settings.watchedFolder.stop") }}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          :disabled="busy"
+          @click="choose"
+        >
+          <Loader2 v-if="busy" :size="14" class="animate-spin" />
+          {{
+            config
+              ? t("settings.watchedFolder.change")
+              : t("settings.watchedFolder.choose")
+          }}
+        </Button>
+      </div>
+    </div>
+  </SettingsSection>
 </template>

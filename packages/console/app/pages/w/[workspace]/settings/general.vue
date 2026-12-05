@@ -6,29 +6,20 @@ import { Input } from "#console/components/ui/input";
 import { Label } from "#console/components/ui/label";
 import { Textarea } from "#console/components/ui/textarea";
 import { AvatarUploadCard } from "#console/components/avatar";
-import { DangerZoneCard } from "#console/components/pages/settings";
-import { Card, CardContent, CardFooter } from "#console/components/ui/card";
 import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "#console/components/ui/alert-dialog";
-import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
+	SettingsRow,
+	SettingsSection,
+	SettingsPage,
+} from "#console/components/pages/settings";
+import { ConfirmDialog } from "#console/components/shared";
 
 useHead({ title: "Workspace Settings" });
 
 definePageMeta({
 	pageCategory: "header.category.settings",
-	hideCategory: true,
 });
 
 const { t } = useI18n();
-const sectionTabs = useSectionTabs();
 // A local folder-workspace has no server avatar and no membership, so hide the
 // avatar upload and "leave workspace" for it; name/description edits stay (they
 // go through the local seam). Gated on the workspace's origin, not the session,
@@ -38,7 +29,7 @@ const {
 	currentWorkspaceSlug,
 	currentWorkspaceId,
 	currentWorkspaceIsLocal: localWorkspace,
-	isLoading: isLoadingWorkspaces,
+	isPending: isPendingWorkspaces,
 	updateWorkspaceAsync,
 	isUpdating,
 	deleteWorkspaceAsync,
@@ -70,9 +61,10 @@ const { copied: copiedWorkspaceId, copy } = useCopyToClipboard();
 const isLeaveDialogOpen = ref(false);
 const isDeleteDialogOpen = ref(false);
 const deleteConfirmName = ref("");
-
-// Track if form has been initialized
-const formInitialized = ref(false);
+// The typed name starts over each time the dialog opens.
+watch(isDeleteDialogOpen, (isOpen) => {
+	if (!isOpen) deleteConfirmName.value = "";
+});
 
 // Initialize the form from workspace data whenever the loaded workspace changes
 // (first load or a workspace switch). A single watcher avoids a reset-then-init
@@ -84,7 +76,6 @@ watch(
 		if (!workspace) return;
 		workspaceName.value = workspace.displayName;
 		workspaceDescription.value = workspace.description ?? "";
-		formInitialized.value = true;
 	},
 	{ immediate: true },
 );
@@ -94,7 +85,7 @@ const isOwner = computed(() => currentWorkspace.value?.memberRole === "owner");
 
 // Check if info has changed
 const hasInfoChanges = computed(() => {
-	if (!currentWorkspace.value || !formInitialized.value) return false;
+	if (!currentWorkspace.value) return false;
 	return (
 		workspaceName.value !== currentWorkspace.value.displayName ||
 		workspaceDescription.value !== (currentWorkspace.value.description ?? "")
@@ -207,197 +198,183 @@ const canDelete = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6">
-    <div class="max-w-3xl mx-auto w-full">
-      <!-- Section tabs in the app-header socket. -->
-      <HeaderSocket>
-        <SectionTabs :tabs="sectionTabs.settings.value" />
-      </HeaderSocket>
-
-      <!-- Loading State -->
-      <div
-        v-if="isLoadingWorkspaces"
-        class="flex items-center justify-center py-12"
-      >
-        <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-      </div>
-
-      <div v-else-if="currentWorkspace" class="space-y-6">
-        <!-- Workspace Avatar (server-only — hidden offline) -->
-        <AvatarUploadCard
-          v-if="!localWorkspace"
-          :name="currentWorkspace.displayName"
-          :src="avatarSrc"
-          :label="t('settings.workspace.avatar.label')"
-          :description="t('settings.workspace.avatar.description')"
-          :footer="t('settings.workspace.avatar.footer')"
-          :remove-label="t('settings.workspace.avatar.remove')"
-          :is-uploading="isUploadingAvatar"
-          :is-deleting="isDeletingAvatar"
-          @pick="pickAvatar"
-          @remove="removeAvatar"
-        />
-
-        <!-- Workspace Info Card -->
-        <Card class="py-0 pt-6 rounded-xl border-border/50">
-          <CardContent class="space-y-6">
-            <!-- Name + Slug -->
-            <div class="grid gap-5 sm:grid-cols-2">
-              <div class="space-y-2">
-                <Label for="workspaceName" required>{{
-                  t("settings.workspace.name.label")
-                }}</Label>
-                <Input
-                  id="workspaceName"
-                  v-model="workspaceName"
-                  :placeholder="t('settings.workspace.name.placeholder')"
-                  class="h-9"
-                />
-              </div>
-              <div class="space-y-2">
-                <Label for="workspaceId" >{{
-                  t("settings.workspace.id.label")
-                }}</Label>
-                <div class="flex gap-2">
-                  <Input
-                    id="workspaceId"
-                    :model-value="currentWorkspaceSlug ?? ''"
-                    readonly
-                    tabindex="-1"
-                    aria-readonly="true"
-                    class="h-9 flex-1 font-mono text-sm text-muted-foreground"
-                  />
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    @click="copyWorkspaceId"
-                    :title="t('settings.workspace.id.copy')"
-                    class="size-9 shrink-0"
-                  >
-                    <Check
-                      v-if="copiedWorkspaceId"
-                      :size="16"
-                      class="text-emerald-500"
-                    />
-                    <Copy v-else :size="16" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-            <p class="-mt-3 text-xs text-muted-foreground">
-              {{ t("settings.workspace.id.description") }}
-            </p>
-
-            <!-- Workspace Description -->
-            <div class="space-y-2">
-              <Label for="workspaceDescription" >{{
-                t("settings.workspace.description.label")
-              }}</Label>
-              <Textarea
-                id="workspaceDescription"
-                v-model="workspaceDescription"
-                :placeholder="t('settings.workspace.description.placeholder')"
-                class="min-h-[72px] resize-none"
-              />
-              <p class="text-xs text-muted-foreground">
-                {{ t("settings.workspace.description.description") }}
-              </p>
-            </div>
-          </CardContent>
-          <CardFooter
-            class="border-t border-border/50 pb-6 bg-muted/30 rounded-b-xl flex items-center justify-between"
-          >
-            <p class="text-xs text-muted-foreground">
-              {{ t("settings.workspace.info.footer") }}
-            </p>
-            <Button
-              size="sm"
-              @click="saveWorkspaceInfo"
-              :disabled="isUpdating || !hasInfoChanges"
-            >
-              <Loader2 v-if="isUpdating" :size="16" class="mr-2 animate-spin" />
-              {{ t("common.save") }}
-            </Button>
-          </CardFooter>
-        </Card>
-
-        <!-- Leave Workspace (membership is server-only — hidden offline) -->
-        <DangerZoneCard
-          v-if="!localWorkspace"
-          :title="t('settings.workspace.leave.title')"
-          :description="t('settings.workspace.leave.description')"
-          :content="t('settings.workspace.leave.content')"
-          :warning="t('settings.workspace.leave.warning')"
-          :button-label="t('settings.workspace.leave.button')"
-          :is-loading="isLeaving"
-          @action="isLeaveDialogOpen = true"
-        />
-
-        <!-- Delete Workspace (only shown for owners) -->
-        <DangerZoneCard
-          v-if="isOwner"
-          :title="t('settings.workspace.delete.title')"
-          :description="t('settings.workspace.delete.description')"
-          :content="t('settings.workspace.delete.content')"
-          :warning="t('settings.workspace.delete.warning')"
-          :button-label="t('settings.workspace.delete.button')"
-          :is-loading="isDeleting"
-          @action="isDeleteDialogOpen = true"
-        />
-      </div>
-
-      <!-- No workspace state -->
-      <div v-else class="flex items-center justify-center py-12">
-        <p class="text-sm text-muted-foreground">
-          {{ t("settings.workspace.noWorkspace") }}
-        </p>
-      </div>
+  <SettingsPage
+    :title="t('header.tabs.settings.general')"
+    :description="t('settings.workspace.generalDescription')"
+  >
+    <div
+      v-if="isPendingWorkspaces"
+      class="flex items-center justify-center py-12"
+    >
+      <Loader2 :size="24" class="animate-spin text-muted-foreground" />
     </div>
 
-    <!-- Leave Workspace Dialog -->
-    <AlertDialog v-model:open="isLeaveDialogOpen">
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{{
-            t("settings.workspace.leave.dialog.title")
-          }}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {{ t("settings.workspace.leave.dialog.description") }}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel :disabled="isLeaving">{{
-            t("common.cancel")
-          }}</AlertDialogCancel>
-          <AlertDialogAction
-            @click="handleLeaveWorkspace"
-            :disabled="isLeaving"
-            class="bg-destructive text-white hover:bg-destructive/90"
-          >
-            <Loader2 v-if="isLeaving" :size="16" class="mr-2 animate-spin" />
-            {{ t("settings.workspace.leave.button") }}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <template v-else-if="currentWorkspace">
 
-    <!-- Delete Workspace Dialog -->
-    <AlertDialog v-model:open="isDeleteDialogOpen">
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{{
-            t("settings.workspace.delete.dialog.title")
-          }}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {{
-              t("settings.workspace.delete.dialog.description", {
-                name: currentWorkspace?.displayName,
-              })
-            }}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div class="py-4">
-          <Label for="deleteConfirm" required>
+      <!-- Workspace avatar (server-only, hidden offline). -->
+      <AvatarUploadCard
+        v-if="!localWorkspace"
+        :name="currentWorkspace.displayName"
+        :src="avatarSrc"
+        :label="t('settings.workspace.avatar.label')"
+        :description="t('settings.workspace.avatar.description')"
+        :footer="t('settings.workspace.avatar.footer')"
+        :remove-label="t('settings.workspace.avatar.remove')"
+        :is-uploading="isUploadingAvatar"
+        :is-deleting="isDeletingAvatar"
+        @pick="pickAvatar"
+        @remove="removeAvatar"
+      />
+
+      <div class="flex flex-col gap-9">
+        <!-- Name, handle, and description. -->
+        <SettingsSection
+          :title="t('settings.workspace.info.title')"
+          :hint="t('settings.workspace.info.footer')"
+        >
+          <template #action>
+            <Button
+              size="sm"
+              variant="outline"
+              :disabled="isUpdating || !hasInfoChanges"
+              @click="saveWorkspaceInfo"
+            >
+              <Loader2 v-if="isUpdating" :size="14" class="animate-spin" />
+              {{ t("common.save") }}
+            </Button>
+          </template>
+          <SettingsRow
+            for="workspaceName"
+            :label="t('settings.workspace.name.label')"
+          >
+            <Input
+              id="workspaceName"
+              v-model="workspaceName"
+              :placeholder="t('settings.workspace.name.placeholder')"
+              class="h-8 w-60 text-[13px]"
+            />
+          </SettingsRow>
+          <SettingsRow
+            for="workspaceId"
+            :label="t('settings.workspace.id.label')"
+            :description="t('settings.workspace.id.description')"
+          >
+            <div class="flex items-center gap-1">
+              <Input
+                id="workspaceId"
+                :model-value="currentWorkspaceSlug ?? ''"
+                readonly
+                tabindex="-1"
+                aria-readonly="true"
+                class="h-8 w-52 font-mono text-xs text-muted-foreground"
+              />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                class="size-8 text-muted-foreground"
+                :title="t('settings.workspace.id.copy')"
+                :aria-label="t('settings.workspace.id.copy')"
+                @click="copyWorkspaceId"
+              >
+                <Check v-if="copiedWorkspaceId" :size="15" class="text-emerald-500" />
+                <Copy v-else :size="15" />
+              </Button>
+            </div>
+          </SettingsRow>
+          <div class="px-4 py-3.5 text-[13px]">
+            <label for="workspaceDescription" class="block font-medium text-foreground">
+              {{ t("settings.workspace.description.label") }}
+            </label>
+            <p class="mt-0.5 text-muted-foreground">
+              {{ t("settings.workspace.description.description") }}
+            </p>
+            <Textarea
+              id="workspaceDescription"
+              v-model="workspaceDescription"
+              :placeholder="t('settings.workspace.description.placeholder')"
+              class="mt-2.5 min-h-[72px] resize-none text-[13px]"
+            />
+          </div>
+        </SettingsSection>
+
+        <!-- Leaving and deleting: membership is server-only (hidden offline);
+             deleting is for owners. What each costs is said once, in its
+             confirmation. -->
+        <SettingsSection
+          v-if="!localWorkspace || isOwner"
+          :title="t('settings.dangerZone')"
+        >
+          <SettingsRow
+            v-if="!localWorkspace"
+            :label="t('settings.workspace.leave.title')"
+            :description="t('settings.workspace.leave.description')"
+          >
+            <Button
+              size="sm"
+              variant="outline"
+              class="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              :disabled="isLeaving"
+              @click="isLeaveDialogOpen = true"
+            >
+              <Loader2 v-if="isLeaving" :size="14" class="animate-spin" />
+              {{ t("settings.workspace.leave.button") }}
+            </Button>
+          </SettingsRow>
+          <SettingsRow
+            v-if="isOwner"
+            :label="t('settings.workspace.delete.title')"
+            :description="t('settings.workspace.delete.description')"
+          >
+            <Button
+              size="sm"
+              variant="outline"
+              class="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              :disabled="isDeleting"
+              @click="isDeleteDialogOpen = true"
+            >
+              <Loader2 v-if="isDeleting" :size="14" class="animate-spin" />
+              {{ t("settings.workspace.delete.button") }}
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
+      </div>
+    </template>
+
+    <!-- No workspace state -->
+    <div v-else class="flex items-center justify-center py-12">
+      <p class="text-sm text-muted-foreground">
+        {{ t("settings.workspace.noWorkspace") }}
+      </p>
+    </div>
+
+    <ConfirmDialog
+      v-model:open="isLeaveDialogOpen"
+      :title="t('settings.workspace.leave.dialog.title')"
+      :description="t('settings.workspace.leave.dialog.description')"
+      :confirm-label="t('settings.workspace.leave.confirm')"
+      :cancel-label="t('common.cancel')"
+      :is-loading="isLeaving"
+      @confirm="handleLeaveWorkspace"
+    />
+
+    <!-- Deleting asks for the workspace's name, typed out. -->
+    <ConfirmDialog
+      v-model:open="isDeleteDialogOpen"
+      :title="t('settings.workspace.delete.dialog.title')"
+      :description="
+        t('settings.workspace.delete.dialog.description', {
+          name: currentWorkspace?.displayName,
+        })
+      "
+      :confirm-label="t('settings.workspace.delete.confirm')"
+      :cancel-label="t('common.cancel')"
+      :is-loading="isDeleting"
+      :confirm-disabled="!canDelete"
+      @confirm="handleDeleteWorkspace"
+    >
+      <template #details>
+        <div class="space-y-1.5">
+          <Label for="deleteConfirm">
             {{
               t("settings.workspace.delete.dialog.confirmLabel", {
                 name: currentWorkspace?.displayName,
@@ -408,25 +385,10 @@ const canDelete = computed(() => {
             id="deleteConfirm"
             v-model="deleteConfirmName"
             :placeholder="currentWorkspace?.displayName"
-            class="mt-2"
+            autocomplete="off"
           />
         </div>
-        <AlertDialogFooter>
-          <AlertDialogCancel
-            :disabled="isDeleting"
-            @click="deleteConfirmName = ''"
-            >{{ t("common.cancel") }}</AlertDialogCancel
-          >
-          <AlertDialogAction
-            @click="handleDeleteWorkspace"
-            :disabled="isDeleting || !canDelete"
-            class="bg-destructive text-white hover:bg-destructive/90"
-          >
-            <Loader2 v-if="isDeleting" :size="16" class="mr-2 animate-spin" />
-            {{ t("settings.workspace.delete.button") }}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  </div>
+      </template>
+    </ConfirmDialog>
+  </SettingsPage>
 </template>

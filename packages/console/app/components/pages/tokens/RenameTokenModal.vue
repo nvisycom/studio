@@ -78,10 +78,11 @@ function confirmRename() {
         />
       </div>
       <DialogFooter>
-        <Button @click="closeModal" variant="outline">
+        <Button size="sm" @click="closeModal" variant="ghost">
           {{ t("tokens.modals.rename.cancelButton") }}
         </Button>
         <Button
+          size="sm"
           @click="confirmRename"
           :disabled="!newTokenName.trim() || newTokenName === token?.displayName"
         >

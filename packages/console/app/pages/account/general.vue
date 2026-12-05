@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { Loader2 } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
+import {
+	SettingsRow,
+	SettingsSection,
+	SettingsPage,
+} from "#console/components/pages/settings";
 import { Input } from "#console/components/ui/input";
 import { Label } from "#console/components/ui/label";
 import { AvatarUploadCard } from "#console/components/avatar";
 import { PasswordInput } from "#console/components/shared";
 import { personLabel } from "#console/utils/naming";
-import { Card, CardContent, CardFooter } from "#console/components/ui/card";
-import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
 import SignInMethodsCard from "#console/components/pages/account/SignInMethodsCard.vue";
 import type { IdentityProvider } from "@nvisy/sdk/datatypes";
 import { toast } from "vue-sonner";
@@ -16,11 +19,9 @@ useHead({ title: "Account" });
 
 definePageMeta({
 	pageCategory: "header.category.settings",
-	hideCategory: true,
 });
 
 const { t } = useI18n();
-const sectionTabs = useSectionTabs();
 
 // Account pages are entirely server/account-backed. In local-first mode
 // (desktop, no account) their entry points are already hidden, but the route is
@@ -38,7 +39,7 @@ const {
 	username: accountUsername,
 	emailAddress,
 	avatarUrl: accountAvatarUrl,
-	isLoading,
+	isPending,
 	updateAccountAsync,
 	isUpdating,
 	setPasswordAsync,
@@ -313,19 +314,18 @@ async function savePassword() {
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6">
-    <div class="mx-auto w-full max-w-3xl">
-      <!-- Section tabs in the app-header socket. -->
-      <HeaderSocket>
-        <SectionTabs :tabs="sectionTabs.account.value" />
-      </HeaderSocket>
+  <SettingsPage
+    :title="t('sidebar.profile')"
+    :description="t('account.pageDescription')"
+  >
+    <div>
 
       <!-- Loading State -->
-      <div v-if="isLoading" class="flex items-center justify-center py-12">
+      <div v-if="isPending" class="flex items-center justify-center py-12">
         <Loader2 :size="24" class="animate-spin text-muted-foreground" />
       </div>
 
-      <div v-else class="space-y-6">
+      <div v-else class="flex flex-col gap-9">
         <!-- Avatar Card -->
         <AvatarUploadCard
           :name="avatarLabel"
@@ -340,96 +340,87 @@ async function savePassword() {
           @remove="removeAvatar"
         />
 
-        <!-- Profile Info Card -->
-        <Card class="rounded-xl border-border/50 py-0 pt-6">
-          <CardContent class="space-y-5">
-            <!-- Display Name -->
-            <div class="space-y-2">
-              <Label for="displayName" required>
-                {{ t("account.profile.nameLabel") }}
-              </Label>
-              <Input
-                id="displayName"
-                v-model="displayName"
-                :placeholder="t('account.profile.namePlaceholder')"
-                class="h-9 max-w-md"
-              />
-              <p class="text-xs text-muted-foreground">
-                {{ t("account.profile.nameHint") }}
-              </p>
-            </div>
-
-            <!-- Username -->
-            <div class="space-y-2">
-              <Label for="username" required>
-                {{ t("account.profile.usernameLabel") }}
-              </Label>
-              <Input
-                id="username"
-                v-model="username"
-                :placeholder="t('account.profile.usernamePlaceholder')"
-                class="h-9 max-w-md"
-                autocapitalize="none"
-                autocomplete="username"
-                :aria-invalid="!!usernameError"
-              />
-              <p v-if="usernameError" class="text-xs text-destructive">
-                {{ usernameError }}
-              </p>
-              <p v-else class="text-xs text-muted-foreground">
-                {{ t("account.profile.usernameHint") }}
-              </p>
-            </div>
-          </CardContent>
-          <CardFooter
-            class="flex items-center justify-between rounded-b-xl border-t border-border/50 bg-muted/30 pb-6"
-          >
-            <p class="text-xs text-muted-foreground">
-              {{ t("account.profile.footer") }}
-            </p>
-            <Button size="sm" @click="saveProfile" :disabled="isUpdating">
-              <Loader2 v-if="isUpdating" :size="16" class="mr-2 animate-spin" />
+        <!-- Name and username. -->
+        <SettingsSection
+          :title="t('account.profile.title')"
+          :hint="t('account.profile.footer')"
+        >
+          <template #action>
+            <Button
+              size="sm"
+              variant="outline"
+              :disabled="isUpdating"
+              @click="saveProfile"
+            >
+              <Loader2 v-if="isUpdating" :size="14" class="animate-spin" />
               {{ t("common.save") }}
             </Button>
-          </CardFooter>
-        </Card>
-
-        <!-- Email & Password Card -->
-        <Card class="rounded-xl border-border/50 py-0 pt-6">
-          <!-- No footer in the set-a-password state (no existing password, form
-               not yet revealed), so the content needs its own bottom padding —
-               otherwise the "Set a password" button clips the card's edge. -->
-          <CardContent
-            class="space-y-5"
-            :class="!hasPassword && !showFirstPasswordForm && 'pb-6'"
+          </template>
+          <SettingsRow
+            for="displayName"
+            :label="t('account.profile.nameLabel')"
+            :description="t('account.profile.nameHint')"
           >
-            <!-- Email Address (read-only) -->
-            <div class="space-y-2">
-              <Label for="email" required>
-                {{ t("account.email.label") }}
-              </Label>
-              <Input
-                id="email"
-                v-model="email"
-                type="email"
-                readonly
-                class="h-9 max-w-md bg-muted/50 text-muted-foreground"
-              />
-              <p class="text-xs text-muted-foreground">
-                {{ t("account.email.hint") }}
-              </p>
-            </div>
+            <Input
+              id="displayName"
+              v-model="displayName"
+              :placeholder="t('account.profile.namePlaceholder')"
+              class="h-8 w-60 text-[13px]"
+            />
+          </SettingsRow>
+          <SettingsRow
+            for="username"
+            :label="t('account.profile.usernameLabel')"
+            :description="t('account.profile.usernameHint')"
+          >
+            <Input
+              id="username"
+              v-model="username"
+              :placeholder="t('account.profile.usernamePlaceholder')"
+              class="h-8 w-60 text-[13px]"
+              autocapitalize="none"
+              autocomplete="username"
+              :aria-invalid="!!usernameError"
+              :aria-describedby="usernameError ? 'username-error' : undefined"
+            />
+            <p
+              v-if="usernameError"
+              id="username-error"
+              class="mt-1 w-60 text-xs text-destructive"
+            >
+              {{ usernameError }}
+            </p>
+          </SettingsRow>
+        </SettingsSection>
 
-            <!-- Password -->
-            <div class="space-y-4 border-t border-border/50 pt-5">
+        <!-- Email and password. -->
+        <SettingsSection :title="t('account.signIn')">
+          <SettingsRow
+            for="email"
+            :label="t('account.email.label')"
+            :description="t('account.email.hint')"
+          >
+            <Input
+              id="email"
+              v-model="email"
+              type="email"
+              readonly
+              class="h-8 w-60 bg-muted/50 text-[13px] text-muted-foreground"
+            />
+          </SettingsRow>
+
+          <!-- Password -->
+          <div class="space-y-4 px-4 py-3.5 text-[13px]">
               <!-- No password (OIDC-only) and not yet stepped up: prompt to set
                    one. Setting a first password needs a fresh re-auth, so this
                    redirects to the provider first, then reveals the form. -->
               <template v-if="!hasPassword && !showFirstPasswordForm">
                 <div class="flex items-center justify-between gap-4">
-                  <div class="space-y-1">
-                    <Label>{{ t("account.password.label") }}</Label>
-                    <p class="text-xs text-muted-foreground">
+                  <div>
+                    <p class="font-medium text-foreground">
+                      {{ t("account.password.label") }}
+                    </p>
+                    <p class="mt-0.5 text-muted-foreground">
                       {{ t("account.password.noneHint") }}
                     </p>
                   </div>
@@ -522,11 +513,10 @@ async function savePassword() {
                   />
                 </div>
               </template>
-            </div>
-          </CardContent>
-          <CardFooter
+          </div>
+          <div
             v-if="hasPassword || showFirstPasswordForm"
-            class="flex items-center justify-between rounded-b-xl border-t border-border/50 bg-muted/30 pb-6"
+            class="flex items-center justify-between gap-4 bg-muted/30 px-4 py-2.5"
           >
             <!-- Remove-password only when it isn't the account's only method. -->
             <Button
@@ -539,8 +529,7 @@ async function savePassword() {
             >
               <Loader2
                 v-if="isRemovingPassword"
-                :size="16"
-                class="mr-2 animate-spin"
+                :size="14" class="animate-spin"
               />
               {{ t("account.password.remove") }}
             </Button>
@@ -549,18 +538,18 @@ async function savePassword() {
             </p>
             <Button
               size="sm"
-              @click="savePassword"
+              variant="outline"
               :disabled="isUpdatingPassword || !newPassword"
+              @click="savePassword"
             >
               <Loader2
                 v-if="isUpdatingPassword"
-                :size="16"
-                class="mr-2 animate-spin"
+                :size="14" class="animate-spin"
               />
               {{ t("account.password.button") }}
             </Button>
-          </CardFooter>
-        </Card>
+          </div>
+        </SettingsSection>
 
         <!-- Sign-in methods (connected providers) -->
         <SignInMethodsCard
@@ -574,5 +563,5 @@ async function savePassword() {
         />
       </div>
     </div>
-  </div>
+  </SettingsPage>
 </template>

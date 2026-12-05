@@ -8,7 +8,6 @@ import { Loader2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { Button } from "#console/components/ui/button";
 import { Input } from "#console/components/ui/input";
-import { Label } from "#console/components/ui/label";
 import { Switch } from "#console/components/ui/switch";
 import {
 	Select,
@@ -18,16 +17,11 @@ import {
 	SelectValue,
 } from "#console/components/ui/select";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "#console/components/ui/card";
-import {
 	RetentionFields,
+	SettingsRow,
+	SettingsSection,
 	WatchedFolderCard,
+	SettingsPage,
 } from "#console/components/pages/settings";
 import { RASTER_POLICIES } from "#console/utils/raster";
 import {
@@ -37,17 +31,14 @@ import {
 	retentionEquals,
 	retentionToForm,
 } from "#console/utils/retention";
-import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
 
 useHead({ title: "Workspace Data" });
 
 definePageMeta({
 	pageCategory: "header.category.settings",
-	hideCategory: true,
 });
 
 const { t } = useI18n();
-const sectionTabs = useSectionTabs();
 // The watched-folder card is a desktop-only, device-scoped ingestion setting.
 const { isDesktop } = usePlatform();
 
@@ -55,7 +46,7 @@ const {
 	currentWorkspace,
 	currentWorkspaceId,
 	currentWorkspaceIsLocal,
-	isLoading: isLoadingWorkspaces,
+	isPending: isPendingWorkspaces,
 	updateWorkspaceAsync,
 	isUpdating,
 } = useWorkspaces();
@@ -172,200 +163,130 @@ async function saveWorkspaceSettings() {
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6">
-    <div class="max-w-3xl mx-auto w-full">
-      <!-- Section tabs in the app-header socket. -->
-      <HeaderSocket>
-        <SectionTabs :tabs="sectionTabs.settings.value" />
-      </HeaderSocket>
+  <SettingsPage
+    :title="t('header.tabs.settings.data')"
+    :description="t('settings.workspace.dataDescription')"
+  >
+    <div
+      v-if="isPendingWorkspaces"
+      class="flex items-center justify-center py-12"
+    >
+      <Loader2 :size="24" class="animate-spin text-muted-foreground" />
+    </div>
 
-      <!-- Loading State -->
-      <div
-        v-if="isLoadingWorkspaces"
-        class="flex items-center justify-center py-12"
-      >
-        <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-      </div>
+    <template v-else-if="currentWorkspace">
 
-      <div v-else-if="currentWorkspace" class="space-y-6">
-        <!-- Workspace Options Card -->
-        <Card class="py-0 pt-6 rounded-xl border-border/50">
-          <CardHeader class="pb-4">
-            <CardTitle
-              class="text-xs font-medium tracking-wide uppercase text-muted-foreground"
-              >{{ t("settings.workspace.options.title") }}</CardTitle
-            >
-            <CardDescription class="text-sm">{{
-              t("settings.workspace.options.description")
-            }}</CardDescription>
-          </CardHeader>
-          <CardContent class="space-y-6">
-            <!-- Raster policy -->
-            <div class="flex items-center justify-between gap-4">
-              <div class="space-y-0.5">
-                <Label>{{
-                  t("settings.workspace.options.raster.label")
-                }}</Label>
-                <p class="text-xs text-muted-foreground">
-                  {{ t("settings.workspace.options.raster.description") }}
-                </p>
-              </div>
-              <Select v-model="raster">
-                <SelectTrigger class="h-9 w-[160px] shrink-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem v-for="p in RASTER_POLICIES" :key="p" :value="p">
-                    {{ t(`settings.workspace.options.raster.policies.${p}`) }}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </CardContent>
-          <CardFooter
-            class="border-t border-border/50 pb-6 bg-muted/30 rounded-b-xl flex items-center justify-between"
-          >
-            <p class="text-xs text-muted-foreground">
-              {{ t("settings.workspace.options.footer") }}
-            </p>
-            <Button
-              size="sm"
-              @click="saveWorkspaceSettings"
-              :disabled="isUpdating || !hasOptionsChanges"
-            >
-              <Loader2 v-if="isUpdating" :size="16" class="mr-2 animate-spin" />
-              {{ t("common.save") }}
-            </Button>
-          </CardFooter>
-        </Card>
-
-        <!-- Retention Card -->
-        <Card class="py-0 pt-6 rounded-xl border-border/50">
-          <CardHeader class="pb-4">
-            <CardTitle
-              class="text-xs font-medium tracking-wide uppercase text-muted-foreground"
-              >{{ t("settings.workspace.options.retention.label") }}</CardTitle
-            >
-            <CardDescription class="text-sm">{{
-              t("settings.workspace.options.retention.description")
-            }}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <RetentionFields v-model:retention="retention" />
-          </CardContent>
-          <CardFooter
-            class="border-t border-border/50 pb-6 bg-muted/30 rounded-b-xl flex items-center justify-between"
-          >
-            <p class="text-xs text-muted-foreground">
-              {{ t("settings.workspace.options.retention.footer") }}
-            </p>
-            <Button
-              size="sm"
-              @click="saveWorkspaceSettings"
-              :disabled="isUpdating || !hasRetentionChanges"
-            >
-              <Loader2 v-if="isUpdating" :size="16" class="mr-2 animate-spin" />
-              {{ t("common.save") }}
-            </Button>
-          </CardFooter>
-        </Card>
-
-        <!-- Reviews Card: the approval policy for document reviews. Reviews
-             run on the server, so a local workspace has none to configure. -->
-        <Card
-          v-if="!currentWorkspaceIsLocal"
-          class="py-0 pt-6 rounded-xl border-border/50"
+      <div class="flex flex-col gap-9">
+        <!-- Processing: the raster (OCR) policy. -->
+        <SettingsSection
+          :title="t('settings.workspace.options.title')"
+          :hint="t('settings.workspace.options.footer')"
         >
-          <CardHeader class="pb-4">
-            <CardTitle
-              class="text-xs font-medium tracking-wide uppercase text-muted-foreground"
-              >{{ t("settings.workspace.reviews.title") }}</CardTitle
-            >
-            <CardDescription class="text-sm">{{
-              t("settings.workspace.reviews.description")
-            }}</CardDescription>
-          </CardHeader>
-          <CardContent class="space-y-6">
-            <!-- Every redaction needs an approved review. -->
-            <div class="flex items-center justify-between gap-4">
-              <div class="space-y-0.5">
-                <Label for="review-required" class="text-sm">
-                  {{ t("settings.workspace.reviews.required.label") }}
-                </Label>
-                <p class="text-sm text-muted-foreground">
-                  {{ t("settings.workspace.reviews.required.description") }}
-                </p>
-              </div>
-              <Switch id="review-required" v-model="reviewRequired" class="shrink-0" />
-            </div>
-            <!-- Minimum approvals. -->
-            <div class="flex items-center justify-between gap-4">
-              <div class="space-y-0.5">
-                <Label for="min-approvals" class="text-sm">
-                  {{ t("settings.workspace.reviews.minApprovals.label") }}
-                </Label>
-                <p class="text-sm text-muted-foreground">
-                  {{ t("settings.workspace.reviews.minApprovals.description") }}
-                </p>
-              </div>
-              <Input
-                id="min-approvals"
-                v-model.number="minApprovals"
-                type="number"
-                min="1"
-                max="100"
-                class="h-9 w-20 shrink-0"
-              />
-            </div>
-            <!-- Author may approve. -->
-            <div class="flex items-center justify-between gap-4">
-              <div class="space-y-0.5">
-                <Label for="author-can-approve" class="text-sm">
-                  {{ t("settings.workspace.reviews.authorCanApprove.label") }}
-                </Label>
-                <p class="text-sm text-muted-foreground">
-                  {{
-                    t(
-                      "settings.workspace.reviews.authorCanApprove.description",
-                    )
-                  }}
-                </p>
-              </div>
-              <Switch
-                id="author-can-approve"
-                v-model="authorCanApprove"
-                class="shrink-0"
-              />
-            </div>
-            <!-- Hold redacted files until a review approves them. -->
-            <div class="flex items-center justify-between gap-4">
-              <div class="space-y-0.5">
-                <Label for="gate-downloads" class="text-sm">
-                  {{ t("settings.workspace.reviews.gateDownloads.label") }}
-                </Label>
-                <p class="text-sm text-muted-foreground">
-                  {{ t("settings.workspace.reviews.gateDownloads.description") }}
-                </p>
-              </div>
-              <Switch id="gate-downloads" v-model="gateDownloads" class="shrink-0" />
-            </div>
-          </CardContent>
-          <CardFooter
-            class="border-t border-border/50 pb-6 bg-muted/30 rounded-b-xl flex items-center justify-between"
-          >
-            <p class="text-xs text-muted-foreground">
-              {{ t("settings.workspace.reviews.footer") }}
-            </p>
+          <template #action>
             <Button
               size="sm"
+              variant="outline"
+              :disabled="isUpdating || !hasOptionsChanges"
               @click="saveWorkspaceSettings"
-              :disabled="isUpdating || !hasReviewChanges"
             >
-              <Loader2 v-if="isUpdating" :size="16" class="mr-2 animate-spin" />
+              <Loader2 v-if="isUpdating" :size="14" class="animate-spin" />
               {{ t("common.save") }}
             </Button>
-          </CardFooter>
-        </Card>
+          </template>
+          <SettingsRow
+            :label="t('settings.workspace.options.raster.label')"
+            :description="t('settings.workspace.options.raster.description')"
+          >
+            <Select v-model="raster">
+              <SelectTrigger class="h-8 w-40 text-[13px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="p in RASTER_POLICIES" :key="p" :value="p">
+                  {{ t(`settings.workspace.options.raster.policies.${p}`) }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </SettingsRow>
+        </SettingsSection>
+
+        <!-- Retention: how long each kind of data is kept. -->
+        <SettingsSection
+          :title="t('settings.workspace.options.retention.label')"
+          :description="t('settings.workspace.options.retention.description')"
+          :hint="t('settings.workspace.options.retention.footer')"
+        >
+          <template #action>
+            <Button
+              size="sm"
+              variant="outline"
+              :disabled="isUpdating || !hasRetentionChanges"
+              @click="saveWorkspaceSettings"
+            >
+              <Loader2 v-if="isUpdating" :size="14" class="animate-spin" />
+              {{ t("common.save") }}
+            </Button>
+          </template>
+          <div class="px-4 py-3.5 text-[13px]">
+            <RetentionFields v-model:retention="retention" />
+          </div>
+        </SettingsSection>
+
+        <!-- Reviews: the approval policy for document reviews. They run on the
+             server, so a local workspace has none to configure. -->
+        <SettingsSection
+          v-if="!currentWorkspaceIsLocal"
+          :title="t('settings.workspace.reviews.title')"
+          :description="t('settings.workspace.reviews.description')"
+          :hint="t('settings.workspace.reviews.footer')"
+        >
+          <template #action>
+            <Button
+              size="sm"
+              variant="outline"
+              :disabled="isUpdating || !hasReviewChanges"
+              @click="saveWorkspaceSettings"
+            >
+              <Loader2 v-if="isUpdating" :size="14" class="animate-spin" />
+              {{ t("common.save") }}
+            </Button>
+          </template>
+          <SettingsRow
+            for="review-required"
+            :label="t('settings.workspace.reviews.required.label')"
+            :description="t('settings.workspace.reviews.required.description')"
+          >
+            <Switch id="review-required" v-model="reviewRequired" />
+          </SettingsRow>
+          <SettingsRow
+            for="min-approvals"
+            :label="t('settings.workspace.reviews.minApprovals.label')"
+            :description="t('settings.workspace.reviews.minApprovals.description')"
+          >
+            <Input
+              id="min-approvals"
+              v-model.number="minApprovals"
+              type="number"
+              min="1"
+              max="100"
+              class="h-8 w-16 text-right text-[13px]"
+            />
+          </SettingsRow>
+          <SettingsRow
+            for="author-can-approve"
+            :label="t('settings.workspace.reviews.authorCanApprove.label')"
+            :description="t('settings.workspace.reviews.authorCanApprove.description')"
+          >
+            <Switch id="author-can-approve" v-model="authorCanApprove" />
+          </SettingsRow>
+          <SettingsRow
+            for="gate-downloads"
+            :label="t('settings.workspace.reviews.gateDownloads.label')"
+            :description="t('settings.workspace.reviews.gateDownloads.description')"
+          >
+            <Switch id="gate-downloads" v-model="gateDownloads" />
+          </SettingsRow>
+        </SettingsSection>
 
         <!-- Watched folder (desktop only): auto-upload files from a local folder
              into this workspace. -->
@@ -374,6 +295,6 @@ async function saveWorkspaceSettings() {
           :workspace-id="currentWorkspaceId ?? ''"
         />
       </div>
-    </div>
-  </div>
+    </template>
+  </SettingsPage>
 </template>
