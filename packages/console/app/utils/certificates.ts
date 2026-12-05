@@ -25,13 +25,12 @@ export function certificateLabelRows(
 		.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
 
-/**
- * A certificate's link on the public verify page, on the web app (the desktop
- * app's own origin isn't reachable by a recipient).
- */
-export function certificateVerifyUrl(reference: string): string {
-	const base = useRuntimeConfig().public.webAppUrl || window.location.origin;
-	return new URL(`/verify/${reference}`, base).toString();
+/** A certificate's link on the public verify page of the console at `origin`. */
+export function certificateVerifyUrl(
+	origin: string,
+	reference: string,
+): string {
+	return new URL(`/verify/${reference}`, origin).toString();
 }
 
 /** How a certificate's status reads: settled, waiting on a review, or replaced. */

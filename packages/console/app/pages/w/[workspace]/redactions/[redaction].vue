@@ -44,8 +44,11 @@ useHead({ title: () => t("certificates.title") });
 
 const doc = computed(() => certificate.value?.certificate);
 const redaction = computed(() => doc.value?.redaction);
+const consoleOrigin = useConsoleOrigin();
 const verifyUrl = computed(() =>
-	certificate.value ? certificateVerifyUrl(certificate.value.reference) : "",
+	certificate.value
+		? certificateVerifyUrl(consoleOrigin.value, certificate.value.reference)
+		: "",
 );
 
 function accountName(id: string): string {

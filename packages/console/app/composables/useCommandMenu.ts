@@ -45,6 +45,7 @@ export function useCommandMenu() {
 	const { t } = useI18n();
 	const { overview, groups } = useNavigation();
 	const { wLink } = useWorkspaceLink();
+	const consoleOrigin = useConsoleOrigin();
 	const colorMode = useColorMode();
 	const { logout } = useAuth();
 	const { openUpload } = useDocumentsView();
@@ -86,15 +87,8 @@ export function useCommandMenu() {
 				invitedRole: "editor",
 				expiresIn: "in7Days",
 			});
-			// Invite links must point at the web app, not the current origin — on
-			// desktop that origin is `tauri://`, which no one can open. Fall back to
-			// the current origin when no web-app URL is configured (web). Strip any
-			// trailing slash so the join path doesn't double up.
-			const baseUrl = (
-				useRuntimeConfig().public.webAppUrl || window.location.origin
-			).replace(/\/+$/, "");
 			await navigator.clipboard.writeText(
-				`${baseUrl}/join/${result.inviteCode}`,
+				`${consoleOrigin.value}/join/${result.inviteCode}`,
 			);
 			toast.success(t("commandMenu.actions.inviteCodeCreated"));
 		} catch {

@@ -38,8 +38,9 @@ export function useCertificateVerification(
 			return data;
 		},
 		enabled: () => !!toValue(reference),
-		// A certificate never changes once issued.
-		staleTime: Number.POSITIVE_INFINITY,
+		// A certificate's status can still change (a review approves it, or
+		// another redaction replaces it), so a revisit refetches.
+		staleTime: 30_000,
 	});
 
 	return {
