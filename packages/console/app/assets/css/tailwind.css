@@ -33,6 +33,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-signal: var(--signal);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -96,7 +97,9 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
+  /* What needs attention or is switched on: unread, checked, the active step. */
+  --signal: oklch(0.585 0.233 277);
+  --chart-1: oklch(0.585 0.233 277);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
@@ -133,6 +136,7 @@
   --border: oklch(0.25 0 0);
   --input: oklch(0.2 0 0);
   --ring: oklch(0.439 0 0);
+  --signal: oklch(0.673 0.182 276.935);
   --chart-1: oklch(0.6 0.22 275);
   --chart-2: oklch(0.75 0.15 160);
   --chart-3: oklch(0.8 0.18 70);
@@ -163,9 +167,9 @@
   }
 }
 
-/* The shared studio section-label: a small, tracked, uppercase muted heading.
+/* The shared studio section-label: a small muted heading in sentence case.
    One definition so the Detect / Audit / Review tabs label their sections
    identically. */
 @utility section-label {
-  @apply text-[11px] font-semibold uppercase tracking-wider text-muted-foreground;
+  @apply text-xs font-medium text-muted-foreground;
 }
