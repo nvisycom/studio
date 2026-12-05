@@ -103,6 +103,8 @@ const stageGroups = {
 	failed: useDocumentGroup(() => stagesFor("failed"), filters),
 	done: useDocumentGroup(() => stagesFor("done"), filters),
 } satisfies Record<StageGroup, ReturnType<typeof useDocumentGroup>>;
+// Each group's size, from one count of every stage (shared with the tabs).
+const { countOf } = useDocumentStageCounts(filters);
 
 interface Group {
 	key: GroupKey;
@@ -130,7 +132,7 @@ const groups = computed<Group[]>(() => {
 			return {
 				key,
 				rows: group.documents.value,
-				total: group.total.value,
+				total: countOf(stagesFor(key)) ?? group.documents.value.length,
 				hasMore: group.hasMore.value,
 				loadMore: group.loadMore,
 				isLoadingMore: group.isLoadingMore.value,
