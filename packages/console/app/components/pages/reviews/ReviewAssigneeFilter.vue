@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { Check, ChevronDown, Users, X } from "@lucide/vue";
+import {
+	FILTER_ROW_CLASS,
+	useInFilterMenu,
+} from "#console/components/ui/virtual-table/menu";
+import { Check, ChevronDown, ChevronRight, Users, X } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import {
 	Popover,
@@ -21,6 +25,8 @@ const { t } = useI18n();
 const { members, isLoading } = useMembers();
 const { resolveAvatarUrl } = useAvatarUrl();
 const open = ref(false);
+// Inside the Filter menu, a row that opens its options to the side.
+const inMenu = useInFilterMenu();
 const selectedMember = computed(() =>
 	members.value?.find((member) => member.id === assignee.value),
 );
@@ -44,7 +50,15 @@ function choose(accountId: string) {
 </script>
 <template>
   <Popover v-model:open="open">
-    <div class="relative w-64 max-w-full shrink-0">
+    <PopoverTrigger v-if="inMenu" as-child>
+      <button type="button" :class="FILTER_ROW_CLASS">
+        <Users :size="14" class="shrink-0 text-muted-foreground" />
+        <span class="min-w-0 flex-1 truncate">{{ t("reviews.filter.assignee") }}</span>
+        <span class="max-w-28 truncate text-muted-foreground">{{ selectedLabel }}</span>
+        <ChevronRight :size="13" class="shrink-0 text-muted-foreground" />
+      </button>
+    </PopoverTrigger>
+    <div v-else class="relative w-64 max-w-full shrink-0">
       <PopoverTrigger as-child>
         <Button variant="outline" size="sm" class="w-full justify-start gap-2 pr-14" :aria-label="t('reviews.filter.assignee')">
           <EntityAvatar v-if="selectedMember" size="sm" class="shrink-0" :name="personLabel(selectedMember)" :src="resolveAvatarUrl(selectedMember.avatarUrl)" />
@@ -55,7 +69,7 @@ function choose(accountId: string) {
       </PopoverTrigger>
       <Button v-if="assignee !== 'all'" variant="ghost" size="icon" class="absolute right-8 top-1/2 size-6 -translate-y-1/2" :aria-label="t('reviews.filter.clearAssignee')" :title="t('reviews.filter.clearAssignee')" @click="choose('all')"><X :size="14" /></Button>
     </div>
-    <PopoverContent class="w-64 p-0" align="start">
+    <PopoverContent class="w-64 p-0" :side="inMenu ? 'right' : 'bottom'" align="start" :side-offset="inMenu ? 8 : 4">
       <Command>
         <CommandInput :placeholder="t('reviews.picker.search')" />
         <CommandList>

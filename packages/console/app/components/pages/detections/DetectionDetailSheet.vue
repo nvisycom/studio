@@ -1,24 +1,15 @@
 <script setup lang="ts">
 import type { Audit, WorkspaceDetectionSummary } from "@nvisy/sdk/datatypes";
 import {
+	ArrowUpRight,
 	Check,
 	Copy,
-	ExternalLink,
 	FileJson,
 	FileSpreadsheet,
-	ScanSearch,
 } from "@lucide/vue";
-import { Badge } from "#console/components/ui/badge";
 import { Button } from "#console/components/ui/button";
 import { EntityAvatar } from "#console/components/avatar";
-import {
-	Sheet,
-	SheetContent,
-	SheetDescription,
-	SheetFooter,
-	SheetHeader,
-	SheetTitle,
-} from "#console/components/ui/sheet";
+import { SidePanel } from "#console/components/shared";
 import { formatDateTime, formatDuration } from "#console/utils/date";
 import { personLabel } from "#console/utils/naming";
 
@@ -64,24 +55,43 @@ watch(
 		audit.value = null;
 		auditFailed.value = false;
 		auditLoading.value = false;
-		if (!isOpen || !detection) return;
-		if (detection.status !== "complete") return;
+		if (!isOpen || detection?.status !== "complete") return;
 
+		// A response for a detection the sheet has since moved off is dropped.
+		let stale = false;
+		onWatcherCleanup(() => {
+			stale = true;
+		});
 		auditLoading.value = true;
 		try {
 			const result = await getAnalysis(detection.id);
-			// Ignore a stale response: the sheet may have moved to another detection
-			// while this was in flight.
-			if (props.detection?.id !== detection.id) return;
-			audit.value = result;
+			if (!stale) audit.value = result;
 		} catch {
-			if (props.detection?.id === detection.id) auditFailed.value = true;
+			if (!stale) auditFailed.value = true;
 		} finally {
-			if (props.detection?.id === detection.id) auditLoading.value = false;
+			if (!stale) auditLoading.value = false;
 		}
 	},
 	{ immediate: true },
 );
+
+const statusDot = computed(() => {
+	switch (props.detection?.status) {
+		case "complete":
+			return "bg-emerald-500";
+		case "failed":
+			return "bg-destructive";
+		default:
+			return "bg-amber-500";
+	}
+});
+
+/** The findings line: the count once the analysis is in. */
+const findingsLabel = computed(() => {
+	if (auditLoading.value) return t("detections.detail.detectionLoading");
+	if (auditFailed.value) return t("detections.detail.detectionUnavailable");
+	return t("detections.detail.detections", { count: count.value });
+});
 
 const { copied, copy } = useCopyToClipboard();
 
@@ -101,178 +111,94 @@ function downloadAudit(format: "json" | "csv") {
 </script>
 
 <template>
-  <Sheet v-model:open="open">
-    <SheetContent
-      side="right"
-      class="flex w-full flex-col gap-0 p-0 sm:max-w-lg"
-    >
-      <template v-if="detection">
-        <SheetHeader class="border-b border-border/50">
-          <SheetTitle class="truncate">{{ inputFileLabel }}</SheetTitle>
-          <SheetDescription class="font-mono">
-            {{ detection.id }}
-          </SheetDescription>
-        </SheetHeader>
+  <SidePanel v-model:open="open" :title="inputFileLabel">
+    <!-- The detection's id under the document's name, to copy. -->
+    <template v-if="detection" #description>
+      <span class="flex min-w-0 items-center gap-1">
+        <span class="truncate font-mono text-xs">{{ detection.id }}</span>
+        <Button
+          variant="ghost"
+          size="icon"
+          class="size-6 shrink-0"
+          :aria-label="t('detections.detail.copy')"
+          @click="copyDetectionId"
+        >
+          <Check v-if="copied" :size="13" class="text-emerald-500" />
+          <Copy v-else :size="13" />
+        </Button>
+      </span>
+    </template>
 
-        <div class="flex-1 space-y-4 overflow-y-auto p-4">
-          <!-- Detection summary — the headline for a complete detection -->
-          <div
-            v-if="hasDetection"
-            class="flex items-center gap-2.5 rounded-lg border border-border/50 bg-muted/30 px-4 py-3"
-          >
-            <ScanSearch :size="18" class="shrink-0 text-muted-foreground" />
-            <span v-if="auditLoading" class="text-sm text-muted-foreground">
-              {{ t("detections.detail.detectionLoading") }}
-            </span>
-            <span v-else-if="auditFailed" class="text-sm text-muted-foreground">
-              {{ t("detections.detail.detectionUnavailable") }}
-            </span>
-            <span v-else class="text-sm font-medium text-foreground">
-              {{ t("detections.detail.detections", { count }) }}
-            </span>
-          </div>
+    <div v-if="detection" class="text-[13px]">
+      <p
+        v-if="detection.error"
+        class="mb-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive"
+      >
+        {{ detection.error }}
+      </p>
 
-          <!-- Detection — status, trigger, who -->
-          <dl class="rounded-lg border border-border/50 text-sm">
-            <div class="flex items-center justify-between gap-4 px-4 py-2.5">
-              <dt class="text-muted-foreground">
-                {{ t("detections.detail.status") }}
-              </dt>
-              <dd>
-                <Badge :variant="detection.status === 'failed' ? 'destructive' : 'secondary'">
-                  {{ t("detections.detectionStatus." + detection.status) }}
-                </Badge>
-              </dd>
-            </div>
-            <div
-              class="flex items-center justify-between gap-4 border-t border-border/50 px-4 py-2.5"
-            >
-              <dt class="text-muted-foreground">
-                {{ t("detections.triggeredBy") }}
-              </dt>
-              <dd class="flex min-w-0 items-center gap-2 font-medium text-foreground">
-                <EntityAvatar
-                  size="sm"
-                  :name="personLabel(detection.triggeredBy)"
-                  :src="triggeredByAvatar"
-                />
-                <span class="truncate">{{ personLabel(detection.triggeredBy) }}</span>
-              </dd>
-            </div>
-          </dl>
+      <!-- Properties: a label column and its value, no boxes. -->
+      <dl
+        class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 [&>dd]:flex [&>dd]:h-8 [&>dd]:min-w-0 [&>dd]:items-center [&>dd]:gap-2 [&>dt]:flex [&>dt]:h-8 [&>dt]:items-center [&>dt]:text-muted-foreground"
+      >
+        <dt>{{ t("detections.detail.status") }}</dt>
+        <dd>
+          <span class="size-2 shrink-0 rounded-full" :class="statusDot" aria-hidden="true" />
+          {{ t(`detections.detectionStatus.${detection.status}`) }}
+        </dd>
+        <template v-if="hasDetection">
+          <dt>{{ t("detections.detail.findings") }}</dt>
+          <dd :class="(auditLoading || auditFailed) && 'text-muted-foreground'">
+            {{ findingsLabel }}
+          </dd>
+        </template>
+        <dt>{{ t("detections.triggeredBy") }}</dt>
+        <dd>
+          <EntityAvatar
+            size="sm"
+            :name="personLabel(detection.triggeredBy)"
+            :src="triggeredByAvatar"
+          />
+          <span class="truncate">{{ personLabel(detection.triggeredBy) }}</span>
+        </dd>
+        <dt>{{ t("detections.detail.started") }}</dt>
+        <dd>{{ formatDateTime(detection.startedAt) }}</dd>
+        <dt>{{ t("detections.detail.completed") }}</dt>
+        <dd :class="!detection.completedAt && 'text-muted-foreground'">
+          {{
+            detection.completedAt
+              ? formatDateTime(detection.completedAt)
+              : t("detections.detail.none")
+          }}
+        </dd>
+        <dt>{{ t("detections.detail.duration") }}</dt>
+        <dd :class="!detection.completedAt && 'text-muted-foreground'">
+          {{
+            detection.completedAt
+              ? formatDuration(detection.startedAt, detection.completedAt)
+              : t("detections.detail.running")
+          }}
+        </dd>
+      </dl>
+    </div>
 
-          <!-- Timing -->
-          <dl class="rounded-lg border border-border/50 text-sm">
-            <div class="flex items-center justify-between gap-4 px-4 py-2.5">
-              <dt class="text-muted-foreground">
-                {{ t("detections.detail.started") }}
-              </dt>
-              <dd class="font-medium text-foreground">
-                {{ formatDateTime(detection.startedAt) }}
-              </dd>
-            </div>
-            <div
-              class="flex items-center justify-between gap-4 border-t border-border/50 px-4 py-2.5"
-            >
-              <dt class="text-muted-foreground">
-                {{ t("detections.detail.completed") }}
-              </dt>
-              <dd class="font-medium text-foreground">
-                {{
-                  detection.completedAt
-                    ? formatDateTime(detection.completedAt)
-                    : t("detections.detail.none")
-                }}
-              </dd>
-            </div>
-            <div
-              class="flex items-center justify-between gap-4 border-t border-border/50 px-4 py-2.5"
-            >
-              <dt class="text-muted-foreground">
-                {{ t("detections.detail.duration") }}
-              </dt>
-              <dd class="font-medium text-foreground">
-                <template v-if="detection.completedAt">
-                  {{ formatDuration(detection.startedAt, detection.completedAt) }}
-                </template>
-                <span v-else class="text-muted-foreground">
-                  {{ t("detections.detail.running") }}
-                </span>
-              </dd>
-            </div>
-          </dl>
 
-          <!-- Input file -->
-          <dl class="rounded-lg border border-border/50 text-sm">
-            <div class="flex items-center justify-between gap-4 px-4 py-2.5">
-              <dt class="shrink-0 text-muted-foreground">
-                {{ t("detections.detail.input") }}
-              </dt>
-              <dd class="min-w-0 truncate font-medium text-foreground">
-                {{ inputFileLabel }}
-              </dd>
-            </div>
-          </dl>
-
-          <!-- Error -->
-          <div
-            v-if="detection.error"
-            class="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-          >
-            {{ detection.error }}
-          </div>
-
-          <!-- Identifiers -->
-          <dl class="rounded-lg border border-border/50 text-sm">
-            <div class="flex items-center justify-between gap-4 px-4 py-2.5">
-              <dt class="text-muted-foreground">
-                {{ t("detections.detail.detectionId") }}
-              </dt>
-              <dd class="flex min-w-0 items-center gap-1.5">
-                <span class="truncate font-mono text-xs text-foreground">
-                  {{ detection.id }}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="size-6 shrink-0"
-                  :aria-label="t('detections.detail.copy')"
-                  @click="copyDetectionId"
-                >
-                  <Check v-if="copied" :size="14" class="text-emerald-500" />
-                  <Copy v-else :size="14" />
-                </Button>
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <SheetFooter class="border-t border-border/50">
-          <Button class="w-full" @click="openInStudio">
-            <ExternalLink :size="16" class="mr-2" />
-            {{ t("detections.openInStudio") }}
-          </Button>
-          <!-- Audit download is only meaningful once the detection is complete. -->
-          <div v-if="hasDetection" class="flex items-center gap-2">
-            <Button
-              variant="outline"
-              class="flex-1"
-              @click="downloadAudit('json')"
-            >
-              <FileJson :size="16" class="mr-2" />
-              {{ t("detections.detail.downloadJson") }}
-            </Button>
-            <Button
-              variant="outline"
-              class="flex-1"
-              @click="downloadAudit('csv')"
-            >
-              <FileSpreadsheet :size="16" class="mr-2" />
-              {{ t("detections.detail.downloadCsv") }}
-            </Button>
-          </div>
-        </SheetFooter>
+    <!-- Downloads on the left (only once there's an audit), Studio on the right. -->
+    <template v-if="detection" #footer>
+      <template v-if="hasDetection">
+        <Button variant="ghost" size="sm" @click="downloadAudit('json')">
+          <FileJson :size="14" />
+          {{ t("detections.detail.downloadJson") }}
+        </Button>
+        <Button variant="ghost" size="sm" @click="downloadAudit('csv')">
+          <FileSpreadsheet :size="14" />
+          {{ t("detections.detail.downloadCsv") }}
+        </Button>
       </template>
-    </SheetContent>
-  </Sheet>
+      <Button size="sm" class="ml-auto" @click="openInStudio">
+        {{ t("detections.openInStudio") }}
+        <ArrowUpRight :size="14" />
+      </Button>
+    </template>
+  </SidePanel>
 </template>

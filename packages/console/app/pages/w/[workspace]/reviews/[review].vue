@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { EmptyState } from "#console/components/shared";
+import { EmptyState, RecordLayout } from "#console/components/shared";
 import {
-	ArrowLeft,
+	HeaderBreadcrumb,
+	HeaderSocket,
+} from "#console/components/layout/header";
+import {
 	Check,
 	FileText,
 	Loader2,
@@ -139,7 +142,10 @@ async function saveTitle() {
 	}
 }
 
-definePageMeta({ pageCategory: "header.category.reviews" });
+definePageMeta({
+	pageCategory: "header.category.reviews",
+	hideCategory: true,
+});
 
 async function runTransition(run: (reviewId: string) => Promise<unknown>) {
 	try {
@@ -221,21 +227,22 @@ function openInStudio() {
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6">
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-4">
-      <!-- Back link -->
-      <NuxtLink
-        :to="wLink('/reviews')"
-        class="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft :size="14" />
-        {{ t("reviews.detail.back") }}
-      </NuxtLink>
+  <div class="flex min-h-full flex-col">
+    <!-- Header: where the review sits. -->
+    <HeaderSocket>
+      <HeaderBreadcrumb
+        :label="t('header.category.reviews')"
+        :steps="[
+          { label: t('header.category.reviews'), to: wLink('/reviews') },
+          ...(review ? [{ label: review.displayName }] : []),
+        ]"
+      />
+    </HeaderSocket>
 
       <!-- Loading -->
       <div
         v-if="isLoading"
-        class="flex items-center justify-center py-20 text-muted-foreground"
+        class="flex flex-1 items-center justify-center py-20 text-muted-foreground"
       >
         <Loader2 :size="24" class="animate-spin" />
       </div>
@@ -253,8 +260,7 @@ function openInStudio() {
         </Button>
       </div>
 
-      <template v-else>
-        <!-- Header: review title (editable) + document link + status -->
+      <RecordLayout v-else :aside-label="t('reviews.detail.details')">
         <header class="flex items-start justify-between gap-3">
           <div class="flex min-w-0 flex-col gap-1">
             <!-- Editing the title. -->
@@ -328,10 +334,7 @@ function openInStudio() {
           </Badge>
         </header>
 
-        <!-- Two-column: main (tabs) + right rail. The main column is capped for a
-             readable thread width rather than sprawling across a wide screen. -->
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_240px]">
-          <div class="min-w-0 lg:max-w-3xl">
+          <div class="mt-8 min-w-0">
             <Tabs default-value="discussion">
               <TabsList>
                 <TabsTrigger value="discussion">
@@ -371,12 +374,12 @@ function openInStudio() {
                 />
                 <ul
                   v-else
-                  class="divide-y divide-border/50 rounded-lg border border-border/50"
+                  class="divide-y divide-border/60 rounded-lg border border-border/60 text-[13px]"
                 >
                   <li
                     v-for="detection in detections"
                     :key="detection.id"
-                    class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+                    class="flex items-center justify-between gap-3 px-4 py-2.5"
                   >
                     <span class="flex min-w-0 items-baseline gap-2">
                       <span class="truncate text-foreground">
@@ -419,17 +422,16 @@ function openInStudio() {
                 />
                 <ul
                   v-else
-                  class="divide-y divide-border/50 rounded-lg border border-border/50"
+                  class="divide-y divide-border/60 rounded-lg border border-border/60 text-[13px]"
                 >
                   <li
                     v-for="redaction in redactions"
                     :key="redaction.id"
-                    class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+                    class="flex items-center justify-between gap-3 px-4 py-2.5"
                   >
                     <span class="flex min-w-0 items-center gap-2">
                       <EntityAvatar
-                        size="sm"
-                        class="!size-5 !text-[9px]"
+                        size="xs"
                         :name="personLabel(redaction.requestedBy)"
                         :src="resolveAvatarUrl(redaction.requestedBy.avatarUrl)"
                       />
@@ -461,6 +463,7 @@ function openInStudio() {
             </Tabs>
           </div>
 
+        <template #aside>
           <ReviewSidebar
             :review="review"
             :deleting="isDeleting"
@@ -472,9 +475,8 @@ function openInStudio() {
             @unassign="unassign"
             @delete="showDeleteConfirm = true"
           />
-        </div>
-      </template>
-    </div>
+        </template>
+      </RecordLayout>
 
     <ConfirmDialog
       v-model:open="showDeleteConfirm"

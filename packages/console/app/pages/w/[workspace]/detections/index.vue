@@ -15,21 +15,15 @@ import type { RowAction } from "#console/components/pages/RowActions.vue";
 import type { VirtualColumn } from "#console/components/ui/virtual-table";
 import { DocumentPicker } from "#console/components/shared";
 import { DetectionDetailSheet } from "#console/components/pages/detections";
-import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
 import { personLabel } from "#console/utils/naming";
 import { toast } from "vue-sonner";
-import { VirtualTable } from "#console/components/ui/virtual-table";
 import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "#console/components/ui/select";
+	FilterOptions,
+	VirtualTable,
+} from "#console/components/ui/virtual-table";
 
 const { t } = useI18n();
 const { relativeTime } = useRelativeTime();
-const sectionTabs = useSectionTabs();
 const { wLink } = useWorkspaceLink();
 const { resolveAvatarUrl } = useAvatarUrl();
 const { openDocument } = useStudioDocuments();
@@ -118,7 +112,6 @@ useHead({ title: "Detections" });
 
 definePageMeta({
 	pageCategory: "header.category.detections",
-	hideCategory: true,
 });
 
 // Filters are applied server-side via listDetections (status, document, policy).
@@ -197,13 +190,9 @@ const columns = computed<
 </script>
 
 <template>
-  <!-- Fixed-height page so the table fills and scrolls (like /files). -->
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6 h-[calc(100vh-5.5rem)]">
-    <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 min-h-0">
-      <!-- Section tabs in the app-header socket. -->
-      <HeaderSocket>
-        <SectionTabs :tabs="sectionTabs.observability.value" />
-      </HeaderSocket>
+  <!-- Edge to edge in the content panel; the table fills and scrolls. -->
+  <div class="flex min-h-0 flex-1 flex-col">
+    <div class="flex min-h-0 w-full flex-1 flex-col">
 
       <!-- Bare full-width table, filling the remaining height. -->
       <div class="relative min-h-0 flex-1">
@@ -223,28 +212,18 @@ const columns = computed<
           @row-click="openDetails"
         >
           <template #toolbar-filters>
-            <!-- File filter -->
-            <DocumentPicker v-model="fileFilter" class="w-[190px]" trigger-class="h-8" />
+            <!-- File filter: a menu row that opens the document picker. -->
+            <DocumentPicker v-model="fileFilter" />
 
             <!-- Status filter -->
-            <Select v-model="statusFilter">
-              <SelectTrigger class="h-8 w-[160px] text-sm">
-                <SelectValue :placeholder="t('detections.status')" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all" class="text-sm font-normal">
-                  {{ t("detections.allStatus") }}
-                </SelectItem>
-                <SelectItem
-                  v-for="s in DETECTION_STATUSES"
-                  :key="s"
-                  :value="s"
-                  class="text-sm font-normal"
-                >
-                  {{ t(`detections.detectionStatus.${s}`) }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
+            <FilterOptions
+              v-model="statusFilter"
+              :label="t('detections.status')"
+              :options="[
+                { value: 'all', label: t('detections.allStatus') },
+                ...DETECTION_STATUSES.map((s) => ({ value: s, label: t(`detections.detectionStatus.${s}`) })),
+              ]"
+            />
           </template>
         </VirtualTable>
       </div>
