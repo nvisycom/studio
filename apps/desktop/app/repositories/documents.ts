@@ -59,6 +59,16 @@ interface ScanResult {
  *  and the free-form metadata a caller set on it (absent until one does). */
 type LocalDocument = WorkspaceDocument & { path: string; metadata?: unknown };
 
+/**
+ * The original a redacted output belongs to. The engine writes `report.pdf`'s
+ * output beside it as `report.redacted.pdf`, so the two pair by filename: a
+ * rename on disk leaves the output under the old name, unpaired, until the
+ * next redaction writes one under the new name.
+ */
+function originalPathOf(redactedPath: string): string {
+	return redactedPath.replace(/\.redacted(\.[^./]+)?$/, "$1");
+}
+
 /** Split a file name into its base (display) name and lower-case extension. */
 function splitName(fileName: string): {
 	displayName: string;
@@ -299,11 +309,11 @@ export function createDocumentsRepository(): Repository["documents"] {
 					d.displayName.toLowerCase().includes(search),
 				);
 			}
-			// An original has a redaction when its `.redacted.` sibling is on disk.
+			// An original has a redaction when its redacted output is on disk.
 			const redacted = new Set(
 				current
 					.filter((d) => d.kind === "redacted")
-					.map((d) => d.path.replace(/\.redacted(\.[^.]+)$/, "$1")),
+					.map((d) => originalPathOf(d.path)),
 			);
 			return {
 				items: items.map((d) => ({

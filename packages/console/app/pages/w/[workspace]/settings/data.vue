@@ -54,6 +54,7 @@ const { isDesktop } = usePlatform();
 const {
 	currentWorkspace,
 	currentWorkspaceId,
+	currentWorkspaceIsLocal,
 	isLoading: isLoadingWorkspaces,
 	updateWorkspaceAsync,
 	isUpdating,
@@ -269,8 +270,12 @@ async function saveWorkspaceSettings() {
           </CardFooter>
         </Card>
 
-        <!-- Reviews Card: the approval policy for document reviews. -->
-        <Card class="py-0 pt-6 rounded-xl border-border/50">
+        <!-- Reviews Card: the approval policy for document reviews. Reviews
+             run on the server, so a local workspace has none to configure. -->
+        <Card
+          v-if="!currentWorkspaceIsLocal"
+          class="py-0 pt-6 rounded-xl border-border/50"
+        >
           <CardHeader class="pb-4">
             <CardTitle
               class="text-xs font-medium tracking-wide uppercase text-muted-foreground"

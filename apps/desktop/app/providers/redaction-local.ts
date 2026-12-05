@@ -7,14 +7,15 @@ import type {
 } from "#console/providers/redaction";
 import type { Repository } from "#console/repositories/types";
 import { locateDocument } from "~/repositories/folder";
-import { getRun } from "~/repositories/runs";
+import { getRun, saveRun } from "~/repositories/runs";
 
 /*
  * The local, engine-backed redaction provider: applies the reviewer's edits to a
  * local run's audit in-process. The engine reads the input from disk and writes
  * the redacted output as a sibling in the workspace folder (so it becomes a
  * persisted `redacted` document), returning its path; this provider reads that
- * output back for the studio's download. Desktop-only; injected by the plugin.
+ * output back for the studio's download, then or after a restart. Desktop-only;
+ * injected by the plugin.
  */
 
 /** The output the engine's `redact` command writes and returns. */
@@ -37,6 +38,26 @@ async function policiesForRun(
 		run.policyIds.map((id) => repository.policies.getPolicy(ws, id)),
 	);
 	return policies.map((p: WorkspacePolicy) => p.definition);
+}
+
+/** A redacted output on disk, read back as a downloadable local output. */
+async function readOutput(
+	workspaceId: string,
+	path: string,
+	redactedAt: string,
+): Promise<RedactionOutput> {
+	// A raw response; number[] on the WebKitGTK fallback, which `Uint8Array`
+	// accepts too.
+	const raw = await invoke<ArrayBuffer | number[]>("documents_read", {
+		workspaceId,
+		path,
+	});
+	return {
+		kind: "local",
+		bytes: new Uint8Array(raw),
+		fileName: path.split("/").pop() ?? path,
+		redactedAt,
+	};
 }
 
 /** Build the local, engine-backed redaction provider. */
@@ -65,28 +86,21 @@ export function createLocalRedactionProvider(
 				edits: input.edits,
 			});
 
-			// Read the written output back for the studio's download (a raw response;
-			// number[] on the WebKitGTK fallback).
-			const raw = await invoke<ArrayBuffer | number[]>("documents_read", {
-				workspaceId: ws,
+			// The run remembers its output, so a restart can offer it again.
+			const output = {
 				path: redacted.path,
-			});
-			// `new Uint8Array` accepts both an ArrayBuffer and a number[] (the
-			// WebKitGTK fallback), so one call covers both.
-			const bytes = new Uint8Array(raw);
-
-			return {
-				kind: "local",
-				bytes,
-				fileName: redacted.name,
 				redactedAt: new Date().toISOString(),
 			};
+			await saveRun({ ...run, output });
+			return readOutput(ws, output.path, output.redactedAt);
 		},
 
-		// A local run has no persisted redaction output to restore — redaction is
-		// produced in-session and saved immediately.
-		findLatest(): Promise<RedactionOutput | null> {
-			return Promise.resolve(null);
+		// The output this run's redaction wrote, so the studio offers its
+		// download again after a restart.
+		async findLatest(detectionId: string): Promise<RedactionOutput | null> {
+			const run = await getRun(detectionId);
+			if (!run?.output) return null;
+			return readOutput(workspaceId(), run.output.path, run.output.redactedAt);
 		},
 	};
 }

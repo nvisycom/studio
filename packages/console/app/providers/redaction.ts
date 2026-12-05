@@ -43,8 +43,8 @@ export interface RedactionProvider {
 	produce(input: RedactionInput): Promise<RedactionOutput>;
 
 	/** The existing redaction output for a detection, or `null` — restored so the
-	 *  panel offers the download without re-running. Local runs have none until
-	 *  redacted in-session, so the local provider returns `null`. `sourceName` is
+	 *  panel offers the download without re-running. Locally that's the output
+	 *  file the run's redaction wrote, when it has one. `sourceName` is
 	 *  the source document's name, so the restored output downloads with a real
 	 *  file name (and extension), not the opaque output id. */
 	findLatest(

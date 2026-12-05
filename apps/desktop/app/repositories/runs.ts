@@ -35,6 +35,8 @@ export interface LocalRun {
 	ranAt: string;
 	/** The detection result, kept so the run can be restored and redacted. */
 	audit: Audit;
+	/** The output this run's latest redaction wrote, once it has one. */
+	output?: { path: string; redactedAt: string };
 }
 
 /** Parse a run's body (the audit is serialized within it). */
