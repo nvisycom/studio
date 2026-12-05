@@ -41,11 +41,15 @@ defineProps<{
       :disabled="action.disabled"
       :class="[
         variant === 'context' && 'cursor-pointer',
-        action.danger && 'text-destructive focus:text-destructive',
+        action.danger && 'text-destructive focus:bg-destructive/10 focus:text-destructive',
       ]"
       @click="action.select()"
     >
-      <component :is="action.icon" :size="14" class="mr-2" />
+      <component
+        :is="action.icon"
+        :size="14"
+        :class="action.danger && '!text-destructive'"
+      />
       {{ action.label }}
     </component>
   </template>

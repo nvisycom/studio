@@ -6,3 +6,7 @@ export { default as EnabledSwitch } from "./EnabledSwitch.vue";
 export { default as ActivityIcon } from "./ActivityIcon.vue";
 export { default as CreateWorkspaceSheet } from "./CreateWorkspaceSheet.vue";
 export { default as DocumentPicker } from "./DocumentPicker.vue";
+export { default as SectionHeader } from "./SectionHeader.vue";
+export { default as RecordLayout } from "./RecordLayout.vue";
+export { default as ErrorView } from "./ErrorView.vue";
+export { default as SidePanel } from "./SidePanel.vue";

@@ -119,3 +119,12 @@ export function gradientForName(name?: string): AvatarGradient {
 	const index = name ? hashString(name) % GRADIENT_PAIRS.length : 0;
 	return GRADIENT_PAIRS[index] ?? GRADIENT_PAIRS[0];
 }
+
+/**
+ * A short list as one phrase: the first `shown` values, then "+N" for the
+ * rest ("US, DE +1"). Empty gives "".
+ */
+export function listSummary(values: readonly string[], shown = 2): string {
+	const head = values.slice(0, shown).join(", ");
+	return values.length > shown ? `${head} +${values.length - shown}` : head;
+}

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { Check, ChevronDown, ListFilter, X } from "@lucide/vue";
+import { Check, ChevronDown, ChevronRight, ListFilter, X } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import {
 	Popover,
@@ -17,6 +17,7 @@ import {
 } from "#console/components/ui/command";
 import EntityAvatar from "#console/components/avatar/EntityAvatar.vue";
 import type { TableFilterOption } from "./filters";
+import { FILTER_ROW_CLASS, useInFilterMenu } from "./menu";
 
 const value = defineModel<string>({ default: "all" });
 const props = withDefaults(
@@ -33,6 +34,8 @@ const props = withDefaults(
 );
 const { t } = useI18n();
 const open = ref(false);
+// Inside the Filter menu, a row that opens its options to the side.
+const inMenu = useInFilterMenu();
 const active = computed(() => value.value !== props.defaultValue);
 const selected = computed(() =>
 	props.options.find((option) => option.value === value.value),
@@ -45,7 +48,15 @@ function choose(next: string) {
 
 <template>
   <Popover v-model:open="open">
-    <div class="relative w-64 max-w-full shrink-0">
+    <PopoverTrigger v-if="inMenu" as-child>
+      <button type="button" :class="FILTER_ROW_CLASS">
+        <ListFilter :size="14" class="shrink-0 text-muted-foreground" />
+        <span class="min-w-0 flex-1 truncate">{{ label }}</span>
+        <span class="max-w-28 truncate text-muted-foreground">{{ active ? selected?.label : allLabel }}</span>
+        <ChevronRight :size="13" class="shrink-0 text-muted-foreground" />
+      </button>
+    </PopoverTrigger>
+    <div v-else class="relative w-64 max-w-full shrink-0">
       <PopoverTrigger as-child>
         <Button variant="outline" size="sm" class="w-full justify-start gap-2 pr-14" :aria-label="label" :class="active && 'border-foreground/30 bg-muted/30'">
           <EntityAvatar v-if="selected?.avatarName" size="sm" class="shrink-0" :name="selected.avatarName" :src="selected.avatarUrl" />
@@ -58,7 +69,7 @@ function choose(next: string) {
         <X :size="14" />
       </Button>
     </div>
-    <PopoverContent class="w-64 p-0" align="start">
+    <PopoverContent class="w-64 p-0" :side="inMenu ? 'right' : 'bottom'" align="start" :side-offset="inMenu ? 8 : 4">
       <Command>
         <CommandInput :placeholder="searchPlaceholder ?? t('table.filters.search', { filter: label })" />
         <CommandList>

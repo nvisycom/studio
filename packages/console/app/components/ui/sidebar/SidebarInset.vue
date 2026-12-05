@@ -14,7 +14,7 @@ const props = defineProps<{
        overflowing its track. -->
   <main
     data-slot="sidebar-inset"
-    class="sidebar-content bg-background relative flex min-h-0 min-w-0 flex-col overflow-hidden md:rounded-xl md:shadow-sm"
+    class="sidebar-content bg-background relative flex min-h-0 min-w-0 flex-col overflow-hidden md:rounded-xl md:border md:border-border/60"
     :class="cn(props.class)"
   >
     <slot />
