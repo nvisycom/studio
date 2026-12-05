@@ -580,7 +580,7 @@ onBeforeUnmount(teardown);
 <template>
   <div class="flex h-full min-h-full flex-col items-center gap-6 p-6">
     <div
-      class="w-full max-w-5xl flex-shrink-0 rounded-lg border border-border bg-card p-6 shadow-sm"
+      class="w-full max-w-5xl flex-shrink-0 rounded-lg border border-border/60 bg-card p-6"
     >
       <!-- Hint + zoom reset. Drag selects a span; scroll zooms (decoupled). -->
       <div class="mb-2 flex h-6 items-center justify-between">
@@ -699,7 +699,7 @@ onBeforeUnmount(teardown);
          speech). Word-level highlighting + entity spans build on this later. -->
     <div
       v-if="showTranscriptPanel"
-      class="flex w-full max-w-5xl min-h-0 flex-1 flex-col rounded-lg border border-border bg-card shadow-sm"
+      class="flex w-full max-w-5xl min-h-0 flex-1 flex-col rounded-lg border border-border/60 bg-card"
     >
       <p
         class="flex-shrink-0 border-b border-border px-6 py-3 text-xs font-medium text-muted-foreground"

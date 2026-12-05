@@ -61,18 +61,20 @@ const isMultiple = computed(() => props.documentCount > 1);
 
       <DialogFooter>
         <Button
-          variant="outline"
+          size="sm"
+          variant="ghost"
           @click="emit('update:open', false)"
           :disabled="isDeleting"
         >
           {{ t("documents.dialogs.delete.cancel") }}
         </Button>
         <Button
+          size="sm"
           variant="destructive"
           @click="emit('confirm')"
           :disabled="isDeleting"
         >
-          <Loader2 v-if="isDeleting" class="mr-2 h-4 w-4 animate-spin" />
+          <Loader2 v-if="isDeleting" :size="14" class="animate-spin" />
           {{ t("documents.dialogs.delete.confirm") }}
         </Button>
       </DialogFooter>

@@ -2,7 +2,12 @@
 import { useEventListener } from "@vueuse/core";
 import { SplitterPanel } from "reka-ui";
 import { toast } from "vue-sonner";
-import { Highlighter, PanelRightClose, PanelRightOpen } from "@lucide/vue";
+import {
+	Highlighter,
+	MessageSquare,
+	PanelRightClose,
+	PanelRightOpen,
+} from "@lucide/vue";
 import {
 	DocumentPreview,
 	AuditPanel,
@@ -28,7 +33,7 @@ import {
 } from "#console/components/ui/tabs";
 import {
 	HeaderSocket,
-	StudioDocumentTabs,
+	StudioDocumentSwitcher,
 } from "#console/components/layout/header";
 
 const { t } = useI18n();
@@ -37,7 +42,7 @@ useHead({ title: "Studio" });
 
 definePageMeta({
 	pageCategory: "header.category.studio",
-	// Hide the "Studio" breadcrumb so the open-file tabs get the full width.
+	// The header's own breadcrumb names the studio and the open document.
 	hideCategory: true,
 });
 
@@ -82,6 +87,26 @@ const { bold: highlightBold } = useStudioHighlight();
 const { reviews: documentReviews } = useDocumentReviews(
 	computed(() => activeFile.value?.fileId ?? ""),
 );
+
+const { wLink } = useWorkspaceLink();
+
+// Comments live in review threads: the header's comments button opens this
+// document's open review, newest first, or the Review tab to start one.
+const OPEN_REVIEW_STATUSES = new Set([
+	"draft",
+	"in_review",
+	"changes_requested",
+	"partially_approved",
+]);
+const openReview = computed(() =>
+	documentReviews.value.find((review) =>
+		OPEN_REVIEW_STATUSES.has(review.reviewStatus),
+	),
+);
+function openComments() {
+	if (openReview.value) navigateTo(wLink(`/reviews/${openReview.value.id}`));
+	else panelTab.value = "review";
+}
 
 // The active file's content, derived from its preview blob in the shapes the
 // audit panel needs: flat text (text files), DOCX part bytes (docx), and the raw
@@ -270,8 +295,46 @@ const auditProps = computed(() => ({
 <template>
   <div class="absolute inset-0 overflow-hidden bg-background flex">
     <!-- Open-file tabs live in the app header via the socket. -->
+    <!-- Header: Studio › the open document (a menu of every open one), the
+         detection shown, then highlights and asking for a review. -->
     <HeaderSocket>
-      <StudioDocumentTabs />
+      <div class="flex w-full min-w-0 items-center gap-2">
+        <StudioDocumentSwitcher />
+        <DetectionSwitcher
+          v-if="activeFile && detection.detections.value.length"
+          class="ml-1"
+          :detections="detection.detections.value"
+          :selected-detection-id="detection.selectedDetectionId.value"
+          @select="detection.loadDetection"
+        />
+        <div v-if="activeFile" class="ml-auto flex shrink-0 items-center gap-1">
+          <!-- Highlight visibility: a subtle underline or a bold fill. -->
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            :class="highlightBold ? 'bg-muted/60 text-foreground' : 'text-muted-foreground'"
+            :aria-pressed="highlightBold"
+            :aria-label="t('studio.audit.highlight.label')"
+            :title="t('studio.audit.highlight.hint')"
+            @click="highlightBold = !highlightBold"
+          >
+            <Highlighter :size="15" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="text-muted-foreground"
+            :aria-label="t('studio.comments')"
+            :title="openReview ? t('studio.comments') : t('studio.commentsStart')"
+            @click="openComments"
+          >
+            <MessageSquare :size="15" />
+          </Button>
+          <Button variant="outline" size="sm" @click="panelTab = 'review'">
+            {{ t("studio.requestReview") }}
+          </Button>
+        </div>
+      </div>
     </HeaderSocket>
 
     <!-- Document canvas + inspector, split by a resizable, collapsible divider.
@@ -284,7 +347,7 @@ const auditProps = computed(() => ({
       <!-- Main area: the file preview. The sidebar (right) is one persistent
            panel throughout, so the chat and its size are never rebuilt. -->
       <ResizablePanel :min-size="30" class="min-w-0">
-        <div class="relative h-full">
+        <div class="relative h-full bg-muted/70 dark:bg-muted/30">
           <DocumentPreview
             class="absolute inset-0"
             :content-url="activeFile?.contentUrl || null"
@@ -353,33 +416,30 @@ const auditProps = computed(() => ({
           v-model="panelTab"
           class="flex h-full min-w-0 flex-col overflow-hidden gap-0"
         >
-          <TabsList class="h-9 w-full shrink-0 gap-0 rounded-none border-b border-border/50 bg-transparent p-0">
+          <TabsList class="w-full shrink-0 justify-start border-b border-border/60 px-2.5 py-2">
             <TabsTrigger
               value="new"
-              class="h-9 flex-1 rounded-none border-0 border-b-2 border-transparent bg-transparent text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
             >
               {{ t("studio.detections.detectTab") }}
             </TabsTrigger>
             <TabsTrigger
               value="audit"
-              class="h-9 flex-1 gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
             >
               {{ t("studio.detections.auditTab") }}
               <span
                 v-if="detection.detections.value.length"
-                class="rounded-full bg-foreground/10 px-1.5 text-[10px] font-semibold leading-4 text-foreground/70"
+                class="text-muted-foreground tabular-nums"
               >
                 {{ detection.detections.value.length }}
               </span>
             </TabsTrigger>
             <TabsTrigger
               value="review"
-              class="h-9 flex-1 gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
             >
               {{ t("studio.detections.reviewTab") }}
               <span
                 v-if="documentReviews.length"
-                class="rounded-full bg-foreground/10 px-1.5 text-[10px] font-semibold leading-4 text-foreground/70"
+                class="text-muted-foreground tabular-nums"
               >
                 {{ documentReviews.length }}
               </span>
@@ -395,40 +455,6 @@ const auditProps = computed(() => ({
             force-mount
             class="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"
           >
-            <div
-              v-if="detection.detections.value.length"
-              class="flex shrink-0 items-center gap-2 border-b px-2 py-1.5"
-            >
-              <div class="min-w-0 flex-1">
-                <DetectionSwitcher
-                  :detections="detection.detections.value"
-                  :selected-detection-id="detection.selectedDetectionId.value"
-                  @select="detection.loadDetection"
-                />
-              </div>
-              <!-- Highlight visibility: subtle underline vs. a bold fill. A
-                   labelled toggle, not a bare icon, so it reads as a control. -->
-              <!-- Fixed variant (always `outline`) so toggling the state doesn't
-                   add/remove a border and resize the button; on/off reads from the
-                   fill + icon colour only. -->
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 shrink-0 gap-1.5 px-2.5 font-normal"
-                :class="highlightBold ? 'bg-secondary' : ''"
-                :aria-pressed="highlightBold"
-                :title="t('studio.audit.highlight.hint')"
-                @click="highlightBold = !highlightBold"
-              >
-                <Highlighter
-                  :size="15"
-                  :class="
-                    highlightBold ? 'text-primary' : 'text-muted-foreground'
-                  "
-                />
-                <span class="text-sm">{{ t("studio.audit.highlight.label") }}</span>
-              </Button>
-            </div>
             <div class="min-h-0 flex-1 overflow-hidden">
               <AuditPanel
                 v-bind="auditProps"

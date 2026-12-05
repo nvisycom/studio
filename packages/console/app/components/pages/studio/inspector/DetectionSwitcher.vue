@@ -11,8 +11,9 @@ import {
 import { formatRelativeTime } from "#console/utils/date";
 
 /**
- * The Audit tab's header: which detection is shown, and a menu to switch to any
- * other detection this file has. Shown only when the file has detections. A
+ * The studio header's detection pill: which detection is shown, and a menu to
+ * switch to any other detection this file has. Shown only when the file has
+ * detections. A
  * detection is named by the authored policies it ran under, and told apart by
  * when it ran. A derived policy's name is a content hash, so a detection that
  * ran under labels alone keeps the generic name.
@@ -42,11 +43,12 @@ function detectionName(detection: WorkspaceDetectionSummary): string {
   <DropdownMenu>
     <DropdownMenuTrigger as-child>
       <Button
-        variant="ghost"
-        class="h-8 w-full justify-start gap-1.5 px-2 text-sm font-normal"
+        variant="outline"
+        size="sm"
+        class="h-[1.625rem] max-w-72 justify-start gap-1.5 px-2 text-xs font-normal"
       >
-        <ScanSearch :size="14" class="shrink-0 text-muted-foreground" />
-        <span class="min-w-0 flex-1 truncate text-left">
+        <ScanSearch :size="13" class="shrink-0 text-muted-foreground" />
+        <span class="min-w-0 truncate text-left">
           {{ selected ? detectionName(selected) : t("studio.detections.none") }}
         </span>
         <span
@@ -55,7 +57,7 @@ function detectionName(detection: WorkspaceDetectionSummary): string {
         >
           {{ formatRelativeTime(selected.startedAt, t) }}
         </span>
-        <ChevronDown :size="14" class="shrink-0 text-muted-foreground" />
+        <ChevronDown :size="12" class="shrink-0 text-muted-foreground" />
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent

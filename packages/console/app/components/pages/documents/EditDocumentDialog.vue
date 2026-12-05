@@ -101,10 +101,9 @@ function cancel() {
         </DialogDescription>
       </DialogHeader>
 
-      <div class="space-y-6 py-6">
-        <!-- File Name -->
-        <div>
-          <Label required class="mb-2 text-sm font-medium">
+      <div class="space-y-1.5">
+        <div class="space-y-1.5">
+          <Label required>
             {{ t("documents.dialogs.edit.nameLabel") }}
           </Label>
           <Input
@@ -115,14 +114,15 @@ function cancel() {
       </div>
 
       <DialogFooter>
-        <Button variant="outline" @click="cancel">
+        <Button size="sm" variant="ghost" @click="cancel">
           {{ t("documents.dialogs.edit.cancel") }}
         </Button>
         <Button
+          size="sm"
           @click="updateDocument"
           :disabled="!isFormValid || !hasChanges || isLoading"
         >
-          <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+          <Loader2 v-if="isLoading" :size="14" class="animate-spin" />
           {{ t("documents.dialogs.edit.save") }}
         </Button>
       </DialogFooter>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { WorkspaceConnection } from "@nvisy/sdk/datatypes";
-import { Loader2, HardDrive, Plug, Check, TriangleAlert } from "@lucide/vue";
+import { Check, Loader2, TriangleAlert } from "@lucide/vue";
 import {
 	Dialog,
 	DialogContent,
@@ -10,7 +10,8 @@ import {
 	DialogTitle,
 } from "#console/components/ui/dialog";
 import { Button } from "#console/components/ui/button";
-import { providerIcon, providerLabel } from "#console/utils/connections";
+import ConnectionOption from "./ConnectionOption.vue";
+import NoFileServiceState from "./NoFileServiceState.vue";
 
 const { t } = useI18n();
 
@@ -67,82 +68,46 @@ function submit() {
 <template>
   <Dialog :open="open" @update:open="handleOpenChange">
     <DialogContent class="max-w-md gap-0 p-0">
-      <DialogHeader class="space-y-1 border-b border-border/60 p-6">
-        <DialogTitle class="text-base">
+      <DialogHeader class="p-5" :class="targets.length > 0 && 'border-b border-border/60'">
+        <DialogTitle>
           {{ t("connections.dialogs.export.title") }}
         </DialogTitle>
-        <DialogDescription class="text-sm">
+        <DialogDescription>
           {{ t("connections.dialogs.export.description", { count: fileIds.length }) }}
         </DialogDescription>
       </DialogHeader>
 
-      <div class="max-h-[50vh] overflow-y-auto p-4">
-        <!-- No file-service connection to export to. -->
-        <div
-          v-if="targets.length === 0"
-          class="flex flex-col items-center gap-3 py-8 text-center"
-        >
-          <div
-            class="flex size-10 items-center justify-center rounded-lg bg-muted/50"
-          >
-            <Plug class="size-5 text-muted-foreground" />
-          </div>
-          <p class="text-sm text-foreground">
-            {{ t("connections.dialogs.export.emptyTitle") }}
-          </p>
-          <p class="max-w-xs text-xs text-muted-foreground">
-            {{ t("connections.dialogs.export.emptyDescription") }}
-          </p>
-        </div>
+      <!-- No file-service connection to export to: the way to connect one. -->
+      <NoFileServiceState
+        v-if="targets.length === 0"
+        :title="t('connections.dialogs.export.emptyTitle')"
+        :description="t('connections.dialogs.export.emptyDescription')"
+        @leave="emit('update:open', false)"
+      />
 
-        <!-- Pick the destination connection. -->
-        <div v-else class="space-y-1">
-          <button
-            v-for="c in targets"
-            :key="c.id"
-            type="button"
-            :aria-pressed="selectedId === c.id"
-            :class="[
-              'flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left transition-colors outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
-              selectedId === c.id
-                ? 'border-foreground/30 bg-muted/60'
-                : 'border-transparent hover:bg-muted/40',
-            ]"
-            @click="selectedId = c.id"
-          >
-            <div
-              class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/40"
-            >
-              <img
-                v-if="providerIcon(c.provider)"
-                :src="providerIcon(c.provider)!"
-                :alt="c.provider"
-                class="size-5 object-contain"
-              />
-              <HardDrive v-else :size="18" class="text-muted-foreground" />
-            </div>
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-medium text-foreground">
-                {{ c.displayName }}
-              </p>
-              <p class="truncate text-xs text-muted-foreground">
-                {{ providerLabel(c.provider) }}
-              </p>
-            </div>
-            <Check
-              v-if="selectedId === c.id"
-              :size="16"
-              class="shrink-0 text-foreground"
-            />
-          </button>
-        </div>
+      <!-- Pick the destination connection. -->
+      <div v-else class="max-h-[50vh] space-y-0.5 overflow-y-auto p-2">
+        <ConnectionOption
+          v-for="c in targets"
+          :key="c.id"
+          :connection="c"
+          :selected="selectedId === c.id"
+          :aria-pressed="selectedId === c.id"
+          @click="selectedId = c.id"
+        >
+          <Check
+            v-if="selectedId === c.id"
+            :size="14"
+            class="shrink-0 text-foreground"
+          />
+        </ConnectionOption>
       </div>
 
       <!-- Warn when exporting originals: their raw contents leave the workspace
            un-redacted. Only shown when there's somewhere to export to. -->
       <div
         v-if="unredactedCount > 0 && targets.length > 0"
-        class="mx-4 mb-2 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3"
+        class="mx-4 mb-3 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2"
       >
         <TriangleAlert
           :size="15"
@@ -153,15 +118,15 @@ function submit() {
         </p>
       </div>
 
-      <DialogFooter class="border-t border-border/60 p-6">
-        <Button variant="outline" @click="emit('update:open', false)">
+      <DialogFooter
+        v-if="targets.length > 0"
+        class="border-t border-border/60 px-5 py-3"
+      >
+        <Button variant="ghost" size="sm" @click="emit('update:open', false)">
           {{ t("common.cancel") }}
         </Button>
-        <Button
-          :disabled="!selectedId || isLoading || targets.length === 0"
-          @click="submit"
-        >
-          <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+        <Button size="sm" :disabled="!selectedId || isLoading" @click="submit">
+          <Loader2 v-if="isLoading" :size="14" class="animate-spin" />
           {{ t("connections.dialogs.export.submit", { count: fileIds.length }) }}
         </Button>
       </DialogFooter>

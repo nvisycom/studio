@@ -6,16 +6,8 @@ import { Input } from "#console/components/ui/input";
 import { Label } from "#console/components/ui/label";
 import { Button } from "#console/components/ui/button";
 import { Checkbox } from "#console/components/ui/checkbox";
-import { EnabledSwitch } from "#console/components/shared";
-import {
-	Sheet,
-	SheetContent,
-	SheetDescription,
-	SheetFooter,
-	SheetHeader,
-	SheetTitle,
-	SheetTrigger,
-} from "#console/components/ui/sheet";
+import { EnabledSwitch, SidePanel } from "#console/components/shared";
+import { SheetTrigger } from "#console/components/ui/sheet";
 
 const { t } = useI18n();
 
@@ -95,97 +87,54 @@ const eventId = (event: string) => `${props.mode}-${event}`;
 </script>
 
 <template>
-  <Sheet :open="open" @update:open="handleOpenChange">
-    <SheetTrigger v-if="mode === 'create'" as-child>
-      <Button size="sm" class="flex items-center gap-2">
-        <WebhookIcon :size="16" />
-        {{ t("connections.actions.createWebhook") }}
-      </Button>
-    </SheetTrigger>
+  <SidePanel
+    :open="open"
+    :title="t(keys.title)"
+    :description="t(keys.description)"
+    @update:open="handleOpenChange"
+  >
+    <template v-if="mode === 'create'" #trigger>
+      <SheetTrigger as-child>
+        <Button size="sm">
+          <WebhookIcon :size="14" />
+          {{ t("connections.actions.createWebhook") }}
+        </Button>
+      </SheetTrigger>
+    </template>
 
-    <SheetContent
-      side="right"
-      class="flex w-full flex-col gap-0 p-0 sm:max-w-2xl"
-    >
-      <SheetHeader class="border-b border-border/50">
-        <SheetTitle>{{ t(keys.title) }}</SheetTitle>
-        <SheetDescription>{{ t(keys.description) }}</SheetDescription>
-      </SheetHeader>
+    <div class="space-y-5">
+      <div class="space-y-1.5">
+        <Label for="webhook-name" required>
+          {{ t("connections.forms.webhook.nameLabel") }}
+        </Label>
+        <Input
+          id="webhook-name"
+          v-model="name"
+          :placeholder="t('connections.forms.webhook.namePlaceholder')"
+        />
+      </div>
 
-      <div class="flex-1 space-y-6 overflow-y-auto p-6">
-        <!-- Name -->
-        <div class="space-y-2">
-          <Label for="webhook-name" required>
-            {{ t("connections.forms.webhook.nameLabel") }}
-          </Label>
-          <Input
-            id="webhook-name"
-            v-model="name"
-            :placeholder="t('connections.forms.webhook.namePlaceholder')"
-          />
-        </div>
+      <div class="space-y-1.5">
+        <Label for="webhook-url" required>
+          {{ t("connections.forms.webhook.urlLabel") }}
+        </Label>
+        <Input
+          id="webhook-url"
+          v-model="url"
+          type="url"
+          class="font-mono text-[13px]"
+          :placeholder="t('connections.forms.webhook.urlPlaceholder')"
+          @blur="validateUrl(t)"
+        />
+        <p v-if="urlError" class="text-xs text-destructive">{{ urlError }}</p>
+      </div>
 
-        <!-- URL -->
-        <div class="space-y-2">
-          <Label for="webhook-url" required>
-            {{ t("connections.forms.webhook.urlLabel") }}
-          </Label>
-          <Input
-            id="webhook-url"
-            v-model="url"
-            type="url"
-            :placeholder="t('connections.forms.webhook.urlPlaceholder')"
-            @blur="validateUrl(t)"
-          />
-          <p v-if="urlError" class="text-sm text-destructive">
-            {{ urlError }}
-          </p>
-        </div>
-
-        <!-- Custom headers -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <Label>{{ t("connections.forms.webhook.headersLabel") }}</Label>
-            <Button type="button" variant="outline" size="sm" @click="addHeader">
-              <Plus :size="14" class="mr-1" />
-              {{ t("connections.forms.webhook.addHeader") }}
-            </Button>
-          </div>
-          <div v-if="headers.length > 0" class="space-y-2">
-            <div
-              v-for="(header, index) in headers"
-              :key="header.id"
-              class="flex items-center gap-2"
-            >
-              <Input
-                v-model="header.key"
-                :placeholder="t('connections.forms.webhook.headerKeyPlaceholder')"
-                class="flex-1 font-mono text-sm"
-              />
-              <Input
-                v-model="header.value"
-                :placeholder="
-                  t('connections.forms.webhook.headerValuePlaceholder')
-                "
-                class="flex-1 font-mono text-sm"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                @click="removeHeader(index)"
-              >
-                <X :size="16" />
-              </Button>
-            </div>
-          </div>
-          <p v-else class="text-sm text-muted-foreground">
-            {{ t("connections.forms.webhook.noHeaders") }}
-          </p>
-        </div>
-
-        <!-- Events -->
-        <div class="grid grid-cols-2 gap-3">
+      <!-- Events to deliver. -->
+      <fieldset class="space-y-1.5">
+        <legend class="mb-1.5 text-[13px] font-medium">
+          {{ t("connections.forms.webhook.eventsLabel") }}
+        </legend>
+        <div class="grid grid-cols-2 gap-x-3 gap-y-2">
           <div
             v-for="event in WEBHOOK_EVENTS"
             :key="event"
@@ -194,26 +143,72 @@ const eventId = (event: string) => `${props.mode}-${event}`;
             <Checkbox :id="eventId(event)" v-model="events[event]" />
             <Label
               :for="eventId(event)"
-              class="cursor-pointer font-mono text-sm font-normal"
+              class="cursor-pointer font-mono text-xs font-normal"
             >
               {{ event }}
             </Label>
           </div>
         </div>
-      </div>
+      </fieldset>
 
-      <SheetFooter
-        class="flex-row items-center justify-between border-t border-border/50"
-      >
-        <EnabledSwitch v-model="active" />
-        <div class="flex items-center gap-2">
-          <Button variant="outline" @click="cancel">{{ t(keys.cancel) }}</Button>
-          <Button :disabled="!isFormValid || isLoading" @click="submit">
-            <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
-            {{ t(keys.save) }}
+      <!-- Custom headers: key/value rows, added on demand. -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <Label>{{ t("connections.forms.webhook.headersLabel") }}</Label>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            class="h-7 text-muted-foreground"
+            @click="addHeader"
+          >
+            <Plus :size="14" />
+            {{ t("connections.forms.webhook.addHeader") }}
           </Button>
         </div>
-      </SheetFooter>
-    </SheetContent>
-  </Sheet>
+        <div v-if="headers.length > 0" class="space-y-2">
+          <div
+            v-for="(header, index) in headers"
+            :key="header.id"
+            class="flex items-center gap-2"
+          >
+            <Input
+              v-model="header.key"
+              :placeholder="t('connections.forms.webhook.headerKeyPlaceholder')"
+              class="flex-1 font-mono text-[13px]"
+            />
+            <Input
+              v-model="header.value"
+              :placeholder="t('connections.forms.webhook.headerValuePlaceholder')"
+              class="flex-1 font-mono text-[13px]"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              class="size-8 shrink-0 text-muted-foreground"
+              :aria-label="t('common.remove')"
+              @click="removeHeader(index)"
+            >
+              <X :size="14" />
+            </Button>
+          </div>
+        </div>
+        <p v-else class="text-xs text-muted-foreground">
+          {{ t("connections.forms.webhook.noHeaders") }}
+        </p>
+      </div>
+    </div>
+
+    <template #footer>
+      <EnabledSwitch v-model="active" />
+      <Button variant="ghost" size="sm" class="ml-auto" @click="cancel">
+        {{ t(keys.cancel) }}
+      </Button>
+      <Button size="sm" :disabled="!isFormValid || isLoading" @click="submit">
+        <Loader2 v-if="isLoading" :size="14" class="animate-spin" />
+        {{ t(keys.save) }}
+      </Button>
+    </template>
+  </SidePanel>
 </template>

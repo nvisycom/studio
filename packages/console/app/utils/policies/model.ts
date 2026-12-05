@@ -41,6 +41,14 @@ export interface EditablePredicate {
 
 export type Modality = "text" | "image" | "audio" | "tabular";
 
+/** Every kind of content a policy can act on, in the order the editor lists them. */
+export const MODALITIES: readonly Modality[] = [
+	"text",
+	"image",
+	"audio",
+	"tabular",
+];
+
 /** Compile-time assertion that `T` only names kinds the SDK union `U` defines. */
 type SubsetOf<T extends U, U> = T;
 

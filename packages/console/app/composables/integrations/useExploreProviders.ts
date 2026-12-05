@@ -1,8 +1,4 @@
-import type {
-	ExploreCategory,
-	ExploreProvider,
-	TagKey,
-} from "#console/utils/connections";
+import type { ExploreProvider, TagKey } from "#console/utils/connections";
 import {
 	CATEGORIES,
 	PROVIDERS,
@@ -21,65 +17,85 @@ import {
  *    wired up here.
  *  - `comingSoon`:   not built yet (bots), genuinely on the roadmap.
  */
-export type Availability = "available" | "unconfigured" | "comingSoon";
+type Availability = "available" | "unconfigured" | "comingSoon";
 
-/** The localized, availability-resolved shape a `ProviderCard` renders. */
+/** The localized, availability-resolved shape an `IntegrationRow` renders. */
 export interface CardProvider {
 	id: string;
 	name: string;
 	description: string;
-	shortDescription?: string;
 	icon: string;
 	kind: ExploreProvider["kind"];
 	availability: Availability;
-	tags: string[];
 	isNew?: boolean;
-	isExternal?: boolean;
 	externalUrl?: string;
+	packageName?: string;
+	/** Where its connection lives, once connected. */
+	connectedTo?: string;
 }
 
 type StatusFilter = "all" | "available" | "unavailable";
-type SortBy = "nameAsc" | "nameDesc";
 
-/** One category pill: the leading "All" (empty key) plus one per category. */
-export interface CategoryPill {
+/** One section of the page: a category's integrations, under its name. */
+interface ExploreSection {
 	key: string;
-	label: string;
-	icon: ExploreCategory["icon"] | null;
-	count: number;
+	title: string;
+	cards: CardProvider[];
 }
 
+// The connectable categories, in the order the page lists them.
+const SECTION_ORDER = ["cloud-storage", "ai-enhancements", "productivity"];
+
 /**
- * The explore page's view logic: search/category/status/sort filters over the
+ * The explore page's view logic: the search and status filters over the
  * static provider {@link PROVIDERS} catalog, each provider's effective
- * availability (resolved against the deployment's connector catalog), and the
- * two mapped card lists the page renders. The page owns only the filter widgets
- * and the connect flow; everything derived lives here.
+ * availability (resolved against the deployment's connector catalog) and
+ * whether it's connected, and the sections the page lists: one per category
+ * of connectable services, then the SDKs and the automation tools, which live
+ * outside the console. The page owns only the filter widgets and the connect
+ * flow.
  */
 export function useExploreProviders() {
 	const { t } = useI18n();
 	const { objectStoresAvailable, inferenceAvailable, fileServiceAvailable } =
 		useConnectorCatalog();
+	const { wLink } = useWorkspaceLink();
+	const { connections } = useConnections();
+	const { providers } = useProviders();
 
-	// Filter state (page-local; bound to the toolbar widgets).
+	// Filter state (page-local; bound to the header's search and Filter menu).
 	const searchQuery = ref("");
-	const selectedCategories = ref<Set<string>>(new Set());
 	const statusFilter = ref<StatusFilter>("all");
-	const sortBy = ref<SortBy>("nameAsc");
 
 	const query = computed(() => searchQuery.value.toLowerCase().trim());
 	const hasActiveFilters = computed(
-		() =>
-			!!searchQuery.value ||
-			selectedCategories.value.size > 0 ||
-			statusFilter.value !== "all",
+		() => !!searchQuery.value || statusFilter.value !== "all",
 	);
+
+	// What's connected, by the SDK's provider name: storage and file-service
+	// connections, and model providers.
+	const connectedServices = computed(
+		() => new Set((connections.value ?? []).map((c) => c.provider)),
+	);
+	const connectedModels = computed(
+		() => new Set((providers.value ?? []).map((p) => p.provider)),
+	);
+	function connectedTo(provider: ExploreProvider): string | undefined {
+		const model = llmProviderForCard(provider.id);
+		if (model)
+			return connectedModels.value.has(model)
+				? wLink("/integrations/providers")
+				: undefined;
+		const service =
+			fileServiceForCard(provider.id) ?? storageProviderForCard(provider.id);
+		return service && connectedServices.value.has(service)
+			? wLink("/integrations")
+			: undefined;
+	}
 
 	// Localization helpers.
 	const providerName = (p: ExploreProvider) => t(p.nameKey);
 	const providerDescription = (p: ExploreProvider) => t(p.descriptionKey);
-	const providerShortDescription = (p: ExploreProvider) =>
-		p.shortDescriptionKey ? t(p.shortDescriptionKey) : undefined;
 	const tagName = (tag: TagKey) => t(`connections.explore.tags.${tag}`);
 
 	// A connectable card's SDK-backed family availability, or null when it has no
@@ -93,7 +109,7 @@ export function useExploreProviders() {
 		return null;
 	}
 
-	function availabilityOf(provider: ExploreProvider): Availability {
+	function resolveAvailability(provider: ExploreProvider): Availability {
 		if (provider.kind !== "connectable") {
 			return provider.status === "available" ? "available" : "comingSoon";
 		}
@@ -104,19 +120,26 @@ export function useExploreProviders() {
 		return "comingSoon";
 	}
 
+	// Each provider's availability, resolved once per catalog change rather than
+	// on every filter and sort comparison.
+	const availability = computed(
+		() => new Map(PROVIDERS.map((p) => [p.id, resolveAvailability(p)])),
+	);
+	const isAvailable = (p: ExploreProvider) =>
+		availability.value.get(p.id) === "available";
+
 	function toCard(provider: ExploreProvider): CardProvider {
 		return {
 			id: provider.id,
 			name: providerName(provider),
 			description: providerDescription(provider),
-			shortDescription: providerShortDescription(provider),
 			icon: provider.icon,
 			kind: provider.kind,
-			availability: availabilityOf(provider),
-			tags: provider.tags.map(tagName),
+			availability: availability.value.get(provider.id) ?? "comingSoon",
 			isNew: provider.isNew,
-			isExternal: provider.isExternal,
 			externalUrl: provider.externalUrl,
+			packageName: provider.packageName,
+			connectedTo: connectedTo(provider),
 		};
 	}
 
@@ -133,118 +156,73 @@ export function useExploreProviders() {
 		return haystack.includes(query.value);
 	}
 
-	// The status filter only applies to connectable providers; recommendations
-	// are always reachable. "unavailable" covers both unconfigured and coming-soon.
+	// "Available" is what can be used now: a service to connect, or an SDK.
+	// "Unavailable" covers both unconfigured and coming soon.
 	function matchesStatus(provider: ExploreProvider): boolean {
-		const available = availabilityOf(provider) === "available";
+		const available = isAvailable(provider);
 		if (statusFilter.value === "available") return available;
 		if (statusFilter.value === "unavailable") return !available;
 		return true;
 	}
 
-	// Order: available first (the actionable ones), then the rest, then by name
-	// within each group per the sort selector.
+	// Order: available first (the actionable ones), then the rest, each by name.
 	function byGroupThenName(a: ExploreProvider, b: ExploreProvider): number {
-		const aAvail = availabilityOf(a) === "available";
-		const bAvail = availabilityOf(b) === "available";
+		const aAvail = isAvailable(a);
+		const bAvail = isAvailable(b);
 		if (aAvail !== bAvail) return aAvail ? -1 : 1;
-		const cmp = providerName(a).localeCompare(providerName(b));
-		return sortBy.value === "nameDesc" ? -cmp : cmp;
+		return providerName(a).localeCompare(providerName(b));
 	}
 
-	// Connectable providers passing search + status but not the category pills.
-	// Shared by the region list and the per-category pill counts.
-	const connectableMatches = computed(() =>
-		PROVIDERS.filter(
-			(p) => p.kind === "connectable" && matchesStatus(p) && matchesSearch(p),
-		),
-	);
-
-	// Connectable region: adds the category-pill filter, sorts, maps to cards.
-	const connectableCards = computed(() =>
-		connectableMatches.value
-			.filter(
-				(p) =>
-					selectedCategories.value.size === 0 ||
-					selectedCategories.value.has(p.category),
-			)
+	const sectionCards = (keep: (p: ExploreProvider) => boolean) =>
+		PROVIDERS.filter((p) => keep(p) && matchesSearch(p) && matchesStatus(p))
 			.sort(byGroupThenName)
-			.map(toCard),
-	);
+			.map(toCard);
 
-	// Recommendation region: external routes. Only search applies.
-	const recommendationCards = computed(() =>
-		PROVIDERS.filter((p) => p.kind === "recommendation")
-			.filter(matchesSearch)
-			.sort(byGroupThenName)
-			.map(toCard),
-	);
-
-	const noResults = computed(
-		() =>
-			connectableCards.value.length === 0 &&
-			recommendationCards.value.length === 0,
-	);
-
-	// The pill row: a leading "All" (empty key = selection cleared) plus one pill
-	// per category, each with its live count (search + status, not the category
-	// selection itself, so each shows how many it would reveal).
-	const pills = computed<CategoryPill[]>(() => {
-		const countIn = (key: string) =>
-			connectableMatches.value.filter((p) => p.category === key).length;
+	// One section per category of connectable services, then the two that
+	// live outside the console: the SDKs, and automation tools.
+	const sections = computed<ExploreSection[]>(() => {
+		const byCategory = SECTION_ORDER.map((key) => {
+			const category = CATEGORIES.find((c) => c.key === key);
+			return {
+				key,
+				title: category ? t(category.nameKey) : key,
+				cards: sectionCards(
+					(p) => p.kind === "connectable" && p.category === key,
+				),
+			};
+		});
 		return [
+			...byCategory,
 			{
-				key: "",
-				label: t("connections.explore.allCategories"),
-				icon: null,
-				count: connectableMatches.value.length,
+				key: "sdk",
+				title: t("connections.explore.sections.build.title"),
+				cards: sectionCards(
+					(p) => p.kind === "recommendation" && p.category === "sdk",
+				),
 			},
-			...CATEGORIES.map((c) => ({
-				key: c.key,
-				label: t(c.nameKey),
-				icon: c.icon,
-				count: countIn(c.key),
-			})),
-		];
+			{
+				key: "automation",
+				title: t("connections.explore.sections.automation.title"),
+				cards: sectionCards(
+					(p) => p.kind === "recommendation" && p.category !== "sdk",
+				),
+			},
+		].filter((section) => section.cards.length > 0);
 	});
 
-	const isPillActive = (key: string) =>
-		key === ""
-			? selectedCategories.value.size === 0
-			: selectedCategories.value.has(key);
-
-	function togglePill(key: string) {
-		if (key === "") {
-			selectedCategories.value = new Set();
-			return;
-		}
-		const next = new Set(selectedCategories.value);
-		if (next.has(key)) next.delete(key);
-		else next.add(key);
-		selectedCategories.value = next;
-	}
+	const noResults = computed(() => sections.value.length === 0);
 
 	function clearAllFilters() {
 		searchQuery.value = "";
-		selectedCategories.value = new Set();
 		statusFilter.value = "all";
 	}
 
 	return {
-		// Filter state
 		searchQuery,
 		statusFilter,
-		sortBy,
 		hasActiveFilters,
-		// Derived lists
-		connectableCards,
-		recommendationCards,
+		sections,
 		noResults,
-		// Category pills
-		pills,
-		isPillActive,
-		togglePill,
-		// Actions
 		clearAllFilters,
 	};
 }

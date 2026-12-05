@@ -162,6 +162,7 @@ function rowActions(webhook: WorkspaceWebhook): RowAction[] {
         {{ t("connections.table.neverDelivered") }}
       </span>
     </template>
+    <template v-if="$slots['empty-action']" #empty-action><slot name="empty-action" /></template>
     <template v-if="$slots.toolbar" #toolbar><slot name="toolbar" /></template>
     <template v-if="$slots['toolbar-search']" #toolbar-search><slot name="toolbar-search" /></template>
     <template v-if="$slots['toolbar-filters']" #toolbar-filters><slot name="toolbar-filters" /></template>

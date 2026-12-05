@@ -87,7 +87,7 @@ function cellParts(row: number, col: number, value: string): Part[] {
 </script>
 
 <template>
-  <div class="csv-table overflow-auto rounded-lg border border-border/50 bg-card shadow-sm">
+  <div class="csv-table overflow-auto rounded-lg border border-border/60 bg-card">
     <!-- w-full with the default auto layout: columns size to content, and any
          width left over is distributed across them so the table fills the card
          (no dead strip) without a spacer; it still overflows + scrolls when the

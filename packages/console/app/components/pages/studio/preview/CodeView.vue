@@ -36,7 +36,7 @@ const KIND_CLASS: Record<TokenKind, string> = {
 
 <template>
   <div
-    class="code-view rounded-lg border border-border/50 bg-card font-mono text-xs leading-[1.7] shadow-sm"
+    class="code-view rounded-lg border border-border/50 bg-card font-mono text-xs leading-[1.7]"
     :class="wrap ? 'overflow-hidden' : 'overflow-x-auto'"
   >
     <div
