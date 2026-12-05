@@ -11,13 +11,10 @@ import {
 import { ConfirmDialog } from "#console/components/shared";
 import { Button } from "#console/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "#console/components/ui/card";
+	SettingsRow,
+	SettingsSection,
+	SettingsPage,
+} from "#console/components/pages/settings";
 import {
 	Select,
 	SelectContent,
@@ -32,16 +29,12 @@ import {
 	EmptyTitle,
 } from "#console/components/ui/empty";
 import { Input } from "#console/components/ui/input";
-import { Label } from "#console/components/ui/label";
-import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
 
 definePageMeta({
 	pageCategory: "header.category.settings",
-	hideCategory: true,
 });
 
 const { t } = useI18n();
-const sectionTabs = useSectionTabs();
 
 useHead({ title: () => t("tokens.title") });
 
@@ -57,7 +50,7 @@ watchEffect(() => {
 // Use the API tokens composable
 const {
 	tokens,
-	isLoading,
+	isPending,
 	error,
 	createTokenAsync,
 	isCreating,
@@ -216,89 +209,68 @@ async function renameToken(newName: string) {
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6">
-    <div class="max-w-3xl mx-auto w-full">
-      <!-- Section tabs in the app-header socket. -->
-      <HeaderSocket>
-        <SectionTabs :tabs="sectionTabs.account.value" />
-      </HeaderSocket>
+  <SettingsPage
+    :title="t('sidebar.apiTokens')"
+    :description="t('tokens.create.description')"
+    wide
+  >
+    <div>
 
-      <!-- Create Token Section -->
-      <Card class="mb-6 rounded-xl border-border/50 py-0 pt-6">
-        <CardHeader class="pb-4">
-          <CardTitle
-            class="text-xs font-medium tracking-wide uppercase text-muted-foreground"
-          >
-            {{ t("tokens.create.title") }}
-          </CardTitle>
-          <CardDescription class="text-sm">
-            {{ t("tokens.create.description") }}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div class="flex gap-4">
-            <div class="space-y-2 flex-1">
-              <Label for="tokenName" required>
-                {{ t("tokens.create.nameLabel") }}
-              </Label>
-              <Input
-                id="tokenName"
-                v-model="tokenName"
-                :placeholder="t('tokens.create.namePlaceholder')"
-                class="h-9"
-              />
-            </div>
-
-            <div class="flex-1 space-y-2">
-              <Label for="tokenExpiration">
-                {{ t("tokens.create.expirationLabel") }}
-              </Label>
-              <Select v-model="tokenExpiration">
-                <SelectTrigger id="tokenExpiration" class="h-9 w-full text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem
-                    v-for="expiration in expirations"
-                    :key="expiration.value"
-                    :value="expiration.value"
-                    class="text-sm font-normal"
-                  >
-                    {{ expiration.label }}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </CardContent>
-        <CardFooter
-          class="border-t border-border/50 pb-6 bg-muted/30 rounded-b-xl flex items-center justify-between"
+      <div class="flex flex-col gap-9">
+        <!-- Create a token: its name and when it expires. -->
+        <SettingsSection
+          :title="t('tokens.create.title')"
+          :hint="t('tokens.create.footer')"
         >
-          <p class="text-xs text-muted-foreground">
-            {{ t("tokens.create.footer") }}
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            @click="createToken"
-            :disabled="!tokenName.trim() || isCreating"
+          <template #action>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              :disabled="!tokenName.trim() || isCreating"
+              @click="createToken"
+            >
+              <Loader2 v-if="isCreating" :size="14" class="animate-spin" />
+              <Key v-else :size="14" />
+              {{ t("tokens.create.button") }}
+            </Button>
+          </template>
+          <SettingsRow for="tokenName" :label="t('tokens.create.nameLabel')">
+            <Input
+              id="tokenName"
+              v-model="tokenName"
+              :placeholder="t('tokens.create.namePlaceholder')"
+              class="h-8 w-60 text-[13px]"
+            />
+          </SettingsRow>
+          <SettingsRow
+            for="tokenExpiration"
+            :label="t('tokens.create.expirationLabel')"
           >
-            <Loader2 v-if="isCreating" :size="16" class="mr-2 animate-spin" />
-            <Key v-else :size="16" class="mr-2" />
-            {{ t("tokens.create.button") }}
-          </Button>
-        </CardFooter>
-      </Card>
+            <Select v-model="tokenExpiration">
+              <SelectTrigger id="tokenExpiration" class="h-8 w-60 text-[13px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="expiration in expirations"
+                  :key="expiration.value"
+                  :value="expiration.value"
+                  class="text-sm font-normal"
+                >
+                  {{ expiration.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </SettingsRow>
+        </SettingsSection>
 
-      <!-- Active Tokens -->
-      <Card class="overflow-hidden rounded-xl border-border/50 py-0 pt-6">
-        <CardHeader class="pb-4">
-          <CardTitle
-            class="text-xs font-medium tracking-wide uppercase text-muted-foreground"
-          >
+        <!-- The account's tokens. -->
+        <section>
+          <h2 class="text-[13px] font-medium text-foreground">
             {{ t("tokens.list.title") }}
-          </CardTitle>
-          <CardDescription class="text-sm">
+          </h2>
+          <p class="mt-0.5 mb-2.5 text-[13px] text-muted-foreground">
             {{
               t(
                 "tokens.list.description",
@@ -306,22 +278,13 @@ async function renameToken(newName: string) {
                 tokens?.length ?? 0,
               )
             }}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <!-- Loading State -->
-          <div v-if="isLoading" class="flex items-center justify-center py-12">
-            <Loader2 :size="24" class="animate-spin text-muted-foreground" />
+          </p>
+          <div v-if="isPending" class="flex items-center justify-center py-12">
+            <Loader2 :size="20" class="animate-spin text-muted-foreground" />
           </div>
-
-          <!-- Error State -->
-          <div v-else-if="error" class="text-center py-12">
-            <p class="text-sm text-destructive">
-              {{ t("tokens.errors.loadFailed") }}
-            </p>
-          </div>
-
-          <!-- Tokens Table -->
+          <p v-else-if="error" class="py-6 text-sm text-destructive">
+            {{ t("tokens.errors.loadFailed") }}
+          </p>
           <TokensTable
             v-else-if="tokens && tokens.length > 0"
             :tokens="tokens"
@@ -331,26 +294,20 @@ async function renameToken(newName: string) {
             @delete-selected="openDeleteMultipleDialog"
             @rename-token="openRenameDialog"
           />
-
-          <!-- Empty State -->
-          <Empty v-else>
+          <Empty v-else class="rounded-lg border border-dashed border-border/60">
             <EmptyHeader>
-              <Key :size="32" class="mx-auto text-muted-foreground mb-3" />
+              <Key :size="28" class="mx-auto mb-3 text-muted-foreground" />
               <EmptyTitle>{{ t("tokens.empty.title") }}</EmptyTitle>
               <EmptyDescription>
                 {{ t("tokens.empty.description") }}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
-        </CardContent>
-        <CardFooter
-          class="border-t border-border/50 pb-6 bg-muted/30 rounded-b-xl"
-        >
-          <p class="text-xs text-muted-foreground">
+          <p class="mt-2 text-xs text-muted-foreground">
             {{ t("tokens.list.footer") }}
           </p>
-        </CardFooter>
-      </Card>
+        </section>
+      </div>
 
       <!-- Token Created Modal -->
       <TokenCreatedModal
@@ -416,5 +373,5 @@ async function renameToken(newName: string) {
         @confirm="renameToken"
       />
     </div>
-  </div>
+  </SettingsPage>
 </template>

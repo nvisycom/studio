@@ -74,6 +74,7 @@ export function useApiTokens() {
 		// Query state
 		tokens: optimistic.items,
 		isLoading: tokensQuery.isLoading,
+		isPending: tokensQuery.isPending,
 		error: tokensQuery.error,
 		refresh: tokensQuery.refresh,
 
