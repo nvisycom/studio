@@ -3,9 +3,14 @@
 //! The user points the app at an inbox folder bound to a workspace. This module
 //! watches it (the existing backlog on start, then new arrivals), reads each
 //! supported file in Rust, and emits it to the frontend as [`FOLDER_FILE_EVENT`]
-//! — the frontend uploads it to the bound workspace through the SDK client (the
-//! Rust side has no auth/workspace context). Only the folder path and workspace
-//! binding cross into Rust; the upload itself stays in the web layer.
+//! — the frontend uploads it to the bound workspace through that workspace's
+//! repository. Only the folder path and workspace binding cross into Rust; the
+//! upload itself stays in the web layer.
+//!
+//! At startup the persisted config is kept but no watcher runs: the frontend
+//! owns the accepted-extension allowlist, so its [`scan`] arms the watcher and
+//! emits the backlog. Arming earlier with no allowlist would read and emit files
+//! the frontend refuses.
 //!
 //! Like the drag-drop path, reading happens in Rust so the webview needs no
 //! filesystem scope.
@@ -42,7 +47,7 @@ const WATCH_KEY: &str = "watch_folder";
 /// A stored value that doesn't parse as a [`WatchConfig`] is deleted, so it is
 /// forgotten once rather than skipped on every boot; the user re-picks the
 /// folder.
-fn stored_config<R: Runtime>(app: &AppHandle<R>) -> Option<WatchConfig> {
+pub fn config<R: Runtime>(app: &AppHandle<R>) -> Option<WatchConfig> {
     let store = store::open(app)?;
     let value = store.get(WATCH_KEY)?;
     serde_json::from_value(value)
@@ -152,44 +157,19 @@ pub fn clear<R: Runtime>(app: &AppHandle<R>) {
     store_config(app, None);
 }
 
-/// The persisted watched-folder config, if any.
-pub fn config<R: Runtime>(app: &AppHandle<R>) -> Option<WatchConfig> {
-    stored_config(app)
-}
-
-/// Re-emit the current backlog of the watched folder, and re-arm the live
-/// watcher to filter by `extensions` too. The frontend calls this once it's
-/// authenticated (the restore below only re-arms the watcher — it can't upload
-/// the backlog itself, since the client isn't ready at boot). The frontend
-/// supplies the accepted-extension allowlist (its own source of truth) so a
-/// disallowed file is skipped before it's ever read; nothing is persisted here.
+/// Arm the watcher for the persisted folder with the accepted-extension
+/// allowlist (`extensions`, the frontend's own source of truth, never persisted
+/// here), then emit the folder's current backlog. Disallowed files are skipped
+/// before they are read.
 pub fn scan<R: Runtime>(app: &AppHandle<R>, extensions: Vec<String>) {
-    let Some(config) = stored_config(app) else {
+    let Some(config) = config(app) else {
         return;
     };
     let accepted = extensions.into_iter().collect();
-    // Re-arm the watcher with the allowlist so future arrivals filter too (the
-    // boot-time `restore` armed it with none, since the frontend wasn't ready).
     if let Err(error) = set_folder(app, &config, &accepted) {
-        log::warn!("failed to re-arm watched folder on scan: {error}");
+        log::warn!("failed to arm the watched folder on scan: {error}");
     }
     emit_backlog(app, &config, &accepted);
-}
-
-/// On startup, the watched folder is left *disarmed*: the persisted config is
-/// kept, but no watcher runs until the frontend's `scan` arms it with the
-/// accepted-extension allowlist (which the frontend owns and isn't available at
-/// boot). This deliberately does nothing beyond confirming a config exists —
-/// arming with an empty (accept-all) allowlist would let the watcher read and
-/// emit a disallowed file before `scan`, which we want to avoid. The frontend
-/// calls `scan` as soon as its client is ready, which both arms the watcher and
-/// emits the existing backlog.
-pub fn restore<R: Runtime>(app: &AppHandle<R>) {
-    // Intentionally does not arm a watcher — see the doc comment. Just note
-    // whether a folder is configured (the frontend's `scan` does the arming).
-    if stored_config(app).is_some() {
-        log::debug!("watched folder configured; awaiting frontend scan to arm it");
-    }
 }
 
 /// Read and emit one file if it's a supported, readable, in-limit regular file.
@@ -250,7 +230,7 @@ pub fn emit_backlog<R: Runtime>(
 }
 
 /// Whether a path's extension is accepted. An empty allowlist accepts every
-/// extension (used on restore; the frontend's own allowlist then filters).
+/// extension.
 fn is_accepted(path: &Path, accepted: &HashSet<String>) -> bool {
     if accepted.is_empty() {
         return true;

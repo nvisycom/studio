@@ -31,7 +31,8 @@ pub struct Record {
 }
 
 /// A list query: which workspace, and where in the paginated list to read.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ListQuery {
     /// Restrict to one workspace, or list across all when `None`.
     pub workspace_id: Option<String>,
