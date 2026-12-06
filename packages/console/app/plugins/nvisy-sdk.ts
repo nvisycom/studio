@@ -57,25 +57,41 @@ function withCsrf(base: typeof globalThis.fetch): typeof globalThis.fetch {
 	};
 }
 
-// Requests that get no response eventually reject instead of hanging forever, so
-// an unreachable/asleep server surfaces the error path (below) rather than
-// leaving the shell on an endless spinner. The timeout signal is merged with any
-// signal the caller already set (navigation aborts, dropped stale queries), so
-// both still cancel; a timeout rejects with a TimeoutError, treated as a
-// transport failure downstream.
+// A request the server doesn't answer rejects instead of hanging forever, so an
+// unreachable or asleep server surfaces the error path (below) rather than
+// leaving the shell on an endless spinner. The clock stops once the response's
+// headers arrive: an event stream (a running detection, notifications) or a
+// large download then takes as long as it needs. The timeout is merged with any
+// signal the caller set (navigation aborts, dropped stale queries), so both
+// still cancel; it rejects with a TimeoutError, treated as a transport failure
+// downstream.
 const REQUEST_TIMEOUT_MS = 20_000;
-function withTimeout(base: typeof globalThis.fetch): typeof globalThis.fetch {
-	return (input, init) => {
-		const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+function withTimeout(
+	base: typeof globalThis.fetch,
+	message: () => string,
+): typeof globalThis.fetch {
+	return async (input, init) => {
+		const timeout = new AbortController();
+		const timer = setTimeout(
+			() => timeout.abort(new DOMException(message(), "TimeoutError")),
+			REQUEST_TIMEOUT_MS,
+		);
 		const isRequest = input instanceof Request;
 		const existing = init?.signal ?? (isRequest ? input.signal : undefined);
-		const signal = existing ? AbortSignal.any([existing, timeout]) : timeout;
-		if (isRequest) return base(new Request(input, { signal }), init);
-		return base(input, { ...init, signal });
+		const signal = existing
+			? AbortSignal.any([existing, timeout.signal])
+			: timeout.signal;
+		try {
+			return isRequest
+				? await base(new Request(input, { ...init, signal }))
+				: await base(input, { ...init, signal });
+		} finally {
+			clearTimeout(timer);
+		}
 	};
 }
 
-export default defineNuxtPlugin(() => {
+export default defineNuxtPlugin((nuxtApp) => {
 	const config = useRuntimeConfig();
 	const { isAuthenticated, clearAuth } = useAuth();
 	// The base URL is user-overridable (desktop connects to a self-hosted
@@ -149,7 +165,9 @@ export default defineNuxtPlugin(() => {
 	// desktop build never falls back to the cookie path. Two modes, never mixed.
 	function authTransport(): NvisyOptions {
 		// Every request gets the timeout wrapper so a hang can't strand the app.
-		const fetch = withTimeout(apiFetch.value ?? globalThis.fetch);
+		const fetch = withTimeout(apiFetch.value ?? globalThis.fetch, () =>
+			nuxtApp.$i18n.t("common.errors.timedOut"),
+		);
 		const base = {
 			baseUrl: baseUrl.value,
 			withLogging: config.public.nvisySdkLogging as boolean,
