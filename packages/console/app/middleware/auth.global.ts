@@ -13,8 +13,6 @@ export default defineNuxtRouteMiddleware((to) => {
 	// Public routes that don't require authentication
 	const publicRoutes = [
 		...authRoutes,
-		"/auth/forgot-password",
-		"/auth/reset-password",
 		// Desktop sign-in confirmation: shown in the system browser after the token
 		// handoff to the desktop app. Reached with a live session, but it only fires
 		// the deep link and shows a "return to the app" message — never the shell.
@@ -57,9 +55,10 @@ export default defineNuxtRouteMiddleware((to) => {
 	const isDesktopSignIn =
 		isAuthRoute && desktopCallbackUri(to.query.redirect_uri) !== null;
 
-	// Redirect authenticated users away from login/signup
+	// An authenticated user has no use for login or signup: send them on to
+	// where they were headed (an invite, after a provider sign-in), else home.
 	if (isAuthRoute && isAuthenticated.value && !isDesktopSignIn) {
-		return navigateTo("/");
+		return navigateTo(safeRedirectPath(to.query.redirect) ?? "/");
 	}
 
 	if (isPublicRoute) return;

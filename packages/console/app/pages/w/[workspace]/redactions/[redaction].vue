@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+	AlertTriangle,
 	BadgeCheck,
 	Check,
 	Copy,
@@ -18,17 +19,22 @@ import type { PolicyRecord } from "@nvisy/sdk/datatypes";
 import type { Component } from "vue";
 import { toast } from "vue-sonner";
 import { EntityAvatar } from "#console/components/avatar";
-import CertificateFindings, {
+import {
 	type CertificateFindingGroup,
-} from "#console/components/pages/certificates/CertificateFindings.vue";
+	CertificateFindings,
+	CertificateQr,
+	CertificateStatus,
+} from "#console/components/pages/certificates";
 import {
 	type BreadcrumbStep,
 	HeaderBreadcrumb,
 	HeaderSocket,
 } from "#console/components/layout/header";
-import CertificateQr from "#console/components/pages/certificates/CertificateQr.vue";
-import CertificateStatus from "#console/components/pages/certificates/CertificateStatus.vue";
-import { EmptyState, RecordLayout } from "#console/components/shared";
+import {
+	EmptyState,
+	RecordLayout,
+	LoadingState,
+} from "#console/components/shared";
 import { Button } from "#console/components/ui/button";
 import { personLabel } from "#console/utils/naming";
 
@@ -49,7 +55,7 @@ useServerOnlyPage();
 const route = useRoute();
 const redactionId = computed(() => route.params.redaction as string);
 
-const { certificate, isLoading, error, downloadPdf } =
+const { certificate, isLoading, error, refresh, downloadPdf } =
 	useRedactionCertificate(redactionId);
 
 useHead({ title: () => t("certificates.title") });
@@ -58,9 +64,12 @@ const doc = computed(() => certificate.value?.certificate);
 const redaction = computed(() => doc.value?.redaction);
 const consoleOrigin = useConsoleOrigin();
 const verifyUrl = computed(() =>
-	certificate.value
-		? certificateVerifyUrl(consoleOrigin.value, certificate.value.reference)
-		: "",
+	certificate.value && consoleOrigin.origin.value
+		? certificateVerifyUrl(
+				consoleOrigin.origin.value,
+				certificate.value.reference,
+			)
+		: null,
 );
 
 function account(id: string) {
@@ -239,6 +248,7 @@ async function download() {
           class="size-7 text-muted-foreground"
           :aria-label="t('certificates.copyLink')"
           :title="t('certificates.copyLink')"
+          :disabled="!verifyUrl"
           @click="copyLink"
         >
           <Check v-if="linkCopied" :size="15" class="text-emerald-500" />
@@ -257,19 +267,19 @@ async function download() {
       </div>
     </HeaderSocket>
 
-    <div
-      v-if="isLoading"
-      class="flex flex-1 items-center justify-center text-muted-foreground"
-    >
-      <Loader2 :size="20" class="animate-spin" />
-    </div>
+    <LoadingState v-if="isLoading" class="flex-1" />
 
     <EmptyState
       v-else-if="error || !certificate || !doc || !redaction"
       class="flex-1"
-      :icon="ShieldCheck"
-      :title="t('certificates.loadFailed')"
-    />
+      :icon="AlertTriangle"
+      :title="t('common.errors.loadFailed')"
+      :description="getErrorMessage(error, t('common.errors.tryAgain'))"
+    >
+      <Button variant="outline" size="sm" @click="refresh()">
+        {{ t("error.actions.retry") }}
+      </Button>
+    </EmptyState>
 
     <RecordLayout v-else :aside-label="t('certificates.details')">
           <span
@@ -417,17 +427,19 @@ async function download() {
         <h2 class="mb-2.5 text-xs font-medium text-muted-foreground">
           {{ t("certificates.verification") }}
         </h2>
-        <a :href="verifyUrl" target="_blank" rel="noopener" class="block w-fit text-foreground">
-          <CertificateQr :value="verifyUrl" :size="96" :label="t('certificates.qr')" />
-        </a>
-        <a
-          :href="verifyUrl"
-          target="_blank"
-          rel="noopener"
-          class="mt-2.5 block text-xs break-all text-signal underline-offset-4 hover:underline"
-        >
-          {{ verifyUrl.replace(/^https?:\/\//, "") }}
-        </a>
+        <template v-if="verifyUrl">
+          <a :href="verifyUrl" target="_blank" rel="noopener" class="block w-fit text-foreground">
+            <CertificateQr :value="verifyUrl" :size="96" :label="t('certificates.qr')" />
+          </a>
+          <a
+            :href="verifyUrl"
+            target="_blank"
+            rel="noopener"
+            class="mt-2.5 block text-xs break-all text-signal underline-offset-4 hover:underline"
+          >
+            {{ verifyUrl.replace(/^https?:\/\//, "") }}
+          </a>
+        </template>
         <p class="mt-1.5 text-xs text-muted-foreground">
           {{ t("certificates.verifyHint") }}
         </p>

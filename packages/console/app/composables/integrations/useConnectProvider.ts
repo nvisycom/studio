@@ -98,7 +98,7 @@ export function useConnectProvider() {
 	}
 
 	// LLM: create the inference provider from the dialog's payload, and land on
-	// the providers tab where it now lives.
+	// the providers tab, where it's listed.
 	async function submitLlm(provider: CreateWorkspaceProvider) {
 		try {
 			await createProviderAsync(provider);

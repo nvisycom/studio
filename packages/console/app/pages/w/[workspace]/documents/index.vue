@@ -4,8 +4,8 @@ import type {
 	WorkspaceDocument as NvisyDocument,
 	UpdateWorkspaceDocument,
 } from "@nvisy/sdk/datatypes";
-import { FileText, Loader2, Upload } from "@lucide/vue";
-import { EmptyState } from "#console/components/shared";
+import { FileText, SearchX, Upload } from "@lucide/vue";
+import { EmptyState, LoadingState } from "#console/components/shared";
 import { toast } from "vue-sonner";
 import {
 	AssignDocumentDialog,
@@ -26,31 +26,33 @@ import {
 } from "#console/components/layout/header";
 
 const { t } = useI18n();
+useHead({ title: () => t("header.category.documents") });
 const { wLink } = useWorkspaceLink();
-
-useHead({ title: "Documents" });
 
 definePageMeta({
 	pageCategory: "header.category.documents",
-	// The controls live in the app header (DocumentsHeaderControls), so reclaim the
-	// header's category slot for them.
-	hideCategory: true,
 });
 
 // Search/filter/view state is shared with the header controls via useDocumentsView.
 const {
 	uploadOpen: uploadDialogOpen,
 	importOpen: importDialogOpen,
-	documentsQuery,
+	filterQuery,
+	tabStageFilter,
+	tab,
 	hasFilters,
 	clearFilters,
+	openUpload,
 	takeImportStarted,
 } = useDocumentsView();
 
 // The documents, grouped by where each stands (a local folder's are one
 // group). `documents` is every document loaded: what selection, opening and
 // the export warning work from.
-const { groups, documents, isLoading } = useDocumentGroups(documentsQuery);
+const { groups, documents, isLoading } = useDocumentGroups(
+	filterQuery,
+	tabStageFilter,
+);
 const {
 	deleteDocumentAsync,
 	deleteDocumentsAsync,
@@ -92,20 +94,18 @@ const selectedRows = computed(() =>
 const hasSelection = computed(() => selectedDocumentsCount.value > 0);
 
 // Get studio files store
-const { openDocument: openDocumentInStudio } = useStudioDocuments();
+const { openInStudio } = useStudioDocuments();
 
 function viewFile(fileId: string) {
-	openDocumentInStudio(
-		fileId,
-		documents.value.find((f) => f.id === fileId),
-	);
-	navigateTo(wLink("/studio"));
+	openInStudio({
+		id: fileId,
+		file: documents.value.find((f) => f.id === fileId),
+	});
 }
 
 function handleBulkOpen() {
 	if (!hasSelection.value) return;
-	for (const file of selectedRows.value) openDocumentInStudio(file.id, file);
-	navigateTo(wLink("/studio"));
+	openInStudio(...selectedRows.value.map((file) => ({ id: file.id, file })));
 }
 
 async function handleDownloadFile(file: NvisyDocument) {
@@ -191,11 +191,19 @@ const { importFrom } = useFileImport();
 // Poll the list a few times after an import starts, giving the background sync
 // time to land the files without waiting on a manual refresh.
 const IMPORT_POLL_INTERVALS_MS = [1500, 3000, 5000, 8000];
+const pollTimers = new Set<ReturnType<typeof setTimeout>>();
 function pollAfterImport() {
 	for (const delay of IMPORT_POLL_INTERVALS_MS) {
-		setTimeout(() => refreshDocuments(), delay);
+		const timer = setTimeout(() => {
+			pollTimers.delete(timer);
+			refreshDocuments();
+		}, delay);
+		pollTimers.add(timer);
 	}
 }
+onBeforeUnmount(() => {
+	for (const timer of pollTimers) clearTimeout(timer);
+});
 
 async function handleImport(connection: WorkspaceConnection) {
 	try {
@@ -363,81 +371,77 @@ watchEffect(() => {
     @dragleave="handleDragLeave"
     @drop="handleDrop"
   >
-    <div class="flex min-h-0 w-full flex-1 flex-col">
-      <!-- Search, filters, and upload live in the app header via
-           the socket, sharing state with this page via useDocumentsView. -->
-      <HeaderSocket>
-        <DocumentsHeaderControls />
-      </HeaderSocket>
+    <!-- Drop overlay, over the list or the empty state. -->
+    <Transition
+      enter-active-class="transition-opacity duration-200"
+      leave-active-class="transition-opacity duration-200"
+      enter-from-class="opacity-0"
+      leave-to-class="opacity-0"
+    >
+      <div
+        v-if="isDraggingOver"
+        class="absolute inset-2 z-50 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-background/85"
+      >
+        <Upload :size="20" :stroke-width="1.5" class="text-muted-foreground" />
+        <p class="text-[13px] font-medium text-foreground">
+          {{ t("documents.dialogs.upload.dropHint") }}
+        </p>
+      </div>
+    </Transition>
+    <!-- Search, filters, and upload live in the app header via
+         the socket, sharing state with this page via useDocumentsView. -->
+    <HeaderSocket>
+      <DocumentsHeaderControls />
+    </HeaderSocket>
 
-      <!-- Loading State -->
-      <div v-if="isLoading" class="flex justify-center items-center py-12">
-        <Loader2 :size="24" class="animate-spin text-muted-foreground" />
+    <LoadingState v-if="isLoading" class="flex-1" />
+
+    <template v-else>
+      <!-- Files Content Area -->
+      <div v-if="groups.length > 0" class="relative flex-1 min-h-0">
+
+        <!-- List view: the documents grouped by where each stands. -->
+        <DocumentsListView
+          class="h-full"
+          :groups="groups"
+          :selection="documentsSelection"
+          @view="viewFile"
+          @edit="openEditDialog"
+          @download="handleDownloadFile"
+          @download-redacted="handleDownloadRedacted"
+          @delete="openDeleteDialog"
+          @export="handleExportFile"
+          @assign="openAssignDialog"
+          @bulk-open="handleBulkOpen"
+          @bulk-download="handleBulkDownload"
+          @bulk-export="handleBulkExport"
+          @bulk-delete="openBulkDeleteDialog"
+        />
       </div>
 
-      <template v-else>
-        <!-- Files Content Area -->
-        <div v-if="groups.length > 0" class="relative flex-1 min-h-0">
-          <!-- Drag overlay -->
-          <Transition
-            enter-active-class="transition-opacity duration-200"
-            leave-active-class="transition-opacity duration-200"
-            enter-from-class="opacity-0"
-            leave-to-class="opacity-0"
-          >
-            <div
-              v-if="isDraggingOver"
-              class="absolute inset-2 z-50 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-background/85"
-            >
-              <Upload :size="20" :stroke-width="1.5" class="text-muted-foreground" />
-              <p class="text-[13px] font-medium text-foreground">
-                {{ t("documents.dialogs.upload.dropHint") }}
-              </p>
-            </div>
-          </Transition>
-
-          <!-- List view: the documents grouped by where each stands. -->
-          <DocumentsListView
-            class="h-full"
-            :groups="groups"
-            :selection="documentsSelection"
-            @view="viewFile"
-            @edit="openEditDialog"
-            @download="handleDownloadFile"
-            @download-redacted="handleDownloadRedacted"
-            @delete="openDeleteDialog"
-            @export="handleExportFile"
-            @assign="openAssignDialog"
-            @bulk-open="handleBulkOpen"
-            @bulk-download="handleBulkDownload"
-            @bulk-export="handleBulkExport"
-            @bulk-delete="openBulkDeleteDialog"
-          />
-
-        </div>
-
-        <EmptyState
-          v-else
-          class="flex-1"
-          :icon="FileText"
-          :title="t('documents.table.empty.title')"
-          :description="
-            hasFilters
-              ? t('documents.table.empty.filterDescription')
-              : t('documents.table.empty.description')
-          "
-        >
-          <Button
-            v-if="hasFilters"
-            variant="outline"
-            size="sm"
-            @click="clearFilters"
-          >
-            {{ t("documents.actions.clearFilters") }}
-          </Button>
-        </EmptyState>
-      </template>
-    </div>
+      <EmptyState
+        v-else-if="hasFilters"
+        class="flex-1"
+        :icon="SearchX"
+        :title="t('table.empty.filtered')"
+      >
+        <Button variant="outline" size="sm" @click="clearFilters">
+          {{ t("table.filters.reset") }}
+        </Button>
+      </EmptyState>
+      <!-- Each tab names what it's missing; only "All" can start the list. -->
+      <EmptyState
+        v-else
+        class="flex-1"
+        :icon="FileText"
+        :title="t(`documents.table.empty.${tab}`)"
+      >
+        <Button v-if="tab === 'all'" size="sm" @click="openUpload">
+          <Upload :size="14" />
+          {{ t("documents.actions.upload") }}
+        </Button>
+      </EmptyState>
+    </template>
 
     <!-- Dialogs -->
     <DeleteDocumentDialog

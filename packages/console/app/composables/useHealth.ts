@@ -53,7 +53,7 @@ export function useHealth() {
 		key: () => ["health", baseUrl.value, !!$nvisyClient.value],
 		query: async () => {
 			const client = $nvisyClient.value;
-			if (!client) return null;
+			if (!client) throw new Error("Not authenticated");
 			return await client.status.checkHealth();
 		},
 		enabled: () => !!$nvisyClient.value,

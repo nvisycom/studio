@@ -3,18 +3,17 @@ import type {
 	WorkspaceDocument,
 } from "@nvisy/sdk/datatypes";
 
-/** Outcome of a bulk download: how many saved vs failed, and whether the user
- * cancelled partway (desktop) so the caller can report accurately. */
+/** Outcome of a bulk download: how many were saved, and how many failed. */
 export interface BulkDownloadResult {
 	saved: number;
 	failed: number;
-	cancelled: boolean;
 }
 
 /**
  * What can be done to the workspace's documents: upload, edit, delete,
- * download (the original or its redaction), fetch one, and refresh every documents query. Each change marks
- * the workspace's document queries stale, so any list showing them refetches.
+ * download (the original or its redaction), fetch one, and refresh every
+ * documents query. Each change marks the workspace's document queries stale,
+ * so any list showing them refetches.
  * Through the repository seam, so it serves the server and a local folder alike.
  */
 export function useDocumentOperations() {
@@ -26,7 +25,7 @@ export function useDocumentOperations() {
 	/** Refetch every documents query of the workspace (lists, groups, counts). */
 	function refresh() {
 		return queryCache.invalidateQueries({
-			key: ["documents", currentWorkspaceId.value],
+			key: workspaceKey("documents", currentWorkspaceId.value),
 		});
 	}
 
@@ -90,13 +89,13 @@ export function useDocumentOperations() {
 					document.id,
 					document.displayName,
 				);
-				if (!wasSaved) return { saved, failed, cancelled: true };
+				if (!wasSaved) break;
 				saved++;
 			} catch {
 				failed++;
 			}
 		}
-		return { saved, failed, cancelled: false };
+		return { saved, failed };
 	}
 
 	// A document's newest redaction, saved as the document it produced and named
@@ -139,7 +138,6 @@ export function useDocumentOperations() {
 		),
 
 		uploadDocumentsAsync: uploadDocumentsMutation.mutateAsync,
-		isUploading: uploadDocumentsMutation.isLoading,
 
 		downloadDocument,
 		downloadRedacted,

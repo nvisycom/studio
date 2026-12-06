@@ -1,5 +1,5 @@
 /** A cursor-paginated response page: a batch of items plus the next cursor. */
-interface CursorPage<T> {
+export interface CursorPage<T> {
 	items: T[];
 	nextCursor?: string;
 }

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { ExtraLabel } from "#console/composables/studio/useLabelOptions";
 import { X } from "@lucide/vue";
 // Bare reka-ui input (just the `<input>`): our themed `ComboboxInput` wraps the
 // field in a search-icon + bordered box built for a command palette, whose
@@ -26,24 +25,16 @@ defineOptions({ inheritAttrs: false });
 
 const model = defineModel<string[]>({ default: () => [] });
 
-const props = withDefaults(
-	defineProps<{
-		placeholder?: string;
-		contentClass?: string;
-		/** Drop the field's own border/padding when it sits inside another box. */
-		borderless?: boolean;
-		/**
-		 * Extra, non-catalogue labels to offer (e.g. a policy's own custom
-		 * labels). Grouped under their own section at the top of the list.
-		 */
-		extraLabels?: ExtraLabel[];
-	}>(),
-	{ extraLabels: () => [] },
-);
+defineProps<{
+	placeholder?: string;
+	contentClass?: string;
+	/** Drop the field's own border/padding when it sits inside another box. */
+	borderless?: boolean;
+	/** Shows the chosen labels only, with no way to change them. */
+	readonly?: boolean;
+}>();
 
-const { sections, labelName, isLoading } = useLabelOptions(
-	() => props.extraLabels,
-);
+const { sections, labelName, isLoading } = useLabelOptions();
 
 function remove(id: string) {
 	model.value = model.value.filter((v) => v !== id);
@@ -54,6 +45,7 @@ function remove(id: string) {
   <Combobox
     v-model="model"
     multiple
+    :disabled="readonly"
     :ignore-filter="false"
     :open-on-focus="true"
     :open-on-click="true"
@@ -76,6 +68,7 @@ function remove(id: string) {
         >
           {{ labelName(id) }}
           <button
+            v-if="!readonly"
             type="button"
             class="rounded-sm text-muted-foreground transition-colors hover:text-foreground"
             :aria-label="t('common.labelPicker.remove', { name: labelName(id) })"
@@ -85,6 +78,7 @@ function remove(id: string) {
           </button>
         </span>
         <ComboboxInput
+          v-if="!readonly"
           class="h-6 min-w-24 flex-1 border-0 bg-transparent p-0 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-0"
           :placeholder="model.length ? '' : (placeholder ?? t('common.labelPicker.placeholder'))"
         />

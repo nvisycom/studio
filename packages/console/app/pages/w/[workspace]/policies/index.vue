@@ -36,7 +36,7 @@ const { resolveAvatarUrl } = useAvatarUrl();
 const { wLink } = useWorkspaceLink();
 const sectionTabs = useSectionTabs();
 
-useHead({ title: "Policies" });
+useHead({ title: () => t("policies.title") });
 
 definePageMeta({
 	pageCategory: "header.category.policies",
@@ -45,6 +45,8 @@ definePageMeta({
 const {
 	policies,
 	isLoading,
+	error,
+	refresh,
 	deletePolicyAsync,
 	isDeleting,
 	promotePolicyAsync,
@@ -70,13 +72,15 @@ async function confirmPromote() {
 		policyToPromote.value = null;
 	} catch (error) {
 		toast.error(t("policies.toast.promoteFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(error, t("common.errors.tryAgain")),
 		});
 	}
 }
 
 // A policy opens in its own editor page; "New policy" goes there too.
-const { open: openCreate } = useCreatePolicy();
+function openCreate() {
+	navigateTo(wLink("/policies/new"));
+}
 function openEdit(policy: WorkspacePolicySummary) {
 	navigateTo(wLink(`/policies/${policy.id}`));
 }
@@ -190,7 +194,7 @@ async function confirmDelete() {
 		policyToDelete.value = null;
 	} catch (error) {
 		toast.error(t("policies.toast.deleteFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(error, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -199,111 +203,102 @@ async function confirmDelete() {
 <template>
   <!-- Edge to edge in the content panel; the table fills and scrolls. -->
   <div class="flex min-h-0 flex-1 flex-col">
-    <div class="flex min-h-0 w-full flex-1 flex-col">
-      <!-- Section tabs live in the app header via the socket. -->
-      <HeaderSocket>
-        <SectionTabs :tabs="sectionTabs.policies.value" />
-      </HeaderSocket>
+    <!-- Section tabs live in the app header via the socket. -->
+    <HeaderSocket>
+      <SectionTabs :tabs="sectionTabs.policies.value" />
+    </HeaderSocket>
 
-      <!-- Bare full-width table, filling the remaining height. Its toolbar row
-           carries the kind filter and the page actions, next to View. -->
-      <div class="relative min-h-0 flex-1">
-        <VirtualTable
-          :rows="policyRows"
-          :loading="isLoading"
-          :active-filter-count="Number(kindFilter !== 'all')"
-          @reset-filters="kindFilter = 'all'"
-          :columns="columns"
-          :row-actions="rowActions"
-          @row-click="openEdit"
-          :menu-label="t('policies.table.menu')"
-          :empty="{
-            icon: ShieldCheck,
-            title: t('policies.empty.title'),
-            description: t('policies.empty.description'),
-          }"
-        >
-          <template #toolbar-filters>
-            <!-- Kind filter: narrow to authored / derived (client-side). -->
-            <FilterOptions
-              v-model="kindFilter"
-              :label="t('policies.filter.label')"
-              :options="KIND_FILTERS.map((k) => ({ value: k, label: t(`policies.filter.${k}`) }))"
-            />
-          </template>
-          <template #empty-action>
-            <Button size="sm" variant="outline" @click="openCreate">
-              {{ t("policies.create") }}
-            </Button>
-            <Button as-child size="sm" variant="ghost">
-              <NuxtLink :to="wLink('/policies/templates')">
-                {{ t("header.tabs.policies.templates") }}
-              </NuxtLink>
-            </Button>
-          </template>
-          <template #toolbar-actions>
-            <Button size="sm" @click="openCreate">
-              <Plus :size="14" />
-              {{ t("policies.create") }}
-            </Button>
-          </template>
-        </VirtualTable>
-      </div>
-
-      <!-- Delete confirm -->
-      <ConfirmDialog
-        :open="!!policyToDelete"
-        :title="
-          t('policies.delete.title', { name: policyToDelete?.displayName })
-        "
-        :description="t('policies.delete.description')"
-        :confirm-label="t('policies.delete.confirm')"
-        :cancel-label="t('policies.delete.cancel')"
-        :is-loading="isDeleting"
-        @update:open="(v) => !v && (policyToDelete = null)"
-        @confirm="confirmDelete"
-      />
-
-      <!-- Promote a derived policy to an authored one: it needs a real name. -->
-      <Dialog
-        :open="!!policyToPromote"
-        @update:open="(v) => !v && (policyToPromote = null)"
+    <!-- Bare full-width table, filling the remaining height. Its toolbar row
+         carries the kind filter and the page actions, next to View. -->
+    <div class="relative min-h-0 flex-1">
+      <VirtualTable
+        :rows="policyRows"
+        :loading="isLoading"
+        :active-filter-count="Number(kindFilter !== 'all')"
+        @reset-filters="kindFilter = 'all'"
+        :columns="columns"
+        :row-actions="rowActions"
+        @row-click="openEdit"
+        :menu-label="t('policies.table.menu')"
+        :empty="{ icon: ShieldCheck, title: t('policies.empty.title') }"
+        :error="error"
+        @retry="refresh()"
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{{ t("policies.promote.title") }}</DialogTitle>
-            <DialogDescription>
-              {{ t("policies.promote.description") }}
-            </DialogDescription>
-          </DialogHeader>
-          <form class="space-y-2" @submit.prevent="confirmPromote">
-            <Label for="promote-name">{{ t("policies.promote.nameLabel") }}</Label>
-            <Input
-              id="promote-name"
-              v-model="promoteName"
-              autofocus
-              :maxlength="255"
-              :placeholder="t('policies.promote.namePlaceholder')"
-            />
-          </form>
-          <DialogFooter>
-            <Button size="sm" variant="ghost" @click="policyToPromote = null">
-              {{ t("common.cancel") }}
-            </Button>
-            <Button
-              size="sm"
-              :disabled="!promoteName.trim() || isPromoting"
-              @click="confirmPromote"
-            >
-              <Loader2
-                v-if="isPromoting"
-                :size="14" class="animate-spin"
-              />
-              {{ t("policies.promote.confirm") }}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        <template #toolbar-filters>
+          <!-- Kind filter: narrow to authored / derived (client-side). -->
+          <FilterOptions
+            v-model="kindFilter"
+            :label="t('policies.filter.label')"
+            :options="KIND_FILTERS.map((k) => ({ value: k, label: t(`policies.filter.${k}`) }))"
+          />
+        </template>
+        <template #empty-action>
+          <Button size="sm" @click="openCreate">
+            {{ t("policies.create") }}
+          </Button>
+        </template>
+        <template #toolbar-actions>
+          <Button size="sm" @click="openCreate">
+            <Plus :size="14" />
+            {{ t("policies.create") }}
+          </Button>
+        </template>
+      </VirtualTable>
     </div>
+
+    <!-- Delete confirm -->
+    <ConfirmDialog
+      :open="!!policyToDelete"
+      :title="
+        t('policies.delete.title', { name: policyToDelete?.displayName })
+      "
+      :description="t('policies.delete.description')"
+      :confirm-label="t('policies.delete.confirm')"
+      :cancel-label="t('policies.delete.cancel')"
+      :is-loading="isDeleting"
+      @update:open="(v) => !v && (policyToDelete = null)"
+      @confirm="confirmDelete"
+    />
+
+    <!-- Promote a derived policy to an authored one: it needs a real name. -->
+    <Dialog
+      :open="!!policyToPromote"
+      @update:open="(v) => !v && (policyToPromote = null)"
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{{ t("policies.promote.title") }}</DialogTitle>
+          <DialogDescription>
+            {{ t("policies.promote.description") }}
+          </DialogDescription>
+        </DialogHeader>
+        <form class="space-y-2" @submit.prevent="confirmPromote">
+          <Label for="promote-name">{{ t("policies.promote.nameLabel") }}</Label>
+          <Input
+            id="promote-name"
+            v-model="promoteName"
+            autofocus
+            :maxlength="255"
+            :placeholder="t('policies.promote.namePlaceholder')"
+          />
+        </form>
+        <DialogFooter>
+          <Button size="sm" variant="ghost" @click="policyToPromote = null">
+            {{ t("common.cancel") }}
+          </Button>
+          <Button
+            size="sm"
+            :disabled="!promoteName.trim() || isPromoting"
+            @click="confirmPromote"
+          >
+            <Loader2
+              v-if="isPromoting"
+              :size="14" class="animate-spin"
+            />
+            {{ t("policies.promote.confirm") }}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>

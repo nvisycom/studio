@@ -1,43 +1,16 @@
 import type {
 	WorkspaceRedactionCertificate,
 	WorkspaceRedactionResult,
-	WorkspaceRedactionReview,
 } from "@nvisy/sdk/datatypes";
 
 /**
- * Composable for redaction operations (workspace-scoped). A redaction is the
- * resource produced by applying a policy — with optional reviewer edits — to a
- * complete detection: it carries the redacted output file and its own review
- * audit. Detections are handled separately by {@link useDetections}; this owns
- * only the redaction side.
+ * Redactions of the active workspace. A redaction is what applying a
+ * detection's policies, with any reviewer edits, produces: the redacted output
+ * file and its certificate. Detections are {@link useDetections}'.
  */
 export function useRedactions() {
 	const { requireContext } = useWorkspaceContext();
 	const { saveBlob } = useFileDownload();
-
-	/** The most recent redaction of a detection, or null if it has none yet. */
-	async function findLatestForDetection(
-		detectionId: string,
-	): Promise<WorkspaceRedactionResult | null> {
-		const { client, workspaceId } = requireContext();
-		const { items } = await client.detections.listRedactions(
-			workspaceId,
-			detectionId,
-			{ limit: 1 },
-		);
-		return items[0] ?? null;
-	}
-
-	/**
-	 * A redaction's review: the applied report (what it redacted and which
-	 * reviewer edits were applied) plus the accounts its decisions name.
-	 */
-	async function getReview(
-		redactionId: string,
-	): Promise<WorkspaceRedactionReview> {
-		const { client, workspaceId } = requireContext();
-		return await client.redactions.getReview(workspaceId, redactionId);
-	}
 
 	/** Download a redaction's output file, saved under `fileName`. */
 	async function downloadOutput(
@@ -52,11 +25,7 @@ export function useRedactions() {
 		await saveBlob(await response.blob(), fileName);
 	}
 
-	return {
-		findLatestForDetection,
-		getReview,
-		downloadOutput,
-	};
+	return { downloadOutput };
 }
 
 /**
@@ -65,8 +34,6 @@ export function useRedactions() {
  * Redactions tab (the review is scoped to a single document).
  */
 export function useDocumentRedactions(documentId: MaybeRef<string>) {
-	const { currentWorkspaceId } = useWorkspaceContext();
-
 	const q = workspaceQuery<WorkspaceRedactionResult[]>(
 		"document-redactions",
 		async ({ client, workspaceId }) => {
@@ -76,12 +43,7 @@ export function useDocumentRedactions(documentId: MaybeRef<string>) {
 			return page.items;
 		},
 		{
-			key: () => [
-				"document-redactions",
-				currentWorkspaceId.value,
-				toValue(documentId),
-			],
-			// No document selected yet — don't query with an empty id.
+			extraKey: () => [toValue(documentId)],
 			enabled: () => !!toValue(documentId),
 			staleTime: 0,
 		},
@@ -102,7 +64,7 @@ export function useDocumentRedactions(documentId: MaybeRef<string>) {
  * downloads the certificate as the PDF the recipient is handed.
  */
 export function useRedactionCertificate(redactionId: MaybeRefOrGetter<string>) {
-	const { currentWorkspaceId, requireContext } = useWorkspaceContext();
+	const { requireContext } = useWorkspaceContext();
 	const { saveBlob } = useFileDownload();
 
 	const q = workspaceQuery<WorkspaceRedactionCertificate>(
@@ -110,11 +72,7 @@ export function useRedactionCertificate(redactionId: MaybeRefOrGetter<string>) {
 		({ client, workspaceId }) =>
 			client.redactions.getCertificate(workspaceId, toValue(redactionId)),
 		{
-			key: () => [
-				"redaction-certificate",
-				currentWorkspaceId.value,
-				toValue(redactionId),
-			],
+			extraKey: () => [toValue(redactionId)],
 			enabled: () => !!toValue(redactionId),
 		},
 	);
@@ -133,6 +91,7 @@ export function useRedactionCertificate(redactionId: MaybeRefOrGetter<string>) {
 		certificate: q.data,
 		isLoading: q.isLoading,
 		error: q.error,
+		refresh: q.refresh,
 		downloadPdf,
 	};
 }

@@ -4,7 +4,11 @@ import type {
 } from "@nvisy/sdk/datatypes";
 import type { MaybeRefOrGetter } from "vue";
 
-// Writing a policy, shared by the list and the editor page.
+/** The query key of one policy, for its editor. */
+function policyKey(workspaceId: string | null, id: string) {
+	return workspaceKey("policies", workspaceId, "one", id);
+}
+
 function useCreatePolicyMutation() {
 	return repositoryMutation(
 		({ repository, workspaceId }, policy: CreateWorkspacePolicy) =>
@@ -13,9 +17,13 @@ function useCreatePolicyMutation() {
 	);
 }
 
-/** The query key of one policy, for its editor. */
-function policyKey(workspaceId: string | null, id: string) {
-	return workspaceKey("policies", workspaceId, "one", id);
+/** Creating a policy, for a page that has none open (the template gallery). */
+export function useCreatePolicy() {
+	const mutation = useCreatePolicyMutation();
+	return {
+		createPolicyAsync: mutation.mutateAsync,
+		isCreating: mutation.isLoading,
+	};
 }
 
 function useUpdatePolicyMutation() {
@@ -44,19 +52,18 @@ function useUpdatePolicyMutation() {
 
 /**
  * One policy with its full definition, for its editor page, and the writes
- * that page makes. Doesn't load the list. A null id (a new policy) fetches
- * nothing.
+ * that create or change one. Doesn't load the list. A null id (a new policy)
+ * fetches nothing.
  */
 export function usePolicy(policyId: MaybeRefOrGetter<string | null>) {
-	const { enabled, currentWorkspaceId } = useWorkspaceContext();
 	const id = computed(() => toValue(policyId));
 	const query = repositoryQuery(
 		"policies",
 		({ repository, workspaceId }) =>
 			repository.policies.getPolicy(workspaceId, id.value as string),
 		{
-			key: () => policyKey(currentWorkspaceId.value, id.value ?? ""),
-			enabled: () => enabled() && !!id.value,
+			extraKey: () => ["one", id.value],
+			enabled: () => !!id.value,
 		},
 	);
 	const createPolicyMutation = useCreatePolicyMutation();
@@ -65,6 +72,7 @@ export function usePolicy(policyId: MaybeRefOrGetter<string | null>) {
 		policy: query.data,
 		isPending: query.isPending,
 		error: query.error,
+		refresh: query.refresh,
 		createPolicyAsync: createPolicyMutation.mutateAsync,
 		isCreating: createPolicyMutation.isLoading,
 		updatePolicyAsync: updatePolicyMutation.mutateAsync,
@@ -73,14 +81,14 @@ export function usePolicy(policyId: MaybeRefOrGetter<string | null>) {
 }
 
 /**
- * Composable for policy operations (workspace-scoped).
+ * The workspace's policies, every page of them, and the actions the list
+ * offers: deleting and promoting.
  */
 export function usePolicies() {
 	const { requireRepository } = useWorkspaceContext();
 
-	// The policies page shows the whole list, so flatten every page. The
-	// repository's `listPolicies` is paginated (local or server); `fetchAllPages`
-	// follows the cursor until the list is exhausted.
+	// The list is paginated (local or server); `fetchAllPages` follows the
+	// cursor to the end.
 	const policiesQuery = repositoryQuery(
 		"policies",
 		({ repository, workspaceId }) =>
@@ -89,11 +97,8 @@ export function usePolicies() {
 			),
 	);
 
-	// Policies are keyed by slug; a delete drops the row immediately.
+	// A delete drops the row at once.
 	const optimistic = useOptimisticList(policiesQuery.data, (p) => p.id);
-
-	const createPolicyMutation = useCreatePolicyMutation();
-	const updatePolicyMutation = useUpdatePolicyMutation();
 
 	const deletePolicyMutation = repositoryMutation(
 		({ repository, workspaceId }, policyId: string) =>
@@ -121,25 +126,9 @@ export function usePolicies() {
 		isLoading: policiesQuery.isLoading,
 		error: policiesQuery.error,
 		refresh: policiesQuery.refresh,
-
-		createPolicy: createPolicyMutation.mutate,
-		createPolicyAsync: createPolicyMutation.mutateAsync,
-		isCreating: createPolicyMutation.isLoading,
-		createError: createPolicyMutation.error,
-
-		updatePolicy: updatePolicyMutation.mutate,
-		updatePolicyAsync: updatePolicyMutation.mutateAsync,
-		isUpdating: updatePolicyMutation.isLoading,
-		updateError: updatePolicyMutation.error,
-
-		deletePolicy: deletePolicyMutation.mutate,
 		deletePolicyAsync: deletePolicyMutation.mutateAsync,
 		isDeleting: deletePolicyMutation.isLoading,
-		deleteError: deletePolicyMutation.error,
-
-		promotePolicy: promotePolicyMutation.mutate,
 		promotePolicyAsync: promotePolicyMutation.mutateAsync,
 		isPromoting: promotePolicyMutation.isLoading,
-		promoteError: promotePolicyMutation.error,
 	};
 }

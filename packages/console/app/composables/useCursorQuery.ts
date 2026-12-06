@@ -1,0 +1,88 @@
+import type { EntryKey } from "@pinia/colada";
+import type { CursorPage } from "#console/utils/pagination";
+
+/** What {@link useCursorQuery} fetches, and when. */
+interface CursorQueryOptions<P extends CursorPage<unknown>> {
+	key: () => EntryKey;
+	/** Fetches the page after `after`, or the first one when it's `undefined`. */
+	page: (after: string | undefined) => Promise<P>;
+	enabled?: () => boolean;
+	staleTime?: number;
+}
+
+/**
+ * A cursor-paged list as one query: every page loaded so far, cached together
+ * under the list's key. A refetch reloads each loaded page, so the list keeps
+ * its length; a different key starts again from the first page. `loadMore`
+ * rejects when its page fails, and the failure stays as `loadMoreError` until
+ * the next try. After such a failure the list's next fetch, whatever starts it,
+ * tries that page again rather than reloading the pages before it (colada keeps
+ * the failed load pending).
+ */
+export function useCursorQuery<P extends CursorPage<unknown>>(
+	options: CursorQueryOptions<P>,
+) {
+	const query = useInfiniteQuery({
+		key: options.key,
+		query: ({ pageParam }) => options.page(pageParam),
+		initialPageParam: undefined as string | undefined,
+		getNextPageParam: (last) => last.nextCursor,
+		enabled: () => options.enabled?.() ?? true,
+		// Only when set: an explicit `undefined` would replace colada's default
+		// and the list would never go stale.
+		...(options.staleTime !== undefined && { staleTime: options.staleTime }),
+	});
+
+	const items = computed(
+		() =>
+			(query.data.value?.pages ?? []).flatMap(
+				(page) => page.items,
+			) as P["items"],
+	);
+
+	// The list a "load more" is running for, so a list switched to meanwhile
+	// isn't shown as loading more, nor given the old one's failure.
+	const listId = () => JSON.stringify(options.key());
+	const loadingMoreFor = ref<string | null>(null);
+	const failedFor = ref<{ list: string; error: Error } | null>(null);
+	const isLoadingMore = computed(() => loadingMoreFor.value === listId());
+
+	async function loadMore() {
+		if (!query.hasNextPage.value || isLoadingMore.value) return;
+		const list = listId();
+		loadingMoreFor.value = list;
+		failedFor.value = null;
+		try {
+			await query.loadNextPage({ throwOnError: true });
+		} catch (error) {
+			if (listId() === list)
+				failedFor.value = {
+					list,
+					error: error instanceof Error ? error : new Error(String(error)),
+				};
+			throw error;
+		} finally {
+			if (loadingMoreFor.value === list) loadingMoreFor.value = null;
+		}
+	}
+
+	return {
+		items,
+		/** The first page, for what a list reports beside its items (a total). */
+		firstPage: computed<P | undefined>(() => query.data.value?.pages[0]),
+		hasMore: computed(() => query.hasNextPage.value),
+		loadMore,
+		isLoadingMore,
+		loadMoreError: computed(() =>
+			failedFor.value?.list === listId() ? failedFor.value.error : null,
+		),
+		/** Whether its first page hasn't loaded yet. */
+		isPending: query.isPending,
+		/** Whether it is fetching, other than loading more. */
+		isLoading: computed(() => query.isLoading.value && !isLoadingMore.value),
+		/** Why the list couldn't load, when none of it has. */
+		error: computed(() => (query.data.value ? null : query.error.value)),
+		refetch: () => query.refetch(),
+		refresh: () => query.refresh(),
+	};
+}

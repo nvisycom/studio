@@ -1,15 +1,11 @@
-import type { Component } from "vue";
-import { Bot, Cloud, MessageSquare } from "@lucide/vue";
-
 /**
  * The explore page's provider catalog: the static, localized list of services
- * shown on the "Explore providers" grid, plus the categories they group under.
+ * it shows, plus the categories they group under.
  *
- * This is presentation data (i18n keys, brand icons, card metadata), separate
- * from the SDK-level provider tags and the card-id -> SDK-provider mappers in
- * the sibling modules (storage / llm / fileservice). A card's *effective*
- * availability is computed at render time from the connector catalog, not
- * stored here.
+ * This is presentation data (i18n keys, brand icons), separate from the
+ * SDK-level provider tags and the card-id -> SDK-provider mappers in the
+ * sibling modules (storage / llm / fileservice). A connectable provider's
+ * availability comes from the connector catalog at render time, not from here.
  */
 
 /** Tag keys shown as chips on a card; each maps to `connections.explore.tags.<key>`. */
@@ -30,57 +26,58 @@ export type TagKey =
 	| "developer"
 	| "sdk";
 
-/**
- * A provider surfaced on the explore page. `kind` is the load-bearing split:
- *  - `connectable`: enabled in-console, creating a Connection (object stores,
- *    cloud file services, bots, AI models).
- *  - `recommendation`: external routes we point at (SDKs, automation tools) and
- *    never connect in-console; they link out.
- *
- * `status` is the hardcoded baseline; for SDK-backed connectable families the
- * connector catalog overrides it at render time.
- */
-export interface ExploreProvider {
+interface ProviderBase {
 	id: string;
 	nameKey: string;
 	descriptionKey: string;
 	icon: string;
-	kind: "connectable" | "recommendation";
-	status: "available" | "unavailable";
 	category: string;
 	tags: TagKey[];
-	isNew?: boolean;
+}
+
+/**
+ * A service connected in-console, creating a connection (object stores, cloud
+ * file services, bots, AI models). Whether it can be connected here is the
+ * connector catalog's answer.
+ */
+export interface ConnectableProvider extends ProviderBase {
+	kind: "connectable";
+}
+
+/**
+ * An external route we point at (SDKs, automation tools), never connected
+ * in-console: it links out, or is still to come.
+ */
+export interface RecommendedProvider extends ProviderBase {
+	kind: "recommendation";
+	status: "available" | "comingSoon";
 	externalUrl?: string;
 	/** The package to install, for an SDK; its link names it. */
 	packageName?: string;
 }
 
-/** A category pill filtering the connectable region. */
+/** A provider surfaced on the explore page. */
+export type ExploreProvider = ConnectableProvider | RecommendedProvider;
+
+/** A category of connectable services, as the page heads its section. */
 export interface ExploreCategory {
 	key: string;
 	nameKey: string;
-	icon: Component;
 }
 
-/**
- * Category pills scope the connectable region only. Recommendation categories
- * (automation, SDKs) live in their own region and aren't filtered here.
- */
+/** The connectable categories, in the order the page lists them. */
 export const CATEGORIES: ExploreCategory[] = [
 	{
 		key: "cloud-storage",
 		nameKey: "connections.explore.categories.cloudStorage.name",
-		icon: Cloud,
-	},
-	{
-		key: "productivity",
-		nameKey: "connections.explore.categories.productivity.name",
-		icon: MessageSquare,
 	},
 	{
 		key: "ai-enhancements",
 		nameKey: "connections.explore.categories.ai.name",
-		icon: Bot,
+	},
+	{
+		key: "productivity",
+		nameKey: "connections.explore.categories.productivity.name",
 	},
 ];
 
@@ -94,7 +91,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.googleDrive.name`,
 		descriptionKey: `${ITEMS}.googleDrive.description`,
 		icon: "/integration/google-drive.svg",
-		status: "unavailable",
 		kind: "connectable",
 		category: "cloud-storage",
 		tags: ["fileSync", "import", "export"],
@@ -104,7 +100,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.oneDrive.name`,
 		descriptionKey: `${ITEMS}.oneDrive.description`,
 		icon: "/integration/microsoft-onedrive.svg",
-		status: "unavailable",
 		kind: "connectable",
 		category: "cloud-storage",
 		tags: ["fileSync", "import", "export", "enterprise"],
@@ -114,7 +109,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.dropbox.name`,
 		descriptionKey: `${ITEMS}.dropbox.description`,
 		icon: "/integration/dropbox.svg",
-		status: "unavailable",
 		kind: "connectable",
 		category: "cloud-storage",
 		tags: ["fileSync", "import", "export"],
@@ -124,7 +118,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.box.name`,
 		descriptionKey: `${ITEMS}.box.description`,
 		icon: "/integration/box.svg",
-		status: "unavailable",
 		kind: "connectable",
 		category: "cloud-storage",
 		tags: ["fileSync", "import", "export", "enterprise"],
@@ -134,7 +127,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.awsS3.name`,
 		descriptionKey: `${ITEMS}.awsS3.description`,
 		icon: "/integration/aws-s3.svg",
-		status: "available",
 		kind: "connectable",
 		category: "cloud-storage",
 		tags: ["fileSync", "developer", "enterprise"],
@@ -144,7 +136,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.azure.name`,
 		descriptionKey: `${ITEMS}.azure.description`,
 		icon: "/integration/azure.svg",
-		status: "available",
 		kind: "connectable",
 		category: "cloud-storage",
 		tags: ["fileSync", "enterprise"],
@@ -154,7 +145,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.gcs.name`,
 		descriptionKey: `${ITEMS}.gcs.description`,
 		icon: "/integration/gcs.svg",
-		status: "available",
 		kind: "connectable",
 		category: "cloud-storage",
 		tags: ["fileSync", "enterprise"],
@@ -165,7 +155,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.slack.name`,
 		descriptionKey: `${ITEMS}.slack.description`,
 		icon: "/integration/slack.svg",
-		status: "unavailable",
 		kind: "connectable",
 		category: "productivity",
 		tags: ["notifications", "messaging", "collaboration"],
@@ -175,7 +164,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.teams.name`,
 		descriptionKey: `${ITEMS}.teams.description`,
 		icon: "/integration/microsoft-teams.svg",
-		status: "unavailable",
 		kind: "connectable",
 		category: "productivity",
 		tags: ["notifications", "messaging", "collaboration", "enterprise"],
@@ -186,7 +174,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.chatgpt.name`,
 		descriptionKey: `${ITEMS}.chatgpt.description`,
 		icon: "/integration/openai.svg",
-		status: "available",
 		kind: "connectable",
 		category: "ai-enhancements",
 		tags: ["ai", "automation"],
@@ -196,7 +183,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.claude.name`,
 		descriptionKey: `${ITEMS}.claude.description`,
 		icon: "/integration/anthropic.svg",
-		status: "available",
 		kind: "connectable",
 		category: "ai-enhancements",
 		tags: ["ai", "automation"],
@@ -206,7 +192,6 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.ollama.name`,
 		descriptionKey: `${ITEMS}.ollama.description`,
 		icon: "/integration/ollama.svg",
-		status: "available",
 		kind: "connectable",
 		category: "ai-enhancements",
 		tags: ["ai", "developer"],
@@ -217,8 +202,7 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.zapier.name`,
 		descriptionKey: `${ITEMS}.zapier.description`,
 		icon: "/integration/zapier.svg",
-		// Not ready yet — hidden from the connectable list.
-		status: "unavailable",
+		status: "comingSoon",
 		kind: "recommendation",
 		category: "data-analytics",
 		tags: ["automation", "noCode", "developer"],
@@ -229,8 +213,7 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.make.name`,
 		descriptionKey: `${ITEMS}.make.description`,
 		icon: "/integration/make.svg",
-		// Not ready yet — hidden from the connectable list.
-		status: "unavailable",
+		status: "comingSoon",
 		kind: "recommendation",
 		category: "data-analytics",
 		tags: ["automation", "noCode"],
@@ -241,8 +224,7 @@ export const PROVIDERS: ExploreProvider[] = [
 		nameKey: `${ITEMS}.n8n.name`,
 		descriptionKey: `${ITEMS}.n8n.description`,
 		icon: "/integration/n8n.svg",
-		// Not ready yet — hidden from the connectable list.
-		status: "unavailable",
+		status: "comingSoon",
 		kind: "recommendation",
 		category: "data-analytics",
 		tags: ["automation", "noCode", "developer"],

@@ -79,18 +79,6 @@ export function useSelection<T, K extends string | number>(
 		selected.value = newSet;
 	}
 
-	function select(key: K) {
-		const newSet = new Set(selected.value);
-		newSet.add(key);
-		selected.value = newSet;
-	}
-
-	function deselect(key: K) {
-		const newSet = new Set(selected.value);
-		newSet.delete(key);
-		selected.value = newSet;
-	}
-
 	return {
 		selected,
 		allSelected,
@@ -98,7 +86,5 @@ export function useSelection<T, K extends string | number>(
 		toggleAll,
 		setMany,
 		clear,
-		select,
-		deselect,
 	};
 }

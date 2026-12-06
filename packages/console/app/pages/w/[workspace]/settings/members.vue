@@ -19,13 +19,12 @@ import {
 } from "#console/components/pages/team";
 import { ConfirmDialog } from "#console/components/shared";
 
-useHead({ title: "Team" });
-
 definePageMeta({
-	pageCategory: "header.category.team",
+	pageCategory: "header.category.settings",
 });
 
 const { t } = useI18n();
+useHead({ title: () => t("settings.pages.members") });
 const consoleOrigin = useConsoleOrigin();
 
 // Server-only: hidden from the nav for a local workspace; redirect out if its
@@ -75,8 +74,8 @@ const {
 	refresh: refreshInvites,
 } = useInvites(invitesQuery);
 
-// Invite modal state. The generated join link is surfaced in the modal (URL +
-// the role/expiry it was minted with), rather than only landing on the clipboard.
+// The invite modal, and the join link it shows once generated: its URL and the
+// role and expiry it grants.
 const isInviteModalOpen = ref(false);
 const generatedLink = ref<string | null>(null);
 const generatedRole = ref<WorkspaceRole | null>(null);
@@ -183,8 +182,8 @@ async function handleGenerateLink(
 	expiry: InviteExpiration,
 ) {
 	// The console of the server issuing the code, even if it changes meanwhile.
-	const origin = consoleOrigin.value;
 	try {
+		const origin = await consoleOrigin.resolve();
 		const result = await generateCodeAsync({
 			invitedRole: role,
 			expiresIn: expiry,
@@ -342,129 +341,126 @@ function handleSortingChange(
 <template>
   <!-- Edge to edge in the content panel; the table fills and scrolls. -->
   <div class="flex min-h-0 flex-1 flex-col">
-    <div class="flex min-h-0 w-full flex-1 flex-col">
-      <!-- Inviting is an intentional action behind the button in the list
-           header (opens the modal), rather than an always-open form. -->
-      <InviteMembersModal
-        :open="isInviteModalOpen"
-        :is-sending="isSending"
-        :is-generating="isGenerating"
-        :generated-link="generatedLink"
-        :generated-role="generatedRole"
-        :generated-expiry="generatedExpiry"
-        @update:open="isInviteModalOpen = $event"
-        @send="handleSendInvites"
-        @generate-link="handleGenerateLink"
-      />
+    <!-- Opened from the invite button in the list header. -->
+    <InviteMembersModal
+      :open="isInviteModalOpen"
+      :is-sending="isSending"
+      :is-generating="isGenerating"
+      :generated-link="generatedLink"
+      :generated-role="generatedRole"
+      :generated-expiry="generatedExpiry"
+      @update:open="isInviteModalOpen = $event"
+      @send="handleSendInvites"
+      @generate-link="handleGenerateLink"
+    />
 
-      <TeamListCard
-        @invite="openInviteModal"
-        :members="filteredMembers"
-        :invites="filteredInvites"
-        :is-loading-members="isLoadingMembers"
-        :is-loading-invites="isLoadingInvites"
-        :members-selection="membersSelection"
-        :invites-selection="invitesSelection"
-        @update:search-query="searchQuery = $event"
-        @update:role-filter="selectedRoleFilter = $event"
-        @update:sorting="handleSortingChange"
-        @remove-member="openDeleteMemberDialog"
-        @edit-member="openEditMemberDialog"
-        @cancel-invite="openCancelInviteDialog"
-        @delete-selected-members="isDeleteMultipleMembersDialogOpen = true"
-        @cancel-selected-invites="isCancelMultipleInvitesDialogOpen = true"
-      />
+    <TeamListCard
+      @invite="openInviteModal"
+      :members="filteredMembers"
+      :invites="filteredInvites"
+      :is-loading-members="isLoadingMembers"
+      :is-loading-invites="isLoadingInvites"
+      :members-selection="membersSelection"
+      :invites-selection="invitesSelection"
+      @update:search-query="searchQuery = $event"
+      @update:role-filter="selectedRoleFilter = $event"
+      @update:sorting="handleSortingChange"
+      @remove-member="openDeleteMemberDialog"
+      @edit-member="openEditMemberDialog"
+      @cancel-invite="openCancelInviteDialog"
+      @delete-selected-members="isDeleteMultipleMembersDialogOpen = true"
+      @cancel-selected-invites="isCancelMultipleInvitesDialogOpen = true"
+    />
 
-      <!-- Modals -->
-      <ConfirmDialog
-        :open="isDeleteMemberDialogOpen"
-        :title="t('members.modals.delete.title')"
-        :description="
-          t('members.modals.delete.description', {
-            name: memberToDelete?.displayName,
-          })
-        "
-        :confirm-label="t('members.modals.delete.confirmButton')"
-        :cancel-label="t('members.modals.delete.cancelButton')"
-        @update:open="isDeleteMemberDialogOpen = $event"
-        @confirm="deleteMember"
-      >
-        <template v-if="memberToDelete" #details>
-          <div class="min-w-0">
-            <p class="truncate text-sm font-medium text-foreground">
-              {{ memberToDelete.displayName }}
-            </p>
-            <p class="truncate text-xs text-muted-foreground">
-              {{ memberToDelete.emailAddress }}
-              <span v-if="memberToDelete.memberRole">
-                · {{ t(`members.roles.${memberToDelete.memberRole}`) }}
-              </span>
-            </p>
-          </div>
-        </template>
-      </ConfirmDialog>
+    <!-- Modals -->
+    <ConfirmDialog
+      :open="isDeleteMemberDialogOpen"
+      :title="t('members.modals.delete.title')"
+      :description="
+        t('members.modals.delete.description', {
+          name: memberToDelete?.displayName,
+        })
+      "
+      :confirm-label="t('members.modals.delete.confirmButton')"
+      :cancel-label="t('members.modals.delete.cancelButton')"
+      @update:open="isDeleteMemberDialogOpen = $event"
+      @confirm="deleteMember"
+    >
+      <template v-if="memberToDelete" #details>
+        <div class="min-w-0">
+          <p class="truncate text-sm font-medium text-foreground">
+            {{ memberToDelete.displayName }}
+          </p>
+          <p class="truncate text-xs text-muted-foreground">
+            {{ memberToDelete.emailAddress }}
+            <span v-if="memberToDelete.memberRole">
+              · {{ t(`members.roles.${memberToDelete.memberRole}`) }}
+            </span>
+          </p>
+        </div>
+      </template>
+    </ConfirmDialog>
 
-      <ConfirmDialog
-        :open="isDeleteMultipleMembersDialogOpen"
-        :title="t('members.modals.deleteMultiple.title')"
-        :description="
-          t(
-            'members.modals.deleteMultiple.description',
-            membersSelection.selected.value.size,
-          )
-        "
-        :confirm-label="t('members.modals.deleteMultiple.confirmButton')"
-        :cancel-label="t('members.modals.deleteMultiple.cancelButton')"
-        @update:open="isDeleteMultipleMembersDialogOpen = $event"
-        @confirm="deleteSelectedMembers"
-      />
+    <ConfirmDialog
+      :open="isDeleteMultipleMembersDialogOpen"
+      :title="t('members.modals.deleteMultiple.title')"
+      :description="
+        t(
+          'members.modals.deleteMultiple.description',
+          membersSelection.selected.value.size,
+        )
+      "
+      :confirm-label="t('members.modals.deleteMultiple.confirmButton')"
+      :cancel-label="t('members.modals.deleteMultiple.cancelButton')"
+      @update:open="isDeleteMultipleMembersDialogOpen = $event"
+      @confirm="deleteSelectedMembers"
+    />
 
-      <EditMemberModal
-        :open="isEditMemberDialogOpen"
-        :member="memberToEdit"
-        :is-loading="isUpdatingMember"
-        @update:open="isEditMemberDialogOpen = $event"
-        @confirm="editMember"
-      />
+    <EditMemberModal
+      :open="isEditMemberDialogOpen"
+      :member="memberToEdit"
+      :is-loading="isUpdatingMember"
+      @update:open="isEditMemberDialogOpen = $event"
+      @confirm="editMember"
+    />
 
-      <ConfirmDialog
-        :open="isCancelInviteDialogOpen"
-        :title="t('members.modals.cancelInvite.title')"
-        :description="t('members.modals.cancelInvite.description')"
-        :confirm-label="t('members.modals.cancelInvite.confirmButton')"
-        :cancel-label="t('members.modals.cancelInvite.keepButton')"
-        @update:open="isCancelInviteDialogOpen = $event"
-        @confirm="cancelInvite"
-      >
-        <template v-if="inviteToCancel" #details>
-          <div class="min-w-0">
-            <p class="truncate text-sm font-medium text-foreground">
-              {{
-                inviteToCancel.inviteeEmail ??
-                t("members.table.status.linkInvite")
-              }}
-            </p>
-            <p v-if="inviteToCancel.invitedRole" class="text-xs text-muted-foreground">
-              {{ t(`members.roles.${inviteToCancel.invitedRole}`) }}
-            </p>
-          </div>
-        </template>
-      </ConfirmDialog>
+    <ConfirmDialog
+      :open="isCancelInviteDialogOpen"
+      :title="t('members.modals.cancelInvite.title')"
+      :description="t('members.modals.cancelInvite.description')"
+      :confirm-label="t('members.modals.cancelInvite.confirmButton')"
+      :cancel-label="t('members.modals.cancelInvite.keepButton')"
+      @update:open="isCancelInviteDialogOpen = $event"
+      @confirm="cancelInvite"
+    >
+      <template v-if="inviteToCancel" #details>
+        <div class="min-w-0">
+          <p class="truncate text-sm font-medium text-foreground">
+            {{
+              inviteToCancel.inviteeEmail ??
+              t("members.table.status.linkInvite")
+            }}
+          </p>
+          <p v-if="inviteToCancel.invitedRole" class="text-xs text-muted-foreground">
+            {{ t(`members.roles.${inviteToCancel.invitedRole}`) }}
+          </p>
+        </div>
+      </template>
+    </ConfirmDialog>
 
-      <ConfirmDialog
-        :open="isCancelMultipleInvitesDialogOpen"
-        :title="t('members.modals.cancelMultiple.title')"
-        :description="
-          t(
-            'members.modals.cancelMultiple.description',
-            invitesSelection.selected.value.size,
-          )
-        "
-        :confirm-label="t('members.modals.cancelMultiple.confirmButton')"
-        :cancel-label="t('members.modals.cancelMultiple.keepButton')"
-        @update:open="isCancelMultipleInvitesDialogOpen = $event"
-        @confirm="cancelSelectedInvites"
-      />
-    </div>
+    <ConfirmDialog
+      :open="isCancelMultipleInvitesDialogOpen"
+      :title="t('members.modals.cancelMultiple.title')"
+      :description="
+        t(
+          'members.modals.cancelMultiple.description',
+          invitesSelection.selected.value.size,
+        )
+      "
+      :confirm-label="t('members.modals.cancelMultiple.confirmButton')"
+      :cancel-label="t('members.modals.cancelMultiple.keepButton')"
+      @update:open="isCancelMultipleInvitesDialogOpen = $event"
+      @confirm="cancelSelectedInvites"
+    />
   </div>
 </template>

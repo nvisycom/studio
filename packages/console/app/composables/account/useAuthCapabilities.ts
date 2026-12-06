@@ -38,8 +38,10 @@ export function useAuthCapabilities() {
 		oidcProviders,
 		/** The deployment's web console, when the server says where it is. */
 		consoleUrl: computed(() => capabilitiesQuery.data.value?.consoleUrl),
-		/** Whether the methods aren't known yet: no answer (or error) so far. */
+		/** Whether the server hasn't answered yet; false once it has, or failed to. */
 		isPending: capabilitiesQuery.isPending,
+		/** Resolves once the server has answered, or failed to. */
+		settled: () => capabilitiesQuery.refresh(),
 		error: capabilitiesQuery.error,
 	};
 }

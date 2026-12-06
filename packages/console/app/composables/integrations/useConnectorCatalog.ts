@@ -13,16 +13,17 @@ import type { FileProvider } from "#console/utils/connections";
  * availability, so a provider without a configured OAuth app shows as
  * unavailable rather than a dead Connect button.
  *
- * Deployment-scoped and effectively static within a session, so it's fetched
- * once and cached (`staleTime: Infinity`); call `refresh()` after a known
+ * Deployment-scoped and effectively static, so it's fetched once per server
+ * and cached (`staleTime: Infinity`); call `refresh()` after a known
  * server-side change.
  */
 export function useConnectorCatalog() {
 	const { $nvisyClient } = useNuxtApp();
 	const { isAuthenticated } = useAuth();
+	const { baseUrl } = useApiBaseUrl();
 
 	const query = useQuery<ConnectorCapabilities>({
-		key: ["catalog", "connectors"],
+		key: () => ["catalog", "connectors", baseUrl.value],
 		query: async () => {
 			const client = $nvisyClient.value;
 			if (!client) throw new Error("Not authenticated");
