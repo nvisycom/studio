@@ -26,6 +26,7 @@ definePageMeta({
 });
 
 const { t } = useI18n();
+const consoleOrigin = useConsoleOrigin();
 
 // Server-only: hidden from the nav for a local workspace; redirect out if its
 // route is reached directly (bookmark / command menu) while local.
@@ -181,12 +182,14 @@ async function handleGenerateLink(
 	role: WorkspaceRole,
 	expiry: InviteExpiration,
 ) {
+	// The console of the server issuing the code, even if it changes meanwhile.
+	const origin = consoleOrigin.value;
 	try {
 		const result = await generateCodeAsync({
 			invitedRole: role,
 			expiresIn: expiry,
 		});
-		generatedLink.value = `${window.location.origin}/join/${result.inviteCode}`;
+		generatedLink.value = inviteUrl(origin, result.inviteCode);
 		generatedRole.value = role;
 		generatedExpiry.value = expiry;
 		await refreshInvites();
