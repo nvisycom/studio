@@ -22,7 +22,9 @@ mod schema;
 pub use crate::client::Store;
 pub use crate::error::{Result, StoreError};
 pub use crate::model::{ListQuery, Page, Record};
-pub use crate::query::{Detections, Labels, Matchers, Policies, Redactions, Scopes, Workspaces};
+pub use crate::query::{
+    Detections, Documents, Labels, Matchers, Pipelines, Policies, Redactions, Scopes, Workspaces,
+};
 
 #[cfg(test)]
 mod tests {

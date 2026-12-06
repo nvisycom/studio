@@ -46,6 +46,9 @@ pub enum Error {
     /// A document path's last component is a symlink.
     #[error("document path must not be a symlink")]
     Symlink,
+    /// A document would be written over a file already at its path.
+    #[error("{} already exists", .0.display())]
+    Exists(PathBuf),
     /// A document path resolves outside its workspace folder.
     #[error("document path escapes the workspace folder")]
     Escapes,

@@ -6,6 +6,7 @@
 //! machine. The engine is built once at startup and shared (it is `Arc`-backed),
 //! and each command drives one analyze / anonymize against it.
 
+use sha2::{Digest, Sha256};
 use studio_elide::{
     Audit, Document, DocumentContext, EditSet, KeyConfig, LocalEngine, Policy, Redaction,
     RequestContext,
@@ -56,14 +57,15 @@ impl Default for EngineState {
     }
 }
 
-/// Read a document's bytes from its workspace's bound folder, size-bounded.
+/// Read a document's bytes from its workspace's bound folder, size-bounded, on
+/// the blocking pool.
 ///
 /// The document already lives on disk in the folder, so the engine reads it
 /// itself rather than receiving the bytes over IPC — no multi-MB payload crosses
 /// the webview boundary in either direction.
-fn read_document(folders: &WorkspaceFolders, doc: &DocRef) -> Result<Vec<u8>> {
+async fn read_document(folders: &WorkspaceFolders, doc: &DocRef) -> Result<Vec<u8>> {
     let resolved = folders.resolve_path(&doc.workspace_id, &doc.path)?;
-    read_bounded(&resolved, Some(MAX_DETECT_BYTES))
+    crate::blocking(move || read_bounded(&resolved, Some(MAX_DETECT_BYTES))).await
 }
 
 /// Detect over one document on-device, returning the reviewable audit.
@@ -80,21 +82,31 @@ fn read_document(folders: &WorkspaceFolders, doc: &DocRef) -> Result<Vec<u8>> {
 pub async fn detect(
     engine: State<'_, EngineState>,
     folders: State<'_, WorkspaceFolders>,
-    document: DocRef,
-    policies: Vec<Policy>,
-    context: Option<DocumentContext>,
+    request: DetectRequest,
 ) -> Result<Audit> {
-    let bytes = read_document(&folders, &document)?;
-    let name = file_name(&document.path);
-    let request = context.map_or_else(RequestContext::new, |context| {
+    let bytes = read_document(&folders, &request.document).await?;
+    let name = file_name(&request.document.path);
+    let context = request.context.map_or_else(RequestContext::new, |context| {
         RequestContext::new().with_context(context)
     });
 
     let analyzed = engine
         .engine
-        .analyze(Document::new(name, bytes), policies, request)
+        .analyze(Document::new(name, bytes), request.policies, context)
         .await?;
     Ok(analyzed.audit)
+}
+
+/// What [`detect`] runs, and on which document.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DetectRequest {
+    /// The input document, read from disk (`workspaceId` + relative `path`).
+    document: DocRef,
+    /// The policies to detect under.
+    policies: Vec<Policy>,
+    /// What the caller asserts about the document (jurisdictions, languages).
+    context: Option<DocumentContext>,
 }
 
 /// The base file name of a folder-relative path (the part after the last `/`).
@@ -102,49 +114,56 @@ fn file_name(path: &str) -> String {
     path.rsplit('/').next().unwrap_or(path).to_owned()
 }
 
+/// What [`redact`] applies, and to which document.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RedactRequest {
+    /// The input document, read from disk (`workspaceId` + relative `path`).
+    document: DocRef,
+    /// The same policies detection ran.
+    policies: Vec<Policy>,
+    /// The serialized audit a prior [`detect`] produced. An [`Audit`] is not
+    /// directly deserializable, so it arrives as JSON and is read back through
+    /// elide's built-in schema.
+    audit: serde_json::Value,
+    /// The reviewer's decisions, folded into the audit before redacting (the
+    /// engine validates and applies them, as the server does).
+    edits: Option<EditSet>,
+    /// The secret for keyed operators (HMAC, AES) when a policy uses one.
+    key: Option<KeyConfig>,
+}
+
 /// The redacted output of [`redact`]: the output file's folder-relative path and
-/// its base name. The bytes are written to disk (a sibling in the workspace
-/// folder); the frontend reads them back through `documents_read` when the user
-/// downloads, so no redacted bytes cross the IPC boundary here either.
+/// the SHA-256 of what was written, so the frontend can tell later whether the
+/// file is still this redaction's. The bytes stay on disk; the frontend reads
+/// them back through `documents_read` when the user downloads.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Redacted {
-    /// Base name of the output, e.g. `report.redacted.pdf`.
-    name: String,
     /// Path of the output relative to the workspace folder.
     path: String,
+    /// Lower-case hex SHA-256 of the output's bytes.
+    sha256: String,
 }
 
 /// Redact one document on-device from a prior detection's audit, writing the
-/// redacted output as a sibling in the workspace folder and returning its path.
-///
-/// The input document is read from disk (`workspaceId` + relative `path`). `audit` is
-/// the serialized audit a prior [`detect`] produced — an [`Audit`] is not
-/// directly deserializable (its report is rebuilt against this engine's codec
-/// registry), so it arrives as JSON and is read back through the engine. `edits`
-/// are the reviewer's decisions, folded into the audit before redacting (the
-/// engine validates and applies them, as the server does). `policies` are the
-/// same ones detection ran. `key` supplies the secret for keyed operators (HMAC,
-/// AES) when a policy uses one; omitted otherwise.
+/// redacted output as a sibling in the workspace folder (replacing an earlier
+/// redaction's) and returning its path and digest.
 #[tauri::command]
 pub async fn redact(
     engine: State<'_, EngineState>,
     folders: State<'_, WorkspaceFolders>,
-    document: DocRef,
-    policies: Vec<Policy>,
-    audit: serde_json::Value,
-    edits: Option<EditSet>,
-    key: Option<KeyConfig>,
+    request: RedactRequest,
 ) -> Result<Redacted> {
-    let bytes = read_document(&folders, &document)?;
-    let name = file_name(&document.path);
-    let audit = engine.engine.deserialize_audit(audit)?;
+    let bytes = read_document(&folders, &request.document).await?;
+    let name = file_name(&request.document.path);
+    let audit = LocalEngine::deserialize_audit(request.audit)?;
 
     let redaction = Redaction {
-        policies,
+        policies: request.policies,
         audit,
-        edits,
-        key,
+        edits: request.edits,
+        key: request.key,
         by: LOCAL_ACTOR.to_owned(),
     };
     let redacted = engine
@@ -153,17 +172,19 @@ pub async fn redact(
         .await?;
 
     // Write the output beside the input (same relative directory), under the
-    // engine's chosen name — the frontend reads it back for download/listing.
+    // engine's chosen name.
     let out_name = redacted.name.to_string();
-    let out_rel = match document.path.rsplit_once('/') {
+    let path = match request.document.path.rsplit_once('/') {
         Some((dir, _)) => format!("{dir}/{out_name}"),
-        None => out_name.clone(),
+        None => out_name,
     };
-    let out_abs = folders.resolve_path(&document.workspace_id, &out_rel)?;
-    std::fs::write(&out_abs, redacted.bytes.as_ref())?;
-
-    Ok(Redacted {
-        name: out_name,
-        path: out_rel,
+    let out_abs = folders.resolve_path(&request.document.workspace_id, &path)?;
+    let sha256 = crate::blocking(move || {
+        let bytes = redacted.bytes.as_ref();
+        std::fs::write(&out_abs, bytes)?;
+        Ok(format!("{:x}", Sha256::digest(bytes)))
     })
+    .await?;
+
+    Ok(Redacted { path, sha256 })
 }

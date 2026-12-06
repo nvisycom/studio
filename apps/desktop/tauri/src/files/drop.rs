@@ -44,11 +44,6 @@ pub fn store_limit<R: Runtime>(app: &AppHandle<R>, max_bytes: Option<u64>) {
 /// Handle an OS drag-drop on a window: read the dropped files in Rust and emit
 /// them to the frontend as [`FILES_DROPPED_EVENT`]. Wire this as (part of) the
 /// window's event handler.
-///
-/// The paths come straight from the OS drop event — the webview never supplies
-/// them — so this is the only path by which dropped bytes reach the frontend,
-/// and there is no arbitrary-read command to abuse. Reading runs on a blocking
-/// thread so a large drop doesn't stall the UI thread the event fires on.
 pub fn on_window_event<R: Runtime>(window: &tauri::WebviewWindow<R>, event: &WindowEvent) {
     let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event else {
         return;
