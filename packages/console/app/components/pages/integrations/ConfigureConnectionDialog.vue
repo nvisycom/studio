@@ -98,8 +98,8 @@ function submit() {
 		isActive: isActive.value,
 	};
 
-	// Sync settings are nested under `sync` (0.15). Only send when the
-	// connection already syncs — preserve its mode, update the deletion policy.
+	// Sync settings are nested under `sync`. Only send them when the connection
+	// already syncs: keep its mode, update the deletion policy.
 	const existingSync = props.connection.sync;
 	if (existingSync) {
 		updates.sync = {

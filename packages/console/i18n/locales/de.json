@@ -17,11 +17,6 @@
 			"observability": {
 				"analytics": "Analytik",
 				"logs": "Aktivitätsprotokoll"
-			},
-			"settings": {
-				"data": "Daten",
-				"general": "Allgemein",
-				"notifications": "Benachrichtigungen"
 			}
 		},
 		"category": {
@@ -35,8 +30,7 @@
 			"settings": "Einstellungen",
 			"webhooks": "Webhooks",
 			"reviews": "Prüfungen",
-			"detections": "Erkennungen",
-			"team": "Team"
+			"detections": "Erkennungen"
 		}
 	},
 	"common": {
@@ -905,10 +899,7 @@
 					"title": "Automatisierung"
 				}
 			},
-			"notConfiguredHint": "Für diesen Anbieter ist auf diesem Server noch keine App eingerichtet.",
-			"clearFilters": "Filter zurücksetzen",
-			"noResults": "Keine Integrationen gefunden",
-			"noResultsHint": "Versuchen Sie, Ihre Suche oder Filter anzupassen"
+			"notConfiguredHint": "Für diesen Anbieter ist auf diesem Server noch keine App eingerichtet."
 		},
 		"table": {
 			"headers": {
@@ -1216,9 +1207,7 @@
 		"backToApp": "Zurück zur App",
 		"account": "Konto",
 		"profile": "Profil",
-		"apiTokens": "API-Tokens",
-		"members": "Mitglieder",
-		"myReviews": "Meine Prüfungen"
+		"apiTokens": "API-Tokens"
 	},
 	"health": {
 		"status": {
@@ -1434,8 +1423,7 @@
 				"anyJurisdiction": "Jede Rechtsordnung",
 				"anyLanguage": "Jede Sprache",
 				"clearJurisdictions": "Rechtsordnungen leeren",
-				"clearLanguages": "Sprachen leeren",
-				"clear": "{name} leeren"
+				"clearLanguages": "Sprachen leeren"
 			},
 			"item": "Erkennung",
 			"countOf": "{n} von {total}",
@@ -1647,32 +1635,7 @@
 				"entryLabel": "Wählen Sie ein Label für diesen Eintrag.",
 				"noEntries": "Fügen Sie mindestens ein Label hinzu.",
 				"hiddenScope": "Eine Bedingung, die dieser Editor nicht anzeigen kann, nennt einen Bereich, den diese Richtlinie nicht mehr definiert."
-			},
-			"backToPolicies": "Zurück zu den Richtlinien",
-			"labels": {
-				"add": "Label hinzufügen",
-				"descriptionPlaceholder": "Was dieses Label bedeutet (optional)",
-				"hint": "Labels, die diese Richtlinie erkennt.",
-				"label": "Benutzerdefinierte Labels",
-				"namePlaceholder": "LABEL_NAME",
-				"tagsPlaceholder": "Tag eingeben und Leertaste drücken"
-			},
-			"matchers": {
-				"add": "Matcher hinzufügen",
-				"confidence": "Konfidenz",
-				"confidenceAuto": "auto",
-				"hint": "Eigene Erkenner für das, was die integrierten übersehen; jede Übereinstimmung erhält ein Label.",
-				"kind": {
-					"pattern": "Muster",
-					"terms": "Begriffe"
-				},
-				"label": "Eigene Matcher",
-				"labelPlaceholder": "Anzuwendendes Label",
-				"namePlaceholder": "internal_id",
-				"patternPlaceholder": "Regulärer Ausdruck, z. B. ACME-\\d{'{'}6{'}'}",
-				"termsPlaceholder": "Begriff hinzufügen und Enter drücken"
-			},
-			"noRulesHint": "Regeln legen der Reihe nach fest, was mit Gefundenem geschieht."
+			}
 		},
 		"delete": {
 			"title": "{name} löschen?",
@@ -1688,8 +1651,7 @@
 			"deleted": "Richtlinie gelöscht",
 			"deleteFailed": "Richtlinie konnte nicht gelöscht werden",
 			"promoted": "Richtlinie gespeichert.",
-			"promoteFailed": "Richtlinie konnte nicht gespeichert werden.",
-			"loadFailed": "Richtlinie konnte nicht geladen werden"
+			"promoteFailed": "Richtlinie konnte nicht gespeichert werden."
 		},
 		"templates": {
 			"title": "Richtlinienvorlagen",
@@ -1837,9 +1799,7 @@
 		},
 		"empty": {
 			"title": "Noch keine Analysen",
-			"upload": "Dokumente hochladen",
-			"description": "Laden Sie ein Dokument hoch und führen Sie eine Erkennung aus. Volumen, Fehlerrate und Dauer erscheinen dann hier.",
-			"studio": "Studio öffnen"
+			"upload": "Dokumente hochladen"
 		},
 		"loadFailed": "Aktivität für diesen Zeitraum konnte nicht geladen werden. Versuchen Sie es erneut oder wählen Sie einen anderen Zeitraum."
 	},
@@ -1856,8 +1816,7 @@
 			"signIn": "Anmelden",
 			"signUp": "Registrieren",
 			"oidcFailed": "Anmeldung mit diesem Anbieter fehlgeschlagen. Bitte erneut versuchen.",
-			"desktopHandoffFailed": "Die Anmeldung konnte nicht an die App übergeben werden. Bitte erneut versuchen.",
-			"emailPlaceholder": "name{'@'}example.com"
+			"desktopHandoffFailed": "Die Anmeldung konnte nicht an die App übergeben werden. Bitte erneut versuchen."
 		},
 		"login": {
 			"title": "Anmelden",
@@ -1872,8 +1831,7 @@
 				"heading": "Mit einem Server verbinden",
 				"subtitle": "Melden Sie sich bei einem Nvisy-Server an, um Ihre Arbeit zu synchronisieren und zusammenzuarbeiten. Optional – die App funktioniert auch offline.",
 				"back": "Offline fortfahren"
-			},
-			"forgotPassword": "Passwort vergessen?"
+			}
 		},
 		"signup": {
 			"title": "Registrieren",
@@ -1904,37 +1862,6 @@
 			"privacy": "Datenschutz",
 			"terms": "AGB",
 			"docs": "Dokumentation"
-		},
-		"forgotPassword": {
-			"backToLogin": "Zurück zur Anmeldung",
-			"didntReceive": "Keine E-Mail erhalten?",
-			"heading": "Passwort vergessen?",
-			"rememberPassword": "Erinnern Sie sich an Ihr Passwort?",
-			"submit": "Link senden",
-			"submitting": "Wird gesendet…",
-			"subtitle": "Geben Sie Ihre E-Mail ein und wir senden Ihnen einen Link zum Zurücksetzen",
-			"successHeading": "Überprüfen Sie Ihre E-Mail",
-			"successSubtitlePrefix": "Wir haben einen Link zum Zurücksetzen gesendet an",
-			"title": "Passwort vergessen",
-			"tryAgain": "Erneut versuchen"
-		},
-		"resetPassword": {
-			"confirmPassword": "Passwort bestätigen",
-			"confirmPasswordPlaceholder": "Neues Passwort bestätigen",
-			"continueToLogin": "Weiter zur Anmeldung",
-			"heading": "Neues Passwort festlegen",
-			"newPassword": "Neues Passwort",
-			"newPasswordPlaceholder": "Neues Passwort eingeben",
-			"passwordHint": "Muss mindestens 8 Zeichen lang sein",
-			"passwordTooShort": "Passwort muss mindestens 8 Zeichen lang sein",
-			"passwordsDontMatch": "Passwörter stimmen nicht überein",
-			"rememberPassword": "Erinnern Sie sich an Ihr Passwort?",
-			"submit": "Passwort zurücksetzen",
-			"submitting": "Wird zurückgesetzt…",
-			"subtitle": "Wählen Sie ein starkes Passwort für Ihr Konto",
-			"successHeading": "Passwort zurückgesetzt",
-			"successSubtitle": "Ihr Passwort wurde erfolgreich aktualisiert",
-			"title": "Passwort zurücksetzen"
 		}
 	},
 	"account": {
@@ -2326,8 +2253,7 @@
 				"deleteDescription": "Dies entfernt den Kommentar dauerhaft aus der Diskussion."
 			},
 			"detection": "Erkennung",
-			"details": "Prüfungsdetails",
-			"loadFailed": "Diese Prüfung konnte nicht geladen werden."
+			"details": "Prüfungsdetails"
 		},
 		"actions": {
 			"submit": "Zur Prüfung einreichen",
@@ -2543,9 +2469,7 @@
 		"retry": "Erneut versuchen",
 		"markReadFailed": "Die Benachrichtigung konnte nicht als gelesen markiert werden",
 		"loadMoreFailed": "Ältere Benachrichtigungen konnten nicht geladen werden",
-		"markAllReadFailed": "Die Benachrichtigungen konnten nicht als gelesen markiert werden",
-		"emptyDescription": "Dir zugewiesene Prüfungen, Erwähnungen und abgeschlossene Erkennungen erscheinen hier.",
-		"loadFailed": "Benachrichtigungen konnten nicht geladen werden"
+		"markAllReadFailed": "Die Benachrichtigungen konnten nicht als gelesen markiert werden"
 	},
 	"error": {
 		"notFound": {
@@ -2573,89 +2497,5 @@
 			"retry": "Erneut versuchen",
 			"home": "Zur Startseite"
 		}
-	},
-	"billing": {
-		"badges": {
-			"alpha": "ALPHA",
-			"mostPopular": "Am beliebtesten"
-		},
-		"cta": {
-			"currentPlan": "Aktueller Tarif"
-		},
-		"plans": {
-			"free": {
-				"name": "Free",
-				"description": "Für Einzelpersonen und kleine Teams für den Einstieg",
-				"cta": "Aktueller Tarif",
-				"features": {
-					"teamMembers": "Bis zu 3 Teammitglieder",
-					"documents": "100 Dokumente",
-					"storage": "1 GB Speicher",
-					"analytics": "Basis-Analysen",
-					"support": "Community-Support"
-				}
-			},
-			"pro": {
-				"name": "Pro",
-				"description": "Für wachsende Teams, die mehr Leistung benötigen",
-				"cta": "Auf Pro upgraden",
-				"features": {
-					"teamMembers": "Bis zu 20 Teammitglieder",
-					"documents": "Unbegrenzte Dokumente",
-					"storage": "50 GB Speicher",
-					"analytics": "Erweiterte Analysen",
-					"support": "Priorisierter Support",
-					"apiAccess": "API-Zugriff",
-					"integrations": "Individuelle Integrationen"
-				}
-			},
-			"enterprise": {
-				"name": "Enterprise",
-				"description": "Für große Organisationen mit individuellen Anforderungen",
-				"cta": "Vertrieb kontaktieren",
-				"features": {
-					"teamMembers": "Unbegrenzte Teammitglieder",
-					"documents": "Unbegrenzte Dokumente",
-					"storage": "Unbegrenzter Speicher",
-					"analytics": "Enterprise-Analysen",
-					"support": "Dedizierter Support",
-					"sso": "SSO & SAML",
-					"contracts": "Individuelle Verträge",
-					"sla": "SLA-Garantien"
-				}
-			}
-		},
-		"addons": {
-			"webhooks": {
-				"name": "Webhooks",
-				"description": "Echtzeit-Ereignisbenachrichtigungen an Ihre Endpunkte",
-				"docLabel": "Webhooks-Dokumentation lesen"
-			},
-			"aiInsights": {
-				"name": "AI Insights",
-				"description": "Erweiterte KI-gestützte Analysen und Empfehlungen",
-				"docLabel": "AI-Insights-Dokumentation lesen"
-			},
-			"onPremise": {
-				"name": "On-Premise-Runtimes",
-				"description": "Führen Sie die Verarbeitung auf Ihrer eigenen Infrastruktur aus",
-				"docLabel": "On-Premise-Dokumentation lesen"
-			}
-		},
-		"footer": {
-			"pricingLink": "Vollständige Preisdetails anzeigen",
-			"stripeNote": "Alle Zahlungen werden sicher über Stripe abgewickelt."
-		},
-		"headings": {
-			"addonsSubtitle": "Erweitern Sie Ihren Arbeitsbereich mit zusätzlichen Funktionen",
-			"addonsTitle": "Add-ons",
-			"plansSubtitle": "Wählen Sie den Tarif, der am besten zu Ihrem Team passt",
-			"plansTitle": "Tarife"
-		},
-		"price": {
-			"custom": "Individuelle Preise",
-			"perMonth": "/Monat"
-		},
-		"title": "Abrechnung"
 	}
 }

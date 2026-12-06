@@ -1,9 +1,7 @@
 /**
  * The studio preview renderer registry: one declarative entry per file-format
- * family (image, CSV, text/JSON, DOCX, …). This is the single source of truth for
- * "how is a file of extension X handled" — replacing the `isImage`/`isText`/
- * `isDocx` boolean switchboard that used to be spread across the file utils, the
- * page's data watchers, and the preview dispatcher.
+ * family (image, CSV, text/JSON, DOCX, …), and the single source of truth for
+ * how a file of a given extension is handled.
  *
  * Adding a new format is one entry here: its extensions, its lazily-imported view
  * component (so each renderer's heavy deps stay code-split and only load when that
@@ -46,7 +44,7 @@ export type DetectionSource =
 
 /** One registered file-format family and how the studio previews it. */
 export interface StudioRenderer {
-	/** Stable id (also the legacy "kind"): "image" | "csv" | "text" | "docx" … */
+	/** Stable id: "image" | "csv" | "text" | "docx" … */
 	kind: string;
 	/**
 	 * File extensions this renderer handles (lower-case, no dot). Matched against

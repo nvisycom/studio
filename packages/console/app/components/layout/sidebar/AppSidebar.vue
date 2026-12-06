@@ -1,18 +1,10 @@
 <script setup lang="ts">
 import {
-	Bell,
 	ChevronLeft,
-	ClipboardList,
-	Inbox,
-	CreditCard,
-	Database,
 	FilePlus2,
-	KeyRound,
+	Inbox,
 	MessagesSquare,
 	Search,
-	Settings,
-	User,
-	Users,
 } from "@lucide/vue";
 import NavMain from "#console/components/layout/sidebar/NavMain.vue";
 import NavUser from "#console/components/layout/sidebar/NavUser.vue";
@@ -29,7 +21,8 @@ import {
 /*
  * The shell's sidebar: the workspace, then search and upload beside it; the
  * workspace's home; its labelled groups; and settings, support and the account
- * at the foot. No dividers: spacing and the groups' labels separate it.
+ * at the foot. Spacing and the groups' labels separate it; collapsed to icons,
+ * hairlines take the labels' place.
  *
  * It takes no props of its own; any attrs a caller sets fall through to
  * <Sidebar>. (Declaring props here would force a type-import that
@@ -44,23 +37,18 @@ const { wLink } = useWorkspaceLink();
 const { currentWorkspaceIsLocal } = useWorkspaces();
 const { isAuthenticated } = useAuth();
 
-// Navigation is defined once in useNavigation and shared with the command menu,
-// so a route added there appears in both.
-const { overview, groups: allGroups, hasWorkspace } = useNavigation();
-// The settings group sits at the foot, below, not among the groups.
+// The app's groups, less settings: those open from the foot, and replace the
+// groups while a settings page is open.
+const {
+	overview,
+	groups: allGroups,
+	settingsEntry,
+	settingsGroups,
+	hasWorkspace,
+} = useNavigation();
 const groups = computed(() =>
 	allGroups.value.filter((group) => group.id !== "settings"),
 );
-
-// The foot of the sidebar: settings (billing lives inside them).
-const footer = computed(() => [
-	{
-		title: t("sidebar.settings"),
-		url: wLink("/settings/general"),
-		icon: Settings,
-		disabled: !hasWorkspace.value,
-	},
-]);
 
 // Whether the page sits under a workspace path. Without a workspace `wLink`
 // gives "/", which every path starts with.
@@ -73,94 +61,23 @@ function underWorkspace(path: string): boolean {
 // home matches only exactly, or it would match every page.
 const activeUrl = computed(() => {
 	const path = route.path.replace(/\/+$/, "");
-	const urls = [
-		...groups.value.flatMap((g) => g.items.map((i) => i.url)),
-		...footer.value.map((i) => i.url),
-	];
 	let best: string | null =
 		path === overview.value.url ? overview.value.url : null;
-	for (const url of urls) {
+	for (const url of groups.value.flatMap((g) => g.items.map((i) => i.url))) {
 		if (
 			(path === url || path.startsWith(`${url}/`)) &&
 			url.length > (best?.length ?? 0)
 		)
 			best = url;
 	}
-	// The settings pages share one entry, at its first page.
-	if (!best && underWorkspace("/settings")) best = wLink("/settings/general");
 	return best;
 });
 
 // Settings and account pages swap the app's navigation for their own: back to
 // the app, then the account's pages and the workspace's.
 const inSettings = computed(
-	() =>
-		route.path.startsWith("/account") ||
-		underWorkspace("/settings") ||
-		underWorkspace("/billing"),
+	() => route.path.startsWith("/account") || underWorkspace("/settings"),
 );
-const settingsGroups = computed(() => [
-	...(isAuthenticated.value
-		? [
-				{
-					id: "account",
-					label: t("sidebar.account"),
-					items: [
-						{
-							title: t("sidebar.profile"),
-							url: "/account/general",
-							icon: User,
-						},
-						{
-							title: t("sidebar.apiTokens"),
-							url: "/account/tokens",
-							icon: KeyRound,
-						},
-					],
-				},
-			]
-		: []),
-	...(hasWorkspace.value
-		? [
-				{
-					id: "workspace",
-					label: t("sidebar.workspace"),
-					items: [
-						{
-							title: t("header.tabs.settings.general"),
-							url: wLink("/settings/general"),
-							icon: Settings,
-						},
-						{
-							title: t("header.tabs.settings.data"),
-							url: wLink("/settings/data"),
-							icon: Database,
-						},
-						{
-							title: t("header.tabs.settings.notifications"),
-							url: wLink("/settings/notifications"),
-							icon: Bell,
-						},
-						// Members is the Team page, which keeps the app's navigation.
-						...(currentWorkspaceIsLocal.value
-							? []
-							: [
-									{
-										title: t("sidebar.members"),
-										url: wLink("/settings/members"),
-										icon: Users,
-									},
-									{
-										title: t("sidebar.billing"),
-										url: wLink("/billing"),
-										icon: CreditCard,
-									},
-								]),
-					],
-				},
-			]
-		: []),
-]);
 const settingsActiveUrl = computed(() => {
 	const path = route.path.replace(/\/+$/, "");
 	return (
@@ -170,30 +87,17 @@ const settingsActiveUrl = computed(() => {
 	);
 });
 
-// "My reviews": the reviews list filtered to the reviews assigned to you, with
-// how many wait on your approval, counted by the server. Reviews are
-// server-only.
-const { accountId } = useAccount();
-const showMyReviews = computed(
+// The inbox: this workspace's notifications and how many are unread. It needs
+// a server workspace and a session.
+const showInbox = computed(
 	() =>
 		hasWorkspace.value &&
 		!currentWorkspaceIsLocal.value &&
 		isAuthenticated.value,
 );
-const { total: awaitingMe } = useReviews(
-	computed(() =>
-		showMyReviews.value && accountId.value
-			? { awaitingApprovalBy: accountId.value, limit: 1, includeCount: true }
-			: null,
-	),
-);
-const myReviewsUrl = computed(() => `${wLink("/reviews")}?assignee=me`);
-
-// The inbox: this workspace's notifications and how many are unread.
-// Server-only.
 const { unreadCount } = useWorkspaceNotifications();
 const topItems = computed(() => [
-	...(showMyReviews.value
+	...(showInbox.value
 		? [
 				{
 					title: t("inbox.title"),
@@ -204,26 +108,10 @@ const topItems = computed(() => [
 			]
 		: []),
 	overview.value,
-	...(showMyReviews.value
-		? [
-				{
-					title: t("sidebar.myReviews"),
-					url: myReviewsUrl.value,
-					icon: ClipboardList,
-					count: awaitingMe.value || undefined,
-				},
-			]
-		: []),
 ]);
-const topActiveUrl = computed(() => {
-	if (route.path === wLink("/inbox")) return wLink("/inbox");
-	if (
-		route.path === wLink("/reviews") &&
-		(route.query.assignee === "me" || route.query.assignee === accountId.value)
-	)
-		return myReviewsUrl.value;
-	return activeUrl.value;
-});
+const topActiveUrl = computed(() =>
+	route.path === wLink("/inbox") ? wLink("/inbox") : activeUrl.value,
+);
 
 /** Upload lives on the documents page, so go there with its dialog open. */
 function upload() {
@@ -286,21 +174,18 @@ const allDisabled = (items: { disabled?: boolean }[]) =>
 
     <SidebarContent v-else class="gap-0 pb-2">
       <NavMain :items="topItems" :active-url="topActiveUrl" />
-      <!-- A group renders only when it has items: a local workspace filters out
-           the server-only ones, which can empty a whole group. -->
-      <template v-for="group in groups" :key="group.id">
-        <NavMain
-          v-if="group.items.length > 0"
-          :items="group.items"
-          :label="group.label"
-          :active-url="topActiveUrl"
-          :disabled="allDisabled(group.items)"
-        />
-      </template>
+      <NavMain
+        v-for="group in groups"
+        :key="group.id"
+        :items="group.items"
+        :label="group.label"
+        :active-url="topActiveUrl"
+        :disabled="allDisabled(group.items)"
+      />
     </SidebarContent>
 
     <SidebarFooter class="gap-0 px-0 pt-0 pb-2">
-      <NavMain v-if="!inSettings" :items="footer" :active-url="activeUrl" />
+      <NavMain v-if="!inSettings" :items="[settingsEntry]" />
       <div class="px-2">
         <ServiceStatus />
         <button

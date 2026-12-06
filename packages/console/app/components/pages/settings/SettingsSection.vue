@@ -3,10 +3,11 @@
  * One section of a settings page: its heading and what it's for, an optional
  * action (its Save) beside them, then its rows in one bordered box, and a hint
  * below (`#hint` for one with a link). Rows are `SettingsRow`s, divided by the
- * box. The page spaces sections apart.
+ * box. The page spaces sections apart. A section without a title is just its
+ * box, for a setting that names itself.
  */
 defineProps<{
-	title: string;
+	title?: string;
 	description?: string;
 	hint?: string;
 }>();
@@ -14,9 +15,9 @@ defineProps<{
 
 <template>
   <section>
-    <div class="mb-2.5 flex items-end gap-4">
+    <div v-if="title || $slots.action" class="mb-2.5 flex items-end gap-4">
       <div class="min-w-0">
-        <h2 class="text-[13px] font-medium text-foreground">{{ title }}</h2>
+        <h2 v-if="title" class="text-[13px] font-medium text-foreground">{{ title }}</h2>
         <p v-if="description" class="mt-0.5 text-[13px] text-muted-foreground">
           {{ description }}
         </p>

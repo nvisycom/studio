@@ -17,10 +17,11 @@ import {
 /**
  * The per-scope retention rows (audit logs / original / redacted documents),
  * shared by the create-workspace sheet and the workspace-settings Data page.
- * Owns only the rows; each parent supplies its own surrounding layout (a
- * collapsible or a card).
+ * Owns only the rows; each parent supplies its own surrounding layout. Each
+ * row's name labels its mode.
  */
 const { t } = useI18n();
+const idPrefix = useId();
 
 const retention = defineModel<RetentionForm>("retention", { required: true });
 </script>
@@ -32,7 +33,7 @@ const retention = defineModel<RetentionForm>("retention", { required: true });
       :key="target"
       class="flex items-center justify-between gap-3"
     >
-      <Label>
+      <Label :for="`${idPrefix}-${target}`">
         {{ t(`settings.workspace.options.retention.targets.${target}`) }}
       </Label>
       <div class="flex items-center gap-2">
@@ -41,10 +42,15 @@ const retention = defineModel<RetentionForm>("retention", { required: true });
           v-model.number="retention[target].days"
           type="number"
           min="1"
-          class="h-8 w-16 text-right text-[13px]"
+          class="w-16 text-right"
+          :aria-label="
+            t('settings.workspace.options.retention.daysFor', {
+              target: t(`settings.workspace.options.retention.targets.${target}`),
+            })
+          "
         />
         <Select v-model="retention[target].mode">
-          <SelectTrigger class="h-8 w-44 shrink-0 text-[13px]">
+          <SelectTrigger :id="`${idPrefix}-${target}`" class="w-44 shrink-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

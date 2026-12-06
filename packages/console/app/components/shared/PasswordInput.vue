@@ -1,34 +1,38 @@
 <script setup lang="ts">
-import { ref } from "vue";
 import { Eye, EyeOff } from "@lucide/vue";
 import { Input } from "#console/components/ui/input";
 
 /**
- * A password input with a show/hide toggle. Replaces the hand-rolled
- * Input + absolutely-positioned eye button that was duplicated per field.
+ * A password input with a show/hide toggle. `class` sizes the field's box;
+ * every other attribute (id, name, autocomplete, required, …) goes to the input
+ * itself, so a `<Label for>` and password managers find it.
  */
+defineOptions({ inheritAttrs: false });
+
 defineProps<{
-	/** Forwarded to the input so a `<Label for>` targets it, not the wrapper. */
-	id?: string;
-	placeholder?: string;
-	/** Forwarded to the input so password managers behave (e.g. `new-password`). */
-	autocomplete?: string;
+	/** Classes for the input, e.g. its height. */
+	inputClass?: string;
 }>();
 
 const { t } = useI18n();
 const model = defineModel<string>({ required: true });
 const visible = ref(false);
+
+const attrs = useAttrs();
+const inputAttrs = computed(() => {
+	const { class: _box, ...rest } = attrs;
+	return rest;
+});
 </script>
 
 <template>
-  <div class="relative max-w-md">
+  <div class="relative" :class="attrs.class">
     <Input
-      :id="id"
+      v-bind="inputAttrs"
       v-model="model"
       :type="visible ? 'text' : 'password'"
-      :placeholder="placeholder"
-      :autocomplete="autocomplete"
-      class="h-9 pr-10"
+      class="pr-10"
+      :class="inputClass"
     />
     <button
       type="button"
