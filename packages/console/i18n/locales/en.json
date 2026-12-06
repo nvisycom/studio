@@ -17,11 +17,6 @@
 			"observability": {
 				"analytics": "Analytics",
 				"logs": "Activity log"
-			},
-			"settings": {
-				"data": "Data",
-				"general": "General",
-				"notifications": "Notifications"
 			}
 		},
 		"category": {
@@ -34,8 +29,7 @@
 			"settings": "Settings",
 			"webhooks": "Webhooks",
 			"reviews": "Reviews",
-			"detections": "Detections",
-			"team": "Team"
+			"detections": "Detections"
 		}
 	},
 	"common": {
@@ -344,7 +338,8 @@
 			"reason": {
 				"approve": "Awaiting your approval",
 				"changes": "Changes requested"
-			}
+			},
+			"loadMoreFailed": "Couldn't load all of your sent-back reviews."
 		},
 		"recentDetections": {
 			"title": "Recent detections",
@@ -390,7 +385,8 @@
 			"cancelButton": "Cancel",
 			"submitButton": "Create workspace",
 			"submitLocalButton": "Create local workspace",
-			"typeLabel": "Workspace type"
+			"typeLabel": "Workspace type",
+			"defaultName": "Workspace"
 		}
 	},
 	"documents": {
@@ -903,10 +899,7 @@
 					"title": "Automation"
 				}
 			},
-			"notConfiguredHint": "This server has no app set up for this provider yet.",
-			"clearFilters": "Clear filters",
-			"noResults": "No integrations found",
-			"noResultsHint": "Try adjusting your search or filters"
+			"notConfiguredHint": "This server has no app set up for this provider yet."
 		},
 		"table": {
 			"headers": {
@@ -1214,9 +1207,7 @@
 		"backToApp": "Back to app",
 		"account": "Account",
 		"profile": "Profile",
-		"apiTokens": "API tokens",
-		"members": "Members",
-		"myReviews": "My reviews"
+		"apiTokens": "API tokens"
 	},
 	"health": {
 		"status": {
@@ -1432,8 +1423,7 @@
 				"anyJurisdiction": "Any jurisdiction",
 				"anyLanguage": "Any language",
 				"clearJurisdictions": "Clear jurisdictions",
-				"clearLanguages": "Clear languages",
-				"clear": "Clear {name}"
+				"clearLanguages": "Clear languages"
 			},
 			"item": "Detection",
 			"countOf": "{n} of {total}",
@@ -1644,33 +1634,9 @@
 				"values": "Enter at least one value.",
 				"entryLabel": "Pick a label for this entry.",
 				"noEntries": "Add at least one label.",
-				"hiddenScope": "A condition this editor can't show names a scope this policy no longer defines."
-			},
-			"backToPolicies": "Back to policies",
-			"labels": {
-				"add": "Add label",
-				"descriptionPlaceholder": "What this label means (optional)",
-				"hint": "Labels this policy recognizes.",
-				"label": "Custom labels",
-				"namePlaceholder": "LABEL_NAME",
-				"tagsPlaceholder": "Type a tag and press space"
-			},
-			"matchers": {
-				"add": "Add matcher",
-				"confidence": "Confidence",
-				"confidenceAuto": "auto",
-				"hint": "Your own recognizers for what the built-in ones miss, tagging each match with a label.",
-				"kind": {
-					"pattern": "Pattern",
-					"terms": "Terms"
-				},
-				"label": "Custom matchers",
-				"labelPlaceholder": "Label to apply",
-				"namePlaceholder": "internal_id",
-				"patternPlaceholder": "Regular expression, e.g. ACME-\\d{'{'}6{'}'}",
-				"termsPlaceholder": "Add a term and press Enter"
-			},
-			"noRulesHint": "Rules decide what happens to what's found, in order."
+				"hiddenScope": "A condition this editor can't show names a scope this policy no longer defines.",
+				"settings": "An action's settings are out of range."
+			}
 		},
 		"delete": {
 			"title": "Delete {name}?",
@@ -1686,8 +1652,7 @@
 			"deleted": "Policy deleted",
 			"deleteFailed": "Failed to delete policy",
 			"promoted": "Policy saved.",
-			"promoteFailed": "Couldn't save the policy.",
-			"loadFailed": "Failed to load policy"
+			"promoteFailed": "Couldn't save the policy."
 		},
 		"templates": {
 			"title": "Policy templates",
@@ -1835,9 +1800,7 @@
 		},
 		"empty": {
 			"title": "No analytics yet",
-			"upload": "Upload documents",
-			"description": "Upload a document and run a detection. Volume, error rate, and timing show up here.",
-			"studio": "Open studio"
+			"upload": "Upload documents"
 		},
 		"loadFailed": "Couldn't load activity for this range. Try again or pick another range."
 	},
@@ -1854,8 +1817,7 @@
 			"signIn": "Sign in",
 			"signUp": "Sign up",
 			"oidcFailed": "Couldn't sign in with that provider. Please try again.",
-			"desktopHandoffFailed": "Couldn't hand off your sign-in to the app. Please try again.",
-			"emailPlaceholder": "name{'@'}example.com"
+			"desktopHandoffFailed": "Couldn't hand off your sign-in to the app. Please try again."
 		},
 		"login": {
 			"title": "Sign in",
@@ -1870,8 +1832,7 @@
 				"heading": "Connect a server",
 				"subtitle": "Sign in to a Nvisy server to sync your work and collaborate. It's optional — the app works offline without one.",
 				"back": "Continue offline"
-			},
-			"forgotPassword": "Forgot password?"
+			}
 		},
 		"signup": {
 			"title": "Sign up",
@@ -1902,37 +1863,6 @@
 			"privacy": "Privacy",
 			"terms": "Terms",
 			"docs": "Docs"
-		},
-		"forgotPassword": {
-			"backToLogin": "Back to login",
-			"didntReceive": "Didn't receive the email?",
-			"heading": "Forgot password?",
-			"rememberPassword": "Remember your password?",
-			"submit": "Send reset link",
-			"submitting": "Sending…",
-			"subtitle": "Enter your email and we'll send you a reset link",
-			"successHeading": "Check your email",
-			"successSubtitlePrefix": "We sent a password reset link to",
-			"title": "Forgot password",
-			"tryAgain": "Try again"
-		},
-		"resetPassword": {
-			"confirmPassword": "Confirm password",
-			"confirmPasswordPlaceholder": "Confirm new password",
-			"continueToLogin": "Continue to login",
-			"heading": "Set new password",
-			"newPassword": "New password",
-			"newPasswordPlaceholder": "Enter new password",
-			"passwordHint": "Must be at least 8 characters",
-			"passwordTooShort": "Password must be at least 8 characters",
-			"passwordsDontMatch": "Passwords do not match",
-			"rememberPassword": "Remember your password?",
-			"submit": "Reset password",
-			"submitting": "Resetting…",
-			"subtitle": "Choose a strong password for your account",
-			"successHeading": "Password reset",
-			"successSubtitle": "Your password has been successfully updated",
-			"title": "Reset password"
 		}
 	},
 	"account": {
@@ -2324,8 +2254,7 @@
 				"deleteDescription": "This permanently removes the comment from the discussion."
 			},
 			"detection": "Detection",
-			"details": "Review details",
-			"loadFailed": "Couldn't load this review."
+			"details": "Review details"
 		},
 		"actions": {
 			"submit": "Submit for review",
@@ -2540,9 +2469,7 @@
 		"retry": "Try again",
 		"markReadFailed": "Couldn't mark the notification as read",
 		"loadMoreFailed": "Couldn't load older notifications",
-		"markAllReadFailed": "Couldn't mark the notifications as read",
-		"emptyDescription": "Reviews assigned to you, mentions, and finished detections show up here.",
-		"loadFailed": "Couldn't load your notifications"
+		"markAllReadFailed": "Couldn't mark the notifications as read"
 	},
 	"error": {
 		"notFound": {
@@ -2570,29 +2497,5 @@
 			"retry": "Try again",
 			"home": "Go home"
 		}
-	},
-	"billing": {
-		"badges": {
-			"alpha": "ALPHA",
-			"mostPopular": "Most popular"
-		},
-		"cta": {
-			"currentPlan": "Current plan"
-		},
-		"footer": {
-			"pricingLink": "View full pricing details",
-			"stripeNote": "All payments are securely processed through Stripe."
-		},
-		"headings": {
-			"addonsSubtitle": "Enhance your workspace with additional features",
-			"addonsTitle": "Add-ons",
-			"plansSubtitle": "Choose the plan that works best for your team",
-			"plansTitle": "Plans"
-		},
-		"price": {
-			"custom": "Custom pricing",
-			"perMonth": "/month"
-		},
-		"title": "Billing"
 	}
 }

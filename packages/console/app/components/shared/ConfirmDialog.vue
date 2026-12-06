@@ -20,13 +20,10 @@ withDefaults(
 		isLoading?: boolean;
 		/** Holds the confirm button back, e.g. until a typed name matches. */
 		confirmDisabled?: boolean;
-		/** Confirm button variant; destructive by default. */
-		variant?: "destructive" | "default";
 	}>(),
 	{
 		isLoading: false,
 		confirmDisabled: false,
-		variant: "destructive",
 	},
 );
 
@@ -54,7 +51,7 @@ const emit = defineEmits<{ confirm: [] }>();
         </Button>
         <Button
           size="sm"
-          :variant="variant"
+          variant="destructive"
           :disabled="isLoading || confirmDisabled"
           @click="emit('confirm')"
         >

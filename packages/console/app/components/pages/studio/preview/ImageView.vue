@@ -50,6 +50,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { labelName } = useLabels();
 
 // The positioned image box element (image + overlays), for pointer→coordinate math
 // and scrolling a focused entity into view.
@@ -313,7 +314,7 @@ function cancelAdd() {
             :style="boxStyle(entity.box.minX, entity.box.minY, entity.box.maxX, entity.box.maxY)"
             @click="emit('focus-entity', entity.id)"
           >
-            <span class="studio-image-box__label">{{ entity.label }}</span>
+            <span class="studio-image-box__label">{{ labelName(entity.label) }}</span>
           </button>
         </div>
 

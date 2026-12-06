@@ -8,30 +8,21 @@ import {
 } from "#console/components/pages/settings";
 import { Input } from "#console/components/ui/input";
 import { Label } from "#console/components/ui/label";
-import { AvatarUploadCard } from "#console/components/avatar";
-import { PasswordInput } from "#console/components/shared";
-import { personLabel } from "#console/utils/naming";
+import { AvatarUpload } from "#console/components/avatar";
+import { PasswordInput, LoadingState } from "#console/components/shared";
+import { personLabel, USERNAME_PATTERN } from "#console/utils/naming";
 import SignInMethodsCard from "#console/components/pages/account/SignInMethodsCard.vue";
 import type { IdentityProvider } from "@nvisy/sdk/datatypes";
 import { toast } from "vue-sonner";
-
-useHead({ title: "Account" });
 
 definePageMeta({
 	pageCategory: "header.category.settings",
 });
 
 const { t } = useI18n();
+useHead({ title: () => t("sidebar.account") });
 
-// Account pages are entirely server/account-backed. In local-first mode
-// (desktop, no account) their entry points are already hidden, but the route is
-// still reachable directly, so redirect out to the app. Reactive and
-// immediate — inert on web (isDesktop is false there).
-const { isDesktop } = usePlatform();
-const { isAuthenticated } = useAuth();
-watchEffect(() => {
-	if (isDesktop.value && !isAuthenticated.value) navigateTo("/");
-});
+useAccountPage();
 
 const {
 	account,
@@ -64,9 +55,6 @@ const {
 	unlinkAsync,
 	handleReturn,
 } = useAccountIdentities();
-
-// Username: lowercase alphanumeric with single internal dashes (matches signup).
-const USERNAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 // Avatar placeholder must match the sidebar (NavUser) exactly — same person
 // fallback (display name → username → email) so both show identical initials
@@ -226,9 +214,7 @@ async function uploadAvatar(file: File) {
 		await uploadAvatarAsync(file);
 		toast.success(t("account.avatar.uploaded"));
 	} catch (error) {
-		toast.error(t("account.avatar.uploadFailed"), {
-			description: error instanceof Error ? error.message : undefined,
-		});
+		toastError("account.avatar.uploadFailed", error);
 	} finally {
 		URL.revokeObjectURL(previewUrl.value);
 		previewUrl.value = "";
@@ -240,9 +226,7 @@ async function removeAvatar() {
 		await deleteAvatarAsync();
 		toast.success(t("account.avatar.removed"));
 	} catch (error) {
-		toast.error(t("account.avatar.removeFailed"), {
-			description: error instanceof Error ? error.message : undefined,
-		});
+		toastError("account.avatar.removeFailed", error);
 	}
 }
 
@@ -319,15 +303,12 @@ async function savePassword() {
     :description="t('account.pageDescription')"
   >
     <div>
-
       <!-- Loading State -->
-      <div v-if="isPending" class="flex items-center justify-center py-12">
-        <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-      </div>
+      <LoadingState v-if="isPending" />
 
       <div v-else class="flex flex-col gap-9">
         <!-- Avatar Card -->
-        <AvatarUploadCard
+        <AvatarUpload
           :name="avatarLabel"
           :src="displayImage"
           :label="t('account.avatar.label')"
@@ -448,6 +429,7 @@ async function savePassword() {
                     {{ t("account.password.currentLabel") }}
                   </Label>
                   <PasswordInput
+                    class="max-w-md"
                     id="currentPassword"
                     v-model="currentPassword"
                     :placeholder="t('account.password.currentPlaceholder')"
@@ -460,6 +442,7 @@ async function savePassword() {
                     {{ t("account.password.newLabel") }}
                   </Label>
                   <PasswordInput
+                    class="max-w-md"
                     id="newPassword"
                     v-model="newPassword"
                     :placeholder="t('account.password.newPlaceholder')"
@@ -475,6 +458,7 @@ async function savePassword() {
                     {{ t("account.password.confirmLabel") }}
                   </Label>
                   <PasswordInput
+                    class="max-w-md"
                     id="confirmPassword"
                     v-model="confirmPassword"
                     :placeholder="t('account.password.confirmPlaceholder')"
@@ -491,6 +475,7 @@ async function savePassword() {
                     {{ t("account.password.newLabel") }}
                   </Label>
                   <PasswordInput
+                    class="max-w-md"
                     id="newPassword"
                     v-model="newPassword"
                     :placeholder="t('account.password.newPlaceholder')"
@@ -506,6 +491,7 @@ async function savePassword() {
                     {{ t("account.password.confirmLabel") }}
                   </Label>
                   <PasswordInput
+                    class="max-w-md"
                     id="confirmPassword"
                     v-model="confirmPassword"
                     :placeholder="t('account.password.confirmPlaceholder')"

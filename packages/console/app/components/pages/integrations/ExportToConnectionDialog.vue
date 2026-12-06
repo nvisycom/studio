@@ -46,14 +46,23 @@ const targets = computed(() =>
 	),
 );
 
-const selectedId = ref<string | null>(null);
-
-// Default to the first target and clear the selection each time the dialog opens.
+// While open with nothing picked, the first target is picked once there is one;
+// after that only a click changes the pick, so a target that goes away
+// (removed, paused) leaves nothing picked rather than sending the export
+// somewhere else. Closing forgets the pick.
+const picked = ref<string | null>(null);
+watchEffect(() => {
+	if (props.open && picked.value === null && targets.value[0])
+		picked.value = targets.value[0].id;
+});
 watch(
 	() => props.open,
 	(isOpen) => {
-		if (isOpen) selectedId.value = targets.value[0]?.id ?? null;
+		if (!isOpen) picked.value = null;
 	},
+);
+const selectedId = computed(() =>
+	targets.value.some((c) => c.id === picked.value) ? picked.value : null,
 );
 
 function handleOpenChange(open: boolean) {
@@ -93,7 +102,7 @@ function submit() {
           :connection="c"
           :selected="selectedId === c.id"
           :aria-pressed="selectedId === c.id"
-          @click="selectedId = c.id"
+          @click="picked = c.id"
         >
           <Check
             v-if="selectedId === c.id"

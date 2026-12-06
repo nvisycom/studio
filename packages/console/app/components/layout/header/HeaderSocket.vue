@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * Renders its content into the app header's middle zone. A page uses this to own
- * its own header row (tabs, controls, actions) instead of the header hardcoding
- * per-route branches — the content lives in the page, next to the state it uses.
+ * Renders its content into the app header's middle zone, so a page owns its
+ * header row (tabs, controls, actions) next to the state it uses.
  *
  * `<HeaderSocket>…</HeaderSocket>` teleports into `#header-socket` (rendered by
  * AppHeader). `defer` waits for the target to exist on the client; the socket is

@@ -1,32 +1,14 @@
 <script setup lang="ts">
-import {
-	Check,
-	ClipboardCheck,
-	Clock,
-	EyeOff,
-	FileText,
-	Link2,
-	Loader2,
-	Mail,
-	MessageSquareWarning,
-	ScanSearch,
-	Settings2,
-	ShieldCheck,
-	Users,
-	Webhook as WebhookIcon,
-	X,
-} from "@lucide/vue";
-import type { DetectionStatus, WorkspaceReview } from "@nvisy/sdk/datatypes";
+import type { DetectionStatus } from "@nvisy/sdk/datatypes";
 import type { Component } from "vue";
+import { Check, Clock, Loader2, X } from "@lucide/vue";
 import { EntityAvatar } from "#console/components/avatar";
-import MetricBlock from "#console/components/pages/analytics/MetricBlock.vue";
-import { ActivityIcon } from "#console/components/shared";
-import { Skeleton } from "#console/components/ui/skeleton";
-import { activityContent } from "#console/utils/activities";
-import { relativeDelta } from "#console/utils/analytics";
 import { getFileIcon, getFileIconForExtension } from "#console/utils/file";
 import { personLabel } from "#console/utils/naming";
+import OverviewActivity from "./OverviewActivity.vue";
+import OverviewAttention from "./OverviewAttention.vue";
 import OverviewList from "./OverviewList.vue";
+import OverviewMetrics from "./OverviewMetrics.vue";
 
 /**
  * The workspace home: what needs you, then what happened. A metric strip of
@@ -34,132 +16,20 @@ import OverviewList from "./OverviewList.vue";
  * you, recent detections and documents, and the activity feed.
  *
  * A local (folder) workspace has no server analytics, reviews, or activity, so
- * it shows only its detections and documents.
+ * those sections aren't mounted and it shows only its detections and
+ * documents.
  */
 const { t } = useI18n();
 const { wLink } = useWorkspaceLink();
 const { relativeTime } = useRelativeTime();
 const { resolveAvatarUrl } = useAvatarUrl();
 const { currentWorkspaceIsLocal: isLocal } = useWorkspaces();
-const { accountId } = useAccount();
 
-const { analytics, isLoading: isLoadingAnalytics } = useAnalytics();
-const trend = useDetectionTrend("30d");
 const { documents, isLoading: isLoadingDocuments } = useDocuments({
 	pageSize: 5,
 });
 const { detections, isLoading: isLoadingDetections } = useDetections();
-const { activities, isLoading: isLoadingActivities } = useActivities({
-	pageSize: 8,
-});
 
-// ── Needs your attention ────────────────────────────────────────────────────
-// Reviews that wait on your approval (the server filters them, and counts
-// them for the headline), and your own reviews a reviewer sent back with
-// changes requested.
-const {
-	reviews: awaitingApproval,
-	total: awaitingApprovalTotal,
-	isLoading: isLoadingAssigned,
-} = useReviews(
-	computed(() =>
-		accountId.value
-			? { awaitingApprovalBy: accountId.value, limit: 50, includeCount: true }
-			: undefined,
-	),
-);
-const {
-	reviews: authored,
-	isLoading: isLoadingAuthored,
-	hasMore: authoredHasMore,
-	loadMore: loadMoreAuthored,
-	isLoadingMore: isLoadingMoreAuthored,
-} = useReviews(
-	computed(() =>
-		accountId.value
-			? {
-					author: accountId.value,
-					reviewStatus: "changes_requested",
-					limit: 50,
-				}
-			: undefined,
-	),
-);
-
-// Read every page of your sent-back reviews, so the list covers all of them.
-watchEffect(() => {
-	if (authoredHasMore.value && !isLoadingMoreAuthored.value) loadMoreAuthored();
-});
-
-// Pending until both lists are fully read the first time; later background
-// refetches keep showing the last result instead of flashing the skeleton.
-const attentionBusy = computed(
-	() =>
-		!accountId.value ||
-		isLoadingAssigned.value ||
-		isLoadingAuthored.value ||
-		authoredHasMore.value,
-);
-const attentionSettled = ref(false);
-watch(
-	attentionBusy,
-	(busy) => {
-		if (!busy) attentionSettled.value = true;
-	},
-	{ immediate: true },
-);
-const isLoadingAttention = computed(
-	() => attentionBusy.value && !attentionSettled.value,
-);
-
-type AttentionReason = "approve" | "changes";
-interface AttentionItem {
-	review: WorkspaceReview;
-	reason: AttentionReason;
-}
-
-const attention = computed<AttentionItem[]>(() => {
-	const me = accountId.value;
-	if (!me) return [];
-	const items: AttentionItem[] = [
-		...awaitingApproval.value.map((review) => ({
-			review,
-			reason: "approve" as const,
-		})),
-		...authored.value
-			.filter(
-				(r) => r.reviewStatus === "changes_requested" && r.author.id === me,
-			)
-			.map((review) => ({ review, reason: "changes" as const })),
-	];
-	return items
-		.sort((a, b) => b.review.updatedAt.localeCompare(a.review.updatedAt))
-		.slice(0, 6);
-});
-
-const ATTENTION_ICON: Record<AttentionReason, Component> = {
-	approve: ClipboardCheck,
-	changes: MessageSquareWarning,
-};
-
-// ── Metric strip ────────────────────────────────────────────────────────────
-// Without a snapshot (the request failed) the numbers are unknown, not zero.
-const originalDocuments = computed(() =>
-	analytics.value
-		? (
-				analytics.value.storage.byKind.find((k) => k.kind === "original")
-					?.fileCount ?? 0
-			).toLocaleString()
-		: "—",
-);
-
-const isLoadingMetrics = computed(
-	() =>
-		(isLoadingAnalytics.value && !analytics.value) ||
-		(!trend.hasData.value && !trend.error.value),
-);
-
-// ── Recent detections, documents, activity ──────────────────────────────────
 const recentDetections = computed(() =>
 	[...(detections.value ?? [])]
 		.sort((a, b) => b.startedAt.localeCompare(a.startedAt))
@@ -178,135 +48,17 @@ const DETECTION_STATUS_ICON: Record<
 	complete: { icon: Check, class: "text-foreground" },
 	failed: { icon: X, class: "text-destructive" },
 };
-
-const ACTIVITY_ICON: Record<string, Component> = {
-	workspace: Settings2,
-	member: Users,
-	invite: Mail,
-	connection: Link2,
-	webhook: WebhookIcon,
-	file: FileText,
-	detection: ScanSearch,
-	redaction: EyeOff,
-	policy: ShieldCheck,
-	provider: Settings2,
-	review: ClipboardCheck,
-};
-
-// Activities whose payload didn't decode carry no localizable copy, so they're
-// dropped; a few extra are fetched so the list still fills.
-const recentActivities = computed(() =>
-	(activities.value ?? [])
-		.flatMap((activity) => {
-			if (!activity.payload) return [];
-			const c = activityContent(activity.payload);
-			return [
-				{
-					id: activity.id,
-					icon: ACTIVITY_ICON[c.category] ?? Settings2,
-					action: c.action,
-					text: t(c.messageKey, c.params),
-					performedBy: activity.performedBy,
-					createdAt: activity.createdAt,
-				},
-			];
-		})
-		.slice(0, 6),
-);
 </script>
 
 <template>
   <div class="flex w-full flex-1 flex-col">
     <!-- Headline numbers as one strip; each opens the list behind it. -->
-    <div
-      v-if="!isLocal"
-      class="grid grid-cols-2 border-b border-border/60 lg:grid-cols-4 [&>*]:border-border/60 [&>*:not(:last-child)]:border-r"
-    >
-      <template v-if="isLoadingMetrics">
-        <div v-for="i in 4" :key="i" class="px-5 py-4">
-          <Skeleton class="h-[60px]" />
-        </div>
-      </template>
-      <template v-else>
-        <MetricBlock
-          :label="t('overview.metrics.detections')"
-          :value="
-            trend.hasData.value
-              ? trend.current.value.detections.toLocaleString()
-              : '—'
-          "
-          :delta="
-            relativeDelta(
-              trend.current.value.detections,
-              trend.previous.value.detections,
-              null,
-            )
-          "
-          :spark="trend.buckets.value.map((b) => b.detections)"
-          :to="wLink('/analytics')"
-        />
-        <MetricBlock
-          :label="t('overview.metrics.awaitingReview')"
-          :value="(awaitingApprovalTotal ?? awaitingApproval.length).toLocaleString()"
-          :sub="t('overview.metrics.awaitingReviewSub')"
-          :to="wLink('/reviews')"
-        />
-        <MetricBlock
-          :label="t('overview.metrics.documents')"
-          :value="originalDocuments"
-          :to="wLink('/documents')"
-        />
-        <MetricBlock
-          :label="t('overview.metrics.storage')"
-          :value="analytics ? formatFileSize(analytics.storage.totalBytes) : '—'"
-          :sub="
-            analytics
-              ? t('overview.metrics.files', {
-                  count: analytics.storage.fileCount,
-                })
-              : undefined
-          "
-          :to="wLink('/analytics')"
-        />
-      </template>
-    </div>
+    <OverviewMetrics v-if="!isLocal" />
 
     <div class="flex flex-1 flex-col lg:flex-row">
       <div class="flex min-w-0 flex-1 flex-col">
         <!-- Reviews waiting on you. -->
-        <OverviewList
-          v-if="!isLocal"
-          :title="t('overview.attention.title')"
-          :count="attention.length"
-          :view-all-to="wLink('/reviews')"
-          :is-empty="!attention.length"
-          :is-loading="isLoadingAttention"
-          :empty-text="t('overview.attention.empty')"
-        >
-          <li v-for="item in attention" :key="item.review.id">
-            <NuxtLink
-              :to="wLink(`/reviews/${item.review.id}`)"
-              class="flex h-10 items-center gap-3 px-4 hover:bg-muted/50"
-            >
-              <component
-                :is="ATTENTION_ICON[item.reason]"
-                :size="16"
-                class="shrink-0 text-muted-foreground"
-              />
-              <span class="min-w-0 flex-1 truncate text-foreground">
-                {{ item.review.displayName }}
-              </span>
-              <span class="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-                {{ t(`overview.attention.reason.${item.reason}`) }}
-              </span>
-              <span
-                class="w-16 shrink-0 text-right text-xs text-muted-foreground"
-              >
-                {{ relativeTime(item.review.updatedAt) }}
-              </span>
-            </NuxtLink>
-          </li>
-        </OverviewList>
+        <OverviewAttention v-if="!isLocal" />
 
         <OverviewList
           :title="t('overview.recentDetections.title')"
@@ -404,32 +156,10 @@ const recentActivities = computed(() =>
       </div>
 
       <!-- What happened in the workspace, in a panel beside the lists. -->
-      <OverviewList
+      <OverviewActivity
         v-if="!isLocal"
         class="shrink-0 border-border/60 lg:w-80 lg:border-l"
-        :title="t('overview.activity.title')"
-        :view-all-to="wLink('/analytics/logs')"
-        :is-empty="!recentActivities.length"
-        :is-loading="isLoadingActivities && !activities?.length"
-        :empty-text="t('overview.activity.empty')"
-      >
-        <li
-          v-for="activity in recentActivities"
-          :key="activity.id"
-          class="flex gap-3 px-4 py-2.5"
-        >
-          <ActivityIcon :icon="activity.icon" :action="activity.action" />
-          <div class="min-w-0 flex-1">
-            <p class="line-clamp-2 text-foreground">
-              {{ activity.text }}
-            </p>
-            <p class="mt-0.5 truncate text-xs text-muted-foreground">
-              {{ personLabel(activity.performedBy) }} ·
-              {{ relativeTime(activity.createdAt) }}
-            </p>
-          </div>
-        </li>
-      </OverviewList>
+      />
     </div>
   </div>
 </template>

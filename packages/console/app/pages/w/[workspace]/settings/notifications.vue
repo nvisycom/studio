@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LoadingState } from "#console/components/shared";
 import type { NotificationEvent } from "@nvisy/sdk/datatypes";
 import { Loader2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
@@ -10,8 +11,6 @@ import {
 } from "#console/components/pages/settings";
 import { Switch } from "#console/components/ui/switch";
 import { Checkbox } from "#console/components/ui/checkbox";
-
-useHead({ title: "Notifications" });
 
 // Native desktop notifications: a device-scoped channel, desktop-only. The Tauri
 // store access is behind useNativeNotifications, so this page imports no Tauri.
@@ -57,6 +56,7 @@ definePageMeta({
 });
 
 const { t } = useI18n();
+useHead({ title: () => t("settings.pages.notifications") });
 const { currentWorkspaceIsLocal: localWorkspace } = useWorkspaces();
 // The in-app channel's name: desktop notifications locally, the inbox on web.
 const appChannelLabel = computed(() =>
@@ -278,10 +278,9 @@ async function saveEventSettings() {
 
 <template>
   <SettingsPage
-    :title="t('header.tabs.settings.notifications')"
+    :title="t('settings.pages.notifications')"
     :description="t('settings.notifications.pageDescription')"
   >
-
     <div class="flex flex-col gap-9">
       <!-- Native desktop notifications: a device-scoped channel that needs no
            server, so it sits outside the server-settings gate below and works
@@ -304,9 +303,7 @@ async function saveEventSettings() {
         </SettingsRow>
       </SettingsSection>
 
-      <div v-if="isPending" class="flex items-center justify-center py-12">
-        <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-      </div>
+      <LoadingState v-if="isPending" />
 
       <template v-else-if="settings">
         <!-- Channels (server-backed: web + email), hidden for a local

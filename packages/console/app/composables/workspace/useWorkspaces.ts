@@ -131,8 +131,10 @@ export function useWorkspaces() {
 				updates,
 			);
 		},
-		onSuccess() {
-			workspacesQuery.refetch();
+		// Resolve once the list holds the saved settings, so a save that follows
+		// (another settings section) starts from them, not the old ones.
+		async onSuccess() {
+			await workspacesQuery.refetch();
 		},
 	});
 

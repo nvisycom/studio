@@ -63,9 +63,15 @@ let repaintHandle: ReturnType<typeof setTimeout> | null = null;
 const CHIP_CLASS = "overlay-chip";
 /** The class on our overlay container, so a repaint can clear the prior pass. */
 const LAYER_CLASS = "studio-pdf-highlights";
+// Which render is current. Every way a render goes stale (another file, none,
+// unmounting) passes through teardown, which ends it, so its late steps and
+// callbacks (a load that fails after the same document was opened again) are
+// ignored.
+let generation = 0;
 
 async function render(url: string, target: HTMLElement) {
 	teardown();
+	const run = generation;
 	emit("phase", { status: "downloading" });
 	try {
 		// Dynamic import: SuperDoc + pdf.js are large, so they only load when a PDF
@@ -82,7 +88,7 @@ async function render(url: string, target: HTMLElement) {
 			import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
 			import("superdoc/style.css"),
 		]);
-		if (props.contentUrl !== url || container.value !== target) return;
+		if (run !== generation) return;
 
 		pdfLib.GlobalWorkerOptions.workerSrc = workerSrc;
 
@@ -90,10 +96,20 @@ async function render(url: string, target: HTMLElement) {
 		// name/extension and MIME type to recognize a PDF and route it to the PDF
 		// viewer, so a bare Blob from a blob: URL (no name) is not enough.
 		const bytes = await (await fetch(url)).arrayBuffer();
-		if (props.contentUrl !== url || container.value !== target) return;
+		if (run !== generation) return;
 		const file = new File([bytes], "document.pdf", { type: "application/pdf" });
 		// Bytes in hand; SuperDoc now lays the document out (the slow phase).
 		emit("phase", { status: "rendering" });
+
+		// A load or parse failure ends the loader with the reason, for whichever
+		// path reports it first.
+		const fail = (error: unknown) => {
+			if (run !== generation) return;
+			emit("phase", {
+				status: "error",
+				message: getErrorMessage(error, t("studio.preview.pdfFailed")),
+			});
+		};
 
 		target.replaceChildren();
 		target.id =
@@ -114,8 +130,14 @@ async function render(url: string, target: HTMLElement) {
 				pdf: {
 					pdfLib: {
 						...pdfLib,
-						// SuperDoc passes a data URL; PDF.js 6 requires an options object.
-						getDocument: (url: string) => pdfLib.getDocument({ url }),
+						// SuperDoc hands over the file's bytes, which PDF.js takes as
+						// `data` in its options object. SuperDoc only logs a document
+						// that fails to load, so the failure is reported from here.
+						getDocument: (source: ArrayBuffer | Uint8Array) => {
+							const task = pdfLib.getDocument({ data: source });
+							task.promise.catch(fail);
+							return task;
+						},
 					},
 					setWorker: false,
 					textLayer: true,
@@ -129,17 +151,11 @@ async function render(url: string, target: HTMLElement) {
 			// signals completion through `pdf:document-ready` instead — that's what
 			// drops the host's loader.
 			onPdfDocumentReady: () => {
+				if (run !== generation) return;
 				emit("phase", { status: "ready" });
 				scheduleRepaint();
 			},
-			// Surface a load/parse failure so the loader doesn't hang forever.
-			onException: (error: unknown) => {
-				if (props.contentUrl !== url) return;
-				emit("phase", {
-					status: "error",
-					message: getErrorMessage(error, t("studio.preview.pdfFailed")),
-				});
-			},
+			onException: fail,
 		}) as { destroy?: () => void };
 
 		// Pages render lazily and re-render on zoom; watch the viewer subtree and
@@ -161,7 +177,7 @@ async function render(url: string, target: HTMLElement) {
 		});
 		observer.observe(target, { childList: true, subtree: true });
 	} catch (error) {
-		if (props.contentUrl === url) {
+		if (run === generation) {
 			teardown();
 			// Release the host's loader even on failure, so it doesn't hang.
 			emit("phase", {
@@ -267,6 +283,7 @@ function highlightBox(
 }
 
 function teardown() {
+	generation++;
 	if (repaintHandle) {
 		clearTimeout(repaintHandle);
 		repaintHandle = null;

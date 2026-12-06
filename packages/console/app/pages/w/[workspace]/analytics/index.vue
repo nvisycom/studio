@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { AlertTriangle, BarChart3, ScanSearch, Upload } from "@lucide/vue";
+import { AlertTriangle, BarChart3, Upload } from "@lucide/vue";
 import type { BreakdownRow } from "#console/components/pages/analytics/AnalyticsBreakdown.vue";
 import AnalyticsBreakdown from "#console/components/pages/analytics/AnalyticsBreakdown.vue";
 import MetricBlock from "#console/components/pages/analytics/MetricBlock.vue";
+import MetricStrip from "#console/components/pages/analytics/MetricStrip.vue";
 import TrendChart from "#console/components/pages/analytics/TrendChartLazy.vue";
 import { EmptyState, SectionHeader } from "#console/components/shared";
 import { Button } from "#console/components/ui/button";
@@ -222,141 +223,121 @@ const isLoadingFirst = computed(
 
 <template>
   <div class="flex flex-1 flex-col">
-    <div class="flex w-full flex-1 flex-col">
-      <!-- The section's tabs, and the range on the right: it drives the
-           metrics and the chart; breakdowns are all time. Nothing to range
-           over while the workspace is empty. -->
-      <HeaderSocket>
-        <SectionTabs :tabs="sectionTabs.observability.value">
-          <template v-if="!isEmpty" #actions>
-            <HeaderTabs
-              v-model="range"
-              :label="t('analytics.range.label')"
-              :tabs="ANALYTICS_RANGES.map((r) => ({ value: r, label: t(`analytics.range.short.${r}`) }))"
-            />
-          </template>
-        </SectionTabs>
-      </HeaderSocket>
+    <!-- The section's tabs, and the range on the right: it drives the
+         metrics and the chart; breakdowns are all time. Nothing to range
+         over while the workspace is empty. -->
+    <HeaderSocket>
+      <SectionTabs :tabs="sectionTabs.observability.value">
+        <template v-if="!isEmpty" #actions>
+          <HeaderTabs
+            v-model="range"
+            :label="t('analytics.range.label')"
+            :tabs="ANALYTICS_RANGES.map((r) => ({ value: r, label: t(`analytics.range.short.${r}`) }))"
+          />
+        </template>
+      </SectionTabs>
+    </HeaderSocket>
 
-      <!-- Unframed, like the tables' empty states across the app. -->
-      <EmptyState
-        v-if="isEmpty"
-        :icon="BarChart3"
-        :title="t('analytics.empty.title')"
-        :description="t('analytics.empty.description')"
+    <!-- Unframed, like the tables' empty states across the app. -->
+    <EmptyState
+      v-if="isEmpty"
+      :icon="BarChart3"
+      :title="t('analytics.empty.title')"
+    >
+      <Button as-child size="sm">
+        <NuxtLink :to="wLink('/documents')">
+          <Upload :size="14" />
+          {{ t("analytics.empty.upload") }}
+        </NuxtLink>
+      </Button>
+    </EmptyState>
+
+    <template v-else>
+      <div
+        v-if="trend.error.value && !trend.hasData.value"
+        role="alert"
+        class="m-4 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
       >
-        <div class="flex flex-wrap justify-center gap-2">
-          <Button as-child size="sm">
-            <NuxtLink :to="wLink('/documents')">
-              <Upload :size="14" />
-              {{ t("analytics.empty.upload") }}
-            </NuxtLink>
-          </Button>
-          <Button as-child size="sm" variant="outline">
-            <NuxtLink :to="wLink('/studio')">
-              <ScanSearch :size="14" />
-              {{ t("analytics.empty.studio") }}
-            </NuxtLink>
-          </Button>
-        </div>
-      </EmptyState>
+        <AlertTriangle :size="16" class="shrink-0" />
+        {{ t("analytics.loadFailed") }}
+      </div>
 
       <template v-else>
-        <div
-          v-if="trend.error.value && !trend.hasData.value"
-          role="alert"
-          class="m-4 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-        >
-          <AlertTriangle :size="16" class="shrink-0" />
-          {{ t("analytics.loadFailed") }}
-        </div>
+        <!-- Metrics as one strip: pick one to chart it. -->
+        <MetricStrip :loading="isLoadingFirst">
+          <MetricBlock
+            v-for="m in metrics"
+            :key="m.key"
+            :label="measureLabel(m.key)"
+            :value="m.value"
+            :delta="m.delta"
+            :spark="m.spark"
+            :sub="m.sub"
+            :active="measure === m.key"
+            selectable
+            @select="measure = m.key"
+          />
+          <MetricBlock
+            :label="t('analytics.metrics.storage')"
+            :value="formatFileSize(analytics?.storage.totalBytes ?? 0)"
+            :sub="
+              t('analytics.metrics.files', {
+                count: analytics?.storage.fileCount ?? 0,
+              })
+            "
+            :to="wLink('/documents')"
+          />
+        </MetricStrip>
 
-        <template v-else>
-          <!-- Metrics as one strip: pick one to chart it. -->
-          <div
-            class="grid grid-cols-2 border-b border-border/60 lg:grid-cols-4 [&>*]:border-border/60 [&>*:not(:last-child)]:border-r"
-          >
-            <template v-if="isLoadingFirst">
-              <div v-for="i in 4" :key="i" class="px-5 py-4">
-                <Skeleton class="h-[60px]" />
-              </div>
-            </template>
-            <template v-else>
-              <MetricBlock
-                v-for="m in metrics"
-                :key="m.key"
-                :label="measureLabel(m.key)"
-                :value="m.value"
-                :delta="m.delta"
-                :spark="m.spark"
-                :sub="m.sub"
-                :active="measure === m.key"
-                selectable
-                @select="measure = m.key"
-              />
-              <MetricBlock
-                :label="t('analytics.metrics.storage')"
-                :value="formatFileSize(analytics?.storage.totalBytes ?? 0)"
-                :sub="
-                  t('analytics.metrics.files', {
-                    count: analytics?.storage.fileCount ?? 0,
-                  })
-                "
-                :to="wLink('/documents')"
-              />
-            </template>
-          </div>
-
-          <!-- The selected measure over the range. -->
-          <section class="border-b border-border/60">
-            <SectionHeader :title="measureLabel(measure)">
-              <span class="truncate text-xs text-muted-foreground">
-                {{
-                  t("analytics.range.comparison", {
-                    range: t(`analytics.range.${range}`),
-                  })
-                }}
-                ·
-                {{ t(`analytics.chart.per.${trend.bucket.value}`) }}
-              </span>
-            </SectionHeader>
-            <div class="px-4 pt-4 pb-3">
-              <Skeleton v-if="isLoadingFirst" class="h-[240px] w-full" />
-              <div
-                v-else-if="!chartHasData"
-                class="flex h-[240px] items-center justify-center text-sm text-muted-foreground"
-              >
-                {{ t("analytics.chart.empty") }}
-              </div>
-              <TrendChart
-                v-else
-                :points="chartPoints"
-                :kind="MEASURES[measure].kind"
-                :label="measureLabel(measure)"
-                :format="MEASURES[measure].format"
-                :tick-label="tickLabel"
-                :bucket-label="bucketLabel"
-              />
+        <!-- The selected measure over the range. -->
+        <section class="border-b border-border/60">
+          <SectionHeader :title="measureLabel(measure)">
+            <span class="truncate text-xs text-muted-foreground">
+              {{
+                t("analytics.range.comparison", {
+                  range: t(`analytics.range.${range}`),
+                })
+              }}
+              ·
+              {{ t(`analytics.chart.per.${trend.bucket.value}`) }}
+            </span>
+          </SectionHeader>
+          <div class="px-4 pt-4 pb-3">
+            <Skeleton v-if="isLoadingFirst" class="h-[240px] w-full" />
+            <div
+              v-else-if="!chartHasData"
+              class="flex h-[240px] items-center justify-center text-sm text-muted-foreground"
+            >
+              {{ t("analytics.chart.empty") }}
             </div>
-          </section>
+            <TrendChart
+              v-else
+              :points="chartPoints"
+              :kind="MEASURES[measure].kind"
+              :label="measureLabel(measure)"
+              :format="MEASURES[measure].format"
+              :tick-label="tickLabel"
+              :bucket-label="bucketLabel"
+            />
+          </div>
+        </section>
 
-        </template>
-
-        <div class="grid md:grid-cols-2 md:[&>*:first-child]:border-r md:[&>*:first-child]:border-border/60">
-          <AnalyticsBreakdown
-            :title="t('analytics.breakdowns.detectionsByStatus')"
-            :caption="t('analytics.breakdowns.allTime')"
-            :rows="detectionsByStatus"
-            :empty-text="t('analytics.breakdowns.noDetections')"
-          />
-          <AnalyticsBreakdown
-            :title="t('analytics.breakdowns.storageByKind')"
-            :caption="t('analytics.breakdowns.allTime')"
-            :rows="storageByKind"
-            :empty-text="t('analytics.breakdowns.noStorage')"
-          />
-        </div>
       </template>
-    </div>
+
+      <div class="grid md:grid-cols-2 md:[&>*:first-child]:border-r md:[&>*:first-child]:border-border/60">
+        <AnalyticsBreakdown
+          :title="t('analytics.breakdowns.detectionsByStatus')"
+          :caption="t('analytics.breakdowns.allTime')"
+          :rows="detectionsByStatus"
+          :empty-text="t('analytics.breakdowns.noDetections')"
+        />
+        <AnalyticsBreakdown
+          :title="t('analytics.breakdowns.storageByKind')"
+          :caption="t('analytics.breakdowns.allTime')"
+          :rows="storageByKind"
+          :empty-text="t('analytics.breakdowns.noStorage')"
+        />
+      </div>
+    </template>
   </div>
 </template>
