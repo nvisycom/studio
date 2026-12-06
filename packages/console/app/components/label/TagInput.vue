@@ -13,7 +13,11 @@ defineOptions({ inheritAttrs: false });
 
 const model = defineModel<string>({ default: "" });
 
-withDefaults(defineProps<{ placeholder?: string }>(), {});
+defineProps<{
+	placeholder?: string;
+	/** Shows the tags only, with no way to change them. */
+	readonly?: boolean;
+}>();
 
 // The chips, derived from the comma-separated model.
 const tags = computed(() =>
@@ -68,6 +72,7 @@ function onKeydown(event: KeyboardEvent) {
     >
       {{ tag }}
       <button
+        v-if="!readonly"
         type="button"
         class="rounded-sm text-muted-foreground transition-colors hover:text-foreground"
         :aria-label="t('common.tagInput.remove', { tag })"
@@ -78,6 +83,7 @@ function onKeydown(event: KeyboardEvent) {
       </button>
     </span>
     <input
+      v-if="!readonly"
       v-model="draft"
       v-bind="$attrs"
       type="text"

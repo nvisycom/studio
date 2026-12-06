@@ -5,24 +5,27 @@ import type {
 	Modality,
 	TextRedactionKind,
 	TabularRedactionKind,
-	TabularDropKind,
-	ImageRedactionKind,
-	AudioRedactionKind,
 	HashAlgorithm,
 } from "#console/utils/policies";
 import {
+	ADVANCED_TEXT_REDACTION_KINDS,
+	AUDIO_REDACTION_KINDS,
+	COMMON_TEXT_REDACTION_KINDS,
 	DEFAULT_TEXT_TEMPLATE,
+	IMAGE_REDACTION_KINDS,
 	MODALITIES,
 	TABULAR_DROP_KINDS,
 	isTabularDropKind,
 } from "#console/utils/policies";
-import { ChevronRight, X } from "@lucide/vue";
+import { X } from "@lucide/vue";
 import { Input } from "#console/components/ui/input";
 import { Button } from "#console/components/ui/button";
 import {
 	Select,
 	SelectContent,
+	SelectGroup,
 	SelectItem,
+	SelectLabel,
 	SelectSeparator,
 	SelectTrigger,
 	SelectValue,
@@ -36,35 +39,17 @@ const props = defineProps<{
 	action: EditableAction;
 	/** A rule's action, which must do something: its last operator stays. */
 	required?: boolean;
+	/** Shown, not edited: no control to add or remove an operator. */
+	readonly?: boolean;
 }>();
 
 // Whether an operator can be removed: not the last one of a required action.
 const canRemove = computed(
 	() =>
-		!props.required || Object.keys(props.action.modalities ?? {}).length > 1,
+		!props.readonly &&
+		(!props.required || Object.keys(props.action.modalities ?? {}).length > 1),
 );
 
-// The text vocabulary (shared by tabular cells), split so the picker leads with
-// the everyday operators and tucks the rest behind "More". Kinds carrying no
-// params render no fields; the ones with params reveal only what they need.
-const COMMON_TEXT_KINDS: TextRedactionKind[] = [
-	"replace",
-	"mask",
-	"remove",
-	"keep",
-];
-const ADVANCED_TEXT_KINDS: TextRedactionKind[] = [
-	"truncate",
-	"hash",
-	"hmac_hash",
-	"pseudonymize",
-	"fake",
-	"encrypt",
-	"generalize_date",
-	"clamp",
-];
-const IMAGE_KINDS: ImageRedactionKind[] = ["blur", "pixelate", "cover", "keep"];
-const AUDIO_KINDS: AudioRedactionKind[] = ["cover", "beep", "remove", "keep"];
 const HASH_ALGORITHMS: HashAlgorithm[] = ["sha256", "sha512"];
 
 // Kinds that carry no editable params, so the operator select stretches to fill
@@ -108,33 +93,10 @@ function setTextyKind(
 	else op.textKind = kind as TextRedactionKind;
 }
 
-// The row/column-dropping kinds, offered only for the tabular modality.
-const DROP_KINDS: readonly TabularDropKind[] = TABULAR_DROP_KINDS;
-
 // Whether the current operator drops a whole row / column (no params, no
 // cell operator). Only tabular can reach this state.
 function isDrop(op: EditableOperator, m: Modality): boolean {
 	return m === "tabular" && isTabularDropKind(op.tabularKind);
-}
-
-// Whether a text/tabular select has expanded the full advanced operator list.
-// Collapsed by default; the common operators plus the current one (if advanced)
-// stay visible, with the rest behind "More operators".
-const showAdvanced = reactive<Partial<Record<Modality, boolean>>>({});
-
-// The operators shown above "More operators": the common four, plus the current
-// selection when it's an advanced kind (so the choice is always visible without
-// expanding the whole list).
-function leadKinds(m: Modality): TextRedactionKind[] {
-	const current = textyKind(props.action.modalities![m]!, m);
-	return !isTabularDropKind(current) && ADVANCED_TEXT_KINDS.includes(current)
-		? [...COMMON_TEXT_KINDS, current]
-		: COMMON_TEXT_KINDS;
-}
-// The advanced operators still hidden under "More" (excludes any pinned above).
-function moreKinds(m: Modality): TextRedactionKind[] {
-	const current = textyKind(props.action.modalities![m]!, m);
-	return ADVANCED_TEXT_KINDS.filter((k) => k !== current);
 }
 
 function addModality(modality: Modality) {
@@ -168,7 +130,6 @@ function removeModality(modality: Modality) {
             @update:model-value="
               setTextyKind(action.modalities![m]!, m, $event as TabularRedactionKind)
             "
-            @update:open="(open: boolean) => { if (!open) showAdvanced[m] = false; }"
           >
             <SelectTrigger
               class="shrink-0"
@@ -183,29 +144,23 @@ function removeModality(modality: Modality) {
             >
               <SelectValue />
             </SelectTrigger>
+            <!-- The everyday operators first, then the rest under their own
+                 heading; all reachable with the arrow keys. -->
             <SelectContent>
-              <SelectItem v-for="k in leadKinds(m)" :key="k" :value="k">
+              <SelectItem v-for="k in COMMON_TEXT_REDACTION_KINDS" :key="k" :value="k">
                 {{ t(`policies.editor.textKind.${k}`) }}
               </SelectItem>
               <SelectSeparator />
-              <template v-if="showAdvanced[m]">
-                <SelectItem v-for="k in moreKinds(m)" :key="k" :value="k">
+              <SelectGroup>
+                <SelectLabel>{{ t("policies.editor.moreOperators") }}</SelectLabel>
+                <SelectItem v-for="k in ADVANCED_TEXT_REDACTION_KINDS" :key="k" :value="k">
                   {{ t(`policies.editor.textKind.${k}`) }}
                 </SelectItem>
-              </template>
-              <button
-                v-else
-                type="button"
-                class="flex w-full cursor-pointer items-center gap-1.5 rounded-sm px-2 py-1.5 text-sm text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground"
-                @click.stop.prevent="showAdvanced[m] = true"
-              >
-                {{ t("policies.editor.moreOperators") }}
-                <ChevronRight :size="14" />
-              </button>
+              </SelectGroup>
               <!-- Tabular-only: drop the whole matched row or column. -->
               <template v-if="m === 'tabular'">
                 <SelectSeparator />
-                <SelectItem v-for="k in DROP_KINDS" :key="k" :value="k">
+                <SelectItem v-for="k in TABULAR_DROP_KINDS" :key="k" :value="k">
                   {{ t(`policies.editor.tabularKind.${k}`) }}
                 </SelectItem>
               </template>
@@ -228,7 +183,7 @@ function removeModality(modality: Modality) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem v-for="k in IMAGE_KINDS" :key="k" :value="k">
+              <SelectItem v-for="k in IMAGE_REDACTION_KINDS" :key="k" :value="k">
                 {{ t(`policies.editor.imageKind.${k}`) }}
               </SelectItem>
             </SelectContent>
@@ -245,7 +200,7 @@ function removeModality(modality: Modality) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem v-for="k in AUDIO_KINDS" :key="k" :value="k">
+              <SelectItem v-for="k in AUDIO_REDACTION_KINDS" :key="k" :value="k">
                 {{ t(`policies.editor.audioKind.${k}`) }}
               </SelectItem>
             </SelectContent>
@@ -390,6 +345,7 @@ function removeModality(modality: Modality) {
           {{ t("policies.editor.leftAsIs") }}
         </span>
         <Button
+          v-if="!readonly"
           variant="ghost"
           size="sm"
           class="text-muted-foreground"
