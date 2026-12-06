@@ -30,6 +30,7 @@ defineProps<{
 }>();
 
 const pct = (f: number) => `${Math.round(f * 100)}%`;
+const NuxtLink = resolveComponent("NuxtLink");
 </script>
 
 <template>
@@ -42,7 +43,7 @@ const pct = (f: number) => `${Math.round(f * 100)}%`;
     <ul v-if="rows.length" class="divide-y divide-border/60 border-b border-border/60 text-[13px]">
       <li v-for="row in rows" :key="row.key">
         <component
-          :is="row.to ? resolveComponent('NuxtLink') : 'div'"
+          :is="row.to ? NuxtLink : 'div'"
           :to="row.to"
           class="group grid grid-cols-[minmax(0,1fr)_6rem_auto_2.75rem_1rem] items-center gap-3 px-4 py-2.5"
           :class="row.to && 'hover:bg-muted/50'"

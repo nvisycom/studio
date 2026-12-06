@@ -3,7 +3,6 @@ import type { CreateWorkspace } from "@nvisy/sdk/datatypes";
 import { FolderOpen, Layers, Loader2, User } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { Button } from "#console/components/ui/button";
-import CreateWorkspaceSheet from "#console/components/shared/CreateWorkspaceSheet.vue";
 
 const { t } = useI18n();
 const { firstName } = useAccount();
@@ -11,7 +10,7 @@ const { isAuthenticated } = useAuth();
 const { createWorkspaceAsync } = useWorkspaces();
 const { host } = useNativeHost();
 
-const isCreateWorkspaceSheetOpen = ref(false);
+const { open: openCreateWorkspace } = useCreateWorkspace();
 
 // Two onboarding paths, on their own axes:
 //  - "Open a folder" is gated on the host capability, not the platform: it shows
@@ -30,10 +29,8 @@ async function openFolder() {
 	try {
 		const folder = await pickFolder();
 		if (!folder) return; // Cancelled the picker.
-		// Name the workspace after the folder's last path segment.
-		const name = folder.split(/[/\\]/).filter(Boolean).pop() ?? "Workspace";
 		await createWorkspaceAsync({
-			displayName: name,
+			displayName: folderName(folder),
 			folder,
 		} as CreateWorkspace);
 	} catch (error) {
@@ -78,7 +75,7 @@ async function openFolder() {
           size="sm"
           :variant="canOpenFolder ? 'outline' : 'default'"
           data-testid="onboarding-create-workspace"
-          @click="isCreateWorkspaceSheetOpen = true"
+          @click="openCreateWorkspace"
         >
           <Layers :size="14" />
           {{ t("overview.welcome.createWorkspace") }}
@@ -99,6 +96,5 @@ async function openFolder() {
       </div>
     </div>
 
-    <CreateWorkspaceSheet v-model:open="isCreateWorkspaceSheetOpen" />
   </div>
 </template>

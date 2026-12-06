@@ -4,13 +4,13 @@ import { ChevronRight } from "@lucide/vue";
 /**
  * A page's place in the app header: each step a muted link (or text), the
  * last in the foreground. A `#last` slot replaces the last step, for one
- * that's a control (the studio's document menu).
+ * that's a control (the studio's document menu). Every step truncates when the
+ * header narrows, its full text in the tooltip.
  */
 export interface BreadcrumbStep {
 	label: string;
 	to?: string;
-	/** Set in mono, for a reference such as a certificate number. It truncates
-	 * like any step when the header narrows, its full text in the tooltip. */
+	/** Set in mono, for a reference such as a certificate number. */
 	mono?: boolean;
 }
 
@@ -37,7 +37,8 @@ const isCurrent = (index: number) =>
       <NuxtLink
         v-if="step.to"
         :to="step.to"
-        class="shrink-0 text-muted-foreground hover:text-foreground"
+        class="min-w-0 truncate text-muted-foreground hover:text-foreground"
+        :title="step.label"
       >
         {{ step.label }}
       </NuxtLink>
@@ -48,7 +49,7 @@ const isCurrent = (index: number) =>
           isCurrent(index) ? 'text-foreground' : 'text-muted-foreground',
           step.mono && 'font-mono text-xs',
         ]"
-        :title="step.mono ? step.label : undefined"
+        :title="step.label"
         :aria-current="isCurrent(index) ? 'page' : undefined"
       >
         {{ step.label }}

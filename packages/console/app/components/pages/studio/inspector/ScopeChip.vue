@@ -17,8 +17,10 @@ const props = defineProps<{
 	icon: Component;
 	/** The chip's text when nothing is chosen, e.g. "Any jurisdiction". */
 	anyLabel: string;
-	/** The list's name, for its search field and the clear row. */
+	/** The list's name, for its search field. */
 	label: string;
+	/** The row that clears every chosen value, e.g. "Clear jurisdictions". */
+	clearLabel: string;
 	options: { value: string; label: string }[];
 	placeholder: string;
 	/** Turns typed text into a value, e.g. "us" → "US". */
@@ -110,12 +112,8 @@ function addCustom() {
     <PopoverTrigger as-child>
       <button
         type="button"
-        class="flex h-[1.625rem] max-w-full items-center gap-1.5 rounded-md border px-2 text-xs hover:bg-muted/60 data-[state=open]:border-ring"
-        :class="
-          model.length
-            ? 'border-border text-foreground'
-            : 'border-border text-muted-foreground'
-        "
+        class="flex h-[1.625rem] max-w-full items-center gap-1.5 rounded-md border border-border px-2 text-xs hover:bg-muted/60 data-[state=open]:border-ring"
+        :class="model.length ? 'text-foreground' : 'text-muted-foreground'"
       >
         <component :is="icon" :size="13" class="shrink-0 text-muted-foreground" />
         <span class="truncate">{{ chipText }}</span>
@@ -164,7 +162,7 @@ function addCustom() {
         @click="model = []"
       >
         <X :size="12" />
-        {{ t("studio.detections.scope.clear", { name: label.toLowerCase() }) }}
+        {{ clearLabel }}
       </button>
     </PopoverContent>
   </Popover>

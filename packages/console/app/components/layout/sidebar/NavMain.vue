@@ -26,9 +26,10 @@ interface NavItem {
 
 /**
  * One labelled group of the sidebar. Its label folds the group away, and the
- * item for the current page is highlighted. Collapsed to icons, the label is
- * hidden, so every group shows its items and the label can't be reached. Without a label the items stand on
- * their own, as the top of the sidebar does.
+ * item for the current page is highlighted. Collapsed to icons, the label
+ * gives way to a hairline, and every group shows its items. Without a label the items stand on
+ * their own, as the top of the sidebar does. A disabled group dims its label;
+ * its items dim as disabled ones.
  */
 const props = withDefaults(
 	defineProps<{
@@ -59,11 +60,18 @@ const iconsOnly = computed(
     as-child
     @update:open="open = $event"
   >
-    <SidebarGroup class="py-0" :class="{ 'opacity-50': disabled }">
+    <SidebarGroup class="py-0">
+      <!-- Collapsed to icons, a hairline stands in for the hidden label. -->
+      <div
+        v-if="label"
+        aria-hidden="true"
+        class="mx-auto my-2 hidden h-px w-5 bg-sidebar-border group-data-[collapsible=icon]:block"
+      />
       <CollapsibleTrigger v-if="label" as-child>
         <SidebarGroupLabel
           as="button"
-          class="mt-3 h-6 w-fit gap-1 text-xs tracking-normal text-sidebar-foreground/55 hover:text-sidebar-foreground/80"
+          class="mt-3 h-6 w-fit gap-1 text-xs tracking-normal text-sidebar-foreground/55 hover:text-sidebar-foreground/80 group-data-[collapsible=icon]:hidden"
+          :class="{ 'opacity-50': disabled }"
         >
           {{ label }}
           <ChevronDown

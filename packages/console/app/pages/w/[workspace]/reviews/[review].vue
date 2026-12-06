@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { EmptyState, RecordLayout } from "#console/components/shared";
+import {
+	EmptyState,
+	RecordLayout,
+	LoadingState,
+} from "#console/components/shared";
 import {
 	HeaderBreadcrumb,
 	HeaderSocket,
 } from "#console/components/layout/header";
 import {
+	AlertTriangle,
 	Check,
 	FileText,
 	Loader2,
@@ -33,10 +38,10 @@ import { reviewStatusVariant } from "#console/utils/reviews";
 
 /**
  * A review's detail page — a GitHub-issue-style surface for one document review.
- * The header carries the review's (editable) title + status and links out to the
- * reviewed document; the main column has tabs (Discussion, Detections,
- * Redactions); the right rail (see {@link ReviewSidebar}) holds status and
- * reviewers.
+ * The header holds the breadcrumb. The main column starts with the review's
+ * (editable) title and a link that opens the reviewed document in the studio,
+ * then tabs (Discussion, Detections, Redactions); the right rail (see
+ * {@link ReviewSidebar}) holds status and reviewers.
  *
  * Detections/redactions are the DOCUMENT's (what the reviewer reviews), not the
  * review's own links — the review is scoped to a single document.
@@ -102,7 +107,7 @@ watch(
 
 const { detections: detectionsData, isLoading: isLoadingDetections } =
 	useDetections(() =>
-		documentId.value ? { documentId: documentId.value } : {},
+		documentId.value ? { documentId: documentId.value } : null,
 	);
 const detections = computed(() => detectionsData.value ?? []);
 
@@ -141,11 +146,6 @@ async function saveTitle() {
 		toast.error(t("reviews.detail.renameFailed"));
 	}
 }
-
-definePageMeta({
-	pageCategory: "header.category.reviews",
-	hideCategory: true,
-});
 
 async function runTransition(run: (reviewId: string) => Promise<unknown>) {
 	try {
@@ -220,9 +220,9 @@ async function confirmDelete() {
 	}
 }
 
+const { openInStudio: openDocumentInStudio } = useStudioDocuments();
 function openInStudio() {
-	if (documentId.value)
-		navigateTo(wLink(`/documents?open=${documentId.value}`));
+	if (documentId.value) openDocumentInStudio({ id: documentId.value });
 }
 </script>
 
@@ -239,26 +239,19 @@ function openInStudio() {
       />
     </HeaderSocket>
 
-      <!-- Loading -->
-      <div
-        v-if="isLoading"
-        class="flex flex-1 items-center justify-center py-20 text-muted-foreground"
-      >
-        <Loader2 :size="24" class="animate-spin" />
-      </div>
+      <LoadingState v-if="isLoading" class="flex-1" />
 
-      <!-- Error: the review couldn't be loaded. -->
-      <div
+      <EmptyState
         v-else-if="error || !review"
-        class="flex flex-col items-center gap-3 py-20 text-center"
+        class="flex-1"
+        :icon="AlertTriangle"
+        :title="t('common.errors.loadFailed')"
+        :description="getErrorMessage(error, t('common.errors.tryAgain'))"
       >
-        <p class="text-sm text-muted-foreground">
-          {{ t("reviews.detail.loadFailed") }}
-        </p>
         <Button variant="outline" size="sm" @click="refresh()">
-          {{ t("reviews.detail.retry") }}
+          {{ t("error.actions.retry") }}
         </Button>
-      </div>
+      </EmptyState>
 
       <RecordLayout v-else :aside-label="t('reviews.detail.details')">
         <header class="flex items-start justify-between gap-3">
@@ -309,7 +302,7 @@ function openInStudio() {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                class="size-7 shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
+                class="size-7 shrink-0 text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
                 :aria-label="t('reviews.detail.editTitle')"
                 @click="startEditTitle"
               >
@@ -389,8 +382,8 @@ function openInStudio() {
                         {{ relativeTime(detection.startedAt) }}
                       </span>
                     </span>
-                    <Badge variant="secondary" class="shrink-0 capitalize">
-                      {{ detection.status }}
+                    <Badge variant="secondary" class="shrink-0">
+                      {{ t(`detections.detectionStatus.${detection.status}`) }}
                     </Badge>
                   </li>
                 </ul>

@@ -17,8 +17,6 @@ definePageMeta({
 <template>
   <!-- Edge to edge in the content panel; the table fills and scrolls. -->
   <div class="flex min-h-0 flex-1 flex-col">
-    <div class="flex min-h-0 w-full flex-1 flex-col">
-      <ReviewsList />
-    </div>
+    <ReviewsList />
   </div>
 </template>

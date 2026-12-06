@@ -41,7 +41,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ close: [] }>();
 
-const { t } = useI18n();
+const { t, te, locale } = useI18n();
 const { labelName } = useLabels();
 const { members } = useMembers();
 
@@ -98,11 +98,9 @@ const KIND_ICON: Record<string, Component> = {
 function kindIcon(kind: string): Component {
 	return KIND_ICON[kind] ?? Circle;
 }
-// Translate a key, falling back to the raw value when the catalog has no entry
-// (vue-i18n returns the key path for a miss, which would leak into the UI).
+// Translate a key, falling back to the raw value when it has no translation.
 function tOr(key: string, fallback: string): string {
-	const localized = t(key);
-	return localized === key ? fallback : localized;
+	return te(key) ? t(key) : fallback;
 }
 function kindLabel(kind: string): string {
 	return tOr(`studio.audit.trail.kind.${kind}`, kind);
@@ -190,7 +188,6 @@ function reviewerName(ref: string): string {
 }
 
 // Each event's time: short on the row ("3 Dec, 21:20"), in full on hover.
-const { locale } = useI18n();
 const shortFormat = computed(
 	() =>
 		new Intl.DateTimeFormat(locale.value, {
@@ -202,7 +199,7 @@ const shortFormat = computed(
 );
 function eventTime(ts: string): string {
 	const d = new Date(ts);
-	return Number.isNaN(d.getTime()) ? ts : d.toLocaleString();
+	return Number.isNaN(d.getTime()) ? ts : d.toLocaleString(locale.value);
 }
 function eventTimeShort(ts: string): string {
 	const d = new Date(ts);

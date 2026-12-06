@@ -3,10 +3,11 @@ import type { Component, HTMLAttributes } from "vue";
 import { cn } from "#console/utils/shadcn";
 
 /**
- * The shared empty state: a thin-line icon, a title, and an optional
- * description, centred in its container. The data tables render it too, so
- * "nothing here yet" reads the same across the app. An optional default slot
- * renders the action under the text.
+ * The shared empty state: a thin-line icon and a title naming the situation,
+ * centred in its container, with the one action that moves it on in the
+ * default slot. A description is for what the title can't say alone, such as
+ * why something failed. The data tables render it too, so "nothing here yet"
+ * reads the same across the app.
  */
 const props = defineProps<{
 	icon: Component;
@@ -37,7 +38,7 @@ const props = defineProps<{
     <p class="text-[13px] font-medium text-foreground">{{ title }}</p>
     <p
       v-if="description"
-      class="max-w-xs text-[13px] text-muted-foreground"
+      class="max-w-xs text-balance text-[13px] text-muted-foreground"
       :class="compact ? '' : 'mt-1'"
     >
       {{ description }}

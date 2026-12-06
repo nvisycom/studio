@@ -13,10 +13,9 @@ import {
 /**
  * The studio's breadcrumb: Studio, then the open document as a menu of every
  * document open in the studio: pick one to switch to it, or close the current
- * one, the others, or all. Closing
- * the last one returns to the documents list, since the studio has nothing to
- * show without one. A document still loading (a restored session) reads as
- * loading until its name arrives.
+ * one, the others, or all. Closing the last one returns to the documents list,
+ * since the studio has nothing to show without one. A document still loading
+ * (a restored session) reads as loading until its name arrives.
  */
 const { t } = useI18n();
 const router = useRouter();

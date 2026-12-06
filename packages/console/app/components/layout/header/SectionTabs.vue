@@ -2,9 +2,9 @@
 import { pillTabClass } from "./pillTab";
 
 /**
- * A section's navigation tabs, for the app-header socket. A page in the section
- * renders `<HeaderSocket><SectionTabs :tabs="…" /></HeaderSocket>`, co-locating
- * the tabs with the section instead of a per-route branch in a god-component.
+ * A section's navigation tabs, for the app-header socket: a page in the section
+ * renders `<HeaderSocket><SectionTabs :tabs="…" /></HeaderSocket>`. The tabs
+ * are named after the page's category.
  *
  * The active tab is derived from the current path against each tab's `to`
  * (longest-match wins, so `/settings/data` beats the `/settings` root). An
@@ -26,6 +26,7 @@ const props = defineProps<{
 
 const { wLink } = useWorkspaceLink();
 const route = useRoute();
+const label = usePageCategory();
 
 // The path within the workspace, to match each tab's `to` against.
 const subPath = computed(() => route.path.replace(/^\/w\/[^/]+/, "") || "/");
@@ -47,7 +48,7 @@ const activeValue = computed(() => {
 
 <template>
   <div class="flex w-full min-w-0 items-center justify-between gap-2">
-    <nav class="flex min-w-0 gap-0.5 overflow-x-auto">
+    <nav :aria-label="label" class="flex min-w-0 gap-0.5 overflow-x-auto">
       <NuxtLink
         v-for="tab in tabs"
         :key="tab.value"

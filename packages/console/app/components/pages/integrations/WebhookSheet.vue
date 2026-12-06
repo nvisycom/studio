@@ -57,29 +57,23 @@ const keys = computed(() => {
 	};
 });
 
-/** Edit mode repopulates whenever the sheet opens with a webhook. */
+/**
+ * Edit mode repopulates whenever the sheet opens with a webhook; closing it,
+ * however that happens, clears the form for the next time.
+ */
 watch(
 	[() => props.webhook, open],
 	([webhook, isOpen]) => {
-		if (props.mode === "edit" && isOpen && webhook) populate(webhook);
+		if (!isOpen) reset();
+		else if (props.mode === "edit" && webhook) populate(webhook);
 	},
 	{ immediate: true },
 );
-
-function handleOpenChange(value: boolean) {
-	if (!value) reset();
-	open.value = value;
-}
 
 function submit() {
 	if (!isFormValid.value) return;
 	if (props.mode === "edit" && !props.webhook) return;
 	emit("submit", payload());
-}
-
-function cancel() {
-	reset();
-	open.value = false;
 }
 
 /** Unique checkbox ids per mode so create/edit can coexist in one tree. */
@@ -88,10 +82,9 @@ const eventId = (event: string) => `${props.mode}-${event}`;
 
 <template>
   <SidePanel
-    :open="open"
+    v-model:open="open"
     :title="t(keys.title)"
     :description="t(keys.description)"
-    @update:open="handleOpenChange"
   >
     <template v-if="mode === 'create'" #trigger>
       <SheetTrigger as-child>
@@ -202,7 +195,7 @@ const eventId = (event: string) => `${props.mode}-${event}`;
 
     <template #footer>
       <EnabledSwitch v-model="active" />
-      <Button variant="ghost" size="sm" class="ml-auto" @click="cancel">
+      <Button variant="ghost" size="sm" class="ml-auto" @click="open = false">
         {{ t(keys.cancel) }}
       </Button>
       <Button size="sm" :disabled="!isFormValid || isLoading" @click="submit">
