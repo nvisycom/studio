@@ -1,7 +1,7 @@
 import type {
+	Attribution,
 	AudioRedaction,
 	ImageRedaction,
-	LocalizedText,
 	ModalityRedactions,
 	Predicate,
 	TextRedaction,
@@ -9,22 +9,16 @@ import type {
 
 /**
  * The policy editor's model: a flattened, editable representation of the SDK
- * policy schema. It covers AND-only predicate conditions (confidence / label /
- * tag / label_in_scope / co_ref), per-modality redaction operators (text / image /
- * audio / tabular), table rules, a fallback action, custom labels, and label
- * scopes. Recursive predicate trees (`any` / `not`) are not yet exposed; the
- * build/parse steps preserve or degrade those.
+ * policy schema. It covers AND-ed leaf conditions (confidence / label / tag /
+ * label_in_scope / co_ref), per-modality redaction operators (text / image /
+ * audio / tabular), table rules, a fallback action, and label scopes. What it
+ * doesn't edit travels with it untouched and is written back as it was: a
+ * rule's id and attribution, a scope's attribution, conditions it can't show
+ * (`any` / `not` / a nested `all`), and operator settings it has no field for.
  */
 
-// A rule's `dispatch` is either predicated (a predicate plus one action) or a
-// per-label table; these name the predicated arm's parts.
-export type SdkPredicate = Predicate;
-export type SdkAction = ModalityRedactions;
-
 // Leaf predicates the editor exposes: every SDK predicate kind except the
-// recursive combinators (`all` / `any` / `not`), which the flat editor can't
-// build yet. Deriving from the SDK means a renamed/removed kind is a type error
-// here instead of silently drifting.
+// recursive combinators (`all` / `any` / `not`).
 export type PredicateKind = Exclude<Predicate["kind"], "all" | "any" | "not">;
 
 /** A single condition. `all` of a rule's conditions must hold (AND). */
@@ -39,6 +33,13 @@ export interface EditablePredicate {
 	values?: string;
 }
 
+/** Whether a condition is filled in enough to save. */
+export function predicateComplete(p: EditablePredicate): boolean {
+	if (p.kind === "confidence")
+		return p.min != null && Number.isFinite(p.min) && p.min >= 0 && p.min <= 1;
+	return csvToList(p.values).length > 0;
+}
+
 export type Modality = "text" | "image" | "audio" | "tabular";
 
 /** Every kind of content a policy can act on, in the order the editor lists them. */
@@ -49,36 +50,49 @@ export const MODALITIES: readonly Modality[] = [
 	"tabular",
 ];
 
-/** Compile-time assertion that `T` only names kinds the SDK union `U` defines. */
-type SubsetOf<T extends U, U> = T;
+// The operator kinds the editor offers, in the order it lists them. Each list
+// is checked against its SDK union, so a renamed or dropped kind fails the
+// build; a kind the SDK adds and these lack makes a stored policy unreadable
+// rather than rewritten (see parse).
+export const COMMON_TEXT_REDACTION_KINDS = [
+	"replace",
+	"mask",
+	"remove",
+	"keep",
+] as const satisfies readonly TextRedaction["kind"][];
+export const ADVANCED_TEXT_REDACTION_KINDS = [
+	"truncate",
+	"hash",
+	"hmac_hash",
+	"pseudonymize",
+	"fake",
+	"encrypt",
+	"generalize_date",
+	"clamp",
+] as const satisfies readonly TextRedaction["kind"][];
+export const TEXT_REDACTION_KINDS = [
+	...COMMON_TEXT_REDACTION_KINDS,
+	...ADVANCED_TEXT_REDACTION_KINDS,
+] as const;
+export const IMAGE_REDACTION_KINDS = [
+	"blur",
+	"pixelate",
+	"cover",
+	"keep",
+] as const satisfies readonly ImageRedaction["kind"][];
+export const AUDIO_REDACTION_KINDS = [
+	"cover",
+	"beep",
+	"remove",
+	"keep",
+] as const satisfies readonly AudioRedaction["kind"][];
 
-// Curated subsets of the SDK operator vocabularies. The `SubsetOf` guard makes
-// the build fail if the SDK renames or drops one of these kinds, without
-// widening the editor to operators it can't construct.
-export type TextRedactionKind = SubsetOf<
-	| "remove"
-	| "keep"
-	| "mask"
-	| "replace"
-	| "hash"
-	| "hmac_hash"
-	| "truncate"
-	| "pseudonymize"
-	| "encrypt"
-	| "fake"
-	| "clamp"
-	| "generalize_date",
-	TextRedaction["kind"]
->;
+export type TextRedactionKind = (typeof TEXT_REDACTION_KINDS)[number];
+export type ImageRedactionKind = (typeof IMAGE_REDACTION_KINDS)[number];
+export type AudioRedactionKind = (typeof AUDIO_REDACTION_KINDS)[number];
 
 /** SHA-2 variant for the hashing operators (`hash` / `hmac_hash`). */
 export type HashAlgorithm = "sha256" | "sha512";
-export type ImageRedactionKind = SubsetOf<
-	"cover" | "keep" | "blur" | "pixelate",
-	ImageRedaction["kind"]
->;
-/** The editor supports every audio operator the SDK offers. */
-export type AudioRedactionKind = AudioRedaction["kind"];
 /**
  * Tabular redaction: a cell operation (the full text vocabulary, wrapped in a
  * `cell` operator) or dropping the whole row / column. The `drop_*` kinds carry
@@ -128,6 +142,9 @@ export interface EditableOperator {
  */
 export interface EditableAction {
 	modalities: Partial<Record<Modality, EditableOperator>>;
+	/** The action as stored, so an operator keeps the settings the editor has
+	 *  no field for while its kind stays the same. */
+	stored?: ModalityRedactions;
 }
 
 /** Whether an operator leaves its matches as they are. A kind left unset
@@ -145,14 +162,26 @@ export function keepsMatches(
 	return kind === "keep";
 }
 
-/** A predicated (When → Then) rule: a condition applies one action. */
-export interface EditablePredicatedRule {
-	kind: "predicated";
-	/** Local-only key for list rendering; a fresh uuid is minted on submit. */
+/** What every rule carries besides how it dispatches. */
+interface EditableRuleBase {
+	/** Local-only key for list rendering. */
 	key: string;
+	/** The rule's id: the stored one, or minted when the rule is added, so it
+	 *  stays the same across saves. */
+	id: string;
 	name: string;
 	description?: string;
+	/** The authority the rule answers to, kept as stored. */
+	attribution?: Attribution;
+}
+
+/** A predicated (When → Then) rule: a condition applies one action. */
+export interface EditablePredicatedRule extends EditableRuleBase {
+	kind: "predicated";
 	predicates: EditablePredicate[];
+	/** Conditions the editor can't show (`any` / `not` / a nested `all`), AND-ed
+	 *  with `predicates` and saved unchanged. */
+	hidden: Predicate[];
 	action: EditableAction;
 }
 
@@ -165,36 +194,12 @@ export interface EditableLabelEntry {
 }
 
 /** A table rule: a lookup of per-label actions (no predicate). */
-export interface EditableTableRule {
+export interface EditableTableRule extends EditableRuleBase {
 	kind: "table";
-	key: string;
-	name: string;
-	description?: string;
 	entries: EditableLabelEntry[];
 }
 
 export type EditableRule = EditablePredicatedRule | EditableTableRule;
-
-/**
- * An entity-label catalog entry. The editor surfaces one locale's name +
- * description (`locale`); every other localization is retained verbatim in
- * `localizations` so editing a multilingual label never drops its other locales
- * on save.
- */
-export interface EditableLabel {
-	/** Local-only key for list rendering. */
-	key: string;
-	/** Stable label id (its `LabelRef`), so a scope can reference this label. */
-	id: string;
-	/** The locale the editable `name`/`description` map to (e.g. `"en"`). */
-	locale: string;
-	name: string;
-	description?: string;
-	/** comma-separated tags. */
-	tags?: string;
-	/** Every localization from the stored label, preserved across a save. */
-	localizations: LocalizedText;
-}
 
 /** A named set of labels a policy detects; a rule matches it via `label_in_scope`. */
 export interface EditableScope {
@@ -203,27 +208,8 @@ export interface EditableScope {
 	description?: string;
 	/** Label ids this scope covers. */
 	labels: string[];
-}
-
-/**
- * A caller-defined recognizer: detects entities the built-in recognizers miss,
- * tagging each match with a chosen `label`. Matches either a regular expression
- * (`pattern`) or a fixed list of `terms`.
- */
-export interface EditableMatcher {
-	key: string;
-	/** Recognizer name (its identity in the policy). */
-	name: string;
-	/** The label applied to matches (a LabelRef). */
-	label: string;
-	/** Confidence assigned to matches (0-1); defaults server-side when unset. */
-	confidence?: number;
-	/** How the matcher matches. */
-	kind: "pattern" | "terms";
-	/** Regular expression, when `kind` is `pattern`. */
-	pattern?: string;
-	/** Comma-separated terms, when `kind` is `terms`. */
-	terms?: string;
+	/** The authority that defines the set, kept as stored. */
+	attribution?: Attribution;
 }
 
 /** The full editor input for building a create/update policy payload. */
@@ -233,12 +219,8 @@ export interface PolicyInput {
 	rules: EditableRule[];
 	/** Catch-all action when no rule matches; null/undefined = none. */
 	fallback?: EditableAction | null;
-	/** Custom label schemas this policy introduces. */
-	labels?: EditableLabel[];
 	/** Named label sets this policy detects; rules reference them by name. */
 	scopes?: EditableScope[];
-	/** Caller-defined recognizers (pattern / terms) this policy adds. */
-	matchers?: EditableMatcher[];
 }
 
 /** Default text action used whenever an action would otherwise be empty. */
@@ -252,7 +234,39 @@ export function csvToList(csv?: string): string[] {
 		.filter(Boolean);
 }
 
-/** Serialize a list back to the comma-separated form the editor stores. */
-export function listToCsv(list: string[]): string {
-	return list.join(", ");
+/** The scopes a condition names, through any nesting. */
+export function predicateScopes(p: Predicate): string[] {
+	switch (p.kind) {
+		case "label_in_scope":
+			return [p.scope];
+		case "all":
+		case "any":
+			return p.predicates.flatMap(predicateScopes);
+		case "not":
+			return predicateScopes(p.predicate);
+		default:
+			return [];
+	}
+}
+
+/** A condition with every reference to scope `from` renamed to `to`. */
+export function renameScopeIn(
+	p: Predicate,
+	from: string,
+	to: string,
+): Predicate {
+	switch (p.kind) {
+		case "label_in_scope":
+			return p.scope === from ? { ...p, scope: to } : p;
+		case "all":
+		case "any":
+			return {
+				...p,
+				predicates: p.predicates.map((q) => renameScopeIn(q, from, to)),
+			};
+		case "not":
+			return { ...p, predicate: renameScopeIn(p.predicate, from, to) };
+		default:
+			return p;
+	}
 }
