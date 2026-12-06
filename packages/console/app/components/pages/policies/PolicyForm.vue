@@ -67,13 +67,14 @@ const props = withDefaults(
 		tab?: "rules" | "vocabulary";
 		/** Read, not edit: every field locked; the rules can still be opened. */
 		readonly?: boolean;
+		/** Saves an edit; resolves whether it saved. */
+		save?: (id: string, updates: UpdateWorkspacePolicy) => Promise<boolean>;
 	}>(),
 	{ policy: null, tab: "rules", readonly: false },
 );
 
 const emit = defineEmits<{
 	create: [policy: CreateWorkspacePolicy];
-	update: [id: string, updates: UpdateWorkspacePolicy];
 }>();
 
 const isEdit = computed(() => !!props.policy);
@@ -463,9 +464,12 @@ function submitCreate() {
 }
 
 // Edit: one save sends a partial UpdatePolicy containing only the cards that
-// actually changed, then rebaselines so the button disables again.
-function saveEdit() {
-	if (!props.policy || !isValid.value || !hasChanges.value) return;
+// actually changed. Once it saves, what was sent becomes the baseline, so the
+// button disables again and edits made meanwhile still count as changes. A
+// failed save leaves the edits unsaved, to retry.
+async function saveEdit() {
+	if (!props.policy || !props.save || !isValid.value || !hasChanges.value)
+		return;
 	const updates: UpdateWorkspacePolicy = {};
 	if (hasMetaChanges.value) {
 		updates.displayName = displayName.value.trim();
@@ -474,9 +478,11 @@ function saveEdit() {
 	if (hasDefinitionChanges.value) {
 		updates.definition = buildDefinition(currentInput());
 	}
-	emit("update", props.policy.id, updates);
-	metaBaseline.value = metaSnapshot();
-	definitionBaseline.value = definitionSnapshot();
+	const sentMeta = metaSnapshot();
+	const sentDefinition = definitionSnapshot();
+	if (!(await props.save(props.policy.id, updates))) return;
+	metaBaseline.value = sentMeta;
+	definitionBaseline.value = sentDefinition;
 }
 
 // Saving lives in the page's header; it drives the form through these.

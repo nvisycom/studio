@@ -81,14 +81,19 @@ async function handleCreate(input: CreateWorkspacePolicy) {
 	}
 }
 
-async function handleUpdate(id: string, updates: UpdateWorkspacePolicy) {
+async function handleUpdate(
+	id: string,
+	updates: UpdateWorkspacePolicy,
+): Promise<boolean> {
 	try {
 		await updatePolicyAsync({ policyId: id, updates });
 		toast.success(t("policies.toast.updated"));
+		return true;
 	} catch (error) {
 		toast.error(t("policies.toast.updateFailed"), {
 			description: getErrorMessage(error, t("common.errors.tryAgain")),
 		});
+		return false;
 	}
 }
 
@@ -173,8 +178,8 @@ function discard() {
       :policy="policy ?? null"
       :tab="tab"
       :readonly="isDerived"
+      :save="handleUpdate"
       @create="handleCreate"
-      @update="handleUpdate"
     />
   </div>
 </template>
