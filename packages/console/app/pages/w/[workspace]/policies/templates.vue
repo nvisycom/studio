@@ -3,7 +3,7 @@ import type {
 	CreateWorkspacePolicy,
 	PolicyTemplate,
 } from "@nvisy/sdk/datatypes";
-import { Loader2, ShieldCheck } from "@lucide/vue";
+import { Loader2, SearchX, ShieldCheck } from "@lucide/vue";
 import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
 import { Button } from "#console/components/ui/button";
 import { Input } from "#console/components/ui/input";
@@ -29,19 +29,18 @@ import {
 	SelectValue,
 } from "#console/components/ui/select";
 import { toast } from "vue-sonner";
-import { slugify } from "#console/utils/naming";
 
 const { t } = useI18n();
 const sectionTabs = useSectionTabs();
 const { wLink } = useWorkspaceLink();
 
-useHead({ title: "Policy Templates" });
+useHead({ title: () => t("policies.templates.title") });
 
 definePageMeta({
 	pageCategory: "header.category.policies",
 });
 
-const { createPolicyAsync, isCreating } = usePolicies();
+const { createPolicyAsync, isCreating } = useCreatePolicy();
 
 // Templates are a discriminated union keyed by `kind`, each carrying its own
 // settings. We key the gallery + i18n by kind.
@@ -118,10 +117,9 @@ const filteredTemplates = computed(() => {
 	});
 });
 
-// Name dialog: picking a template opens it to choose a slug, display name, and
-// the template's own settings.
+// Name dialog: picking a template opens it to name the policy and choose the
+// template's own settings.
 const selected = ref<TemplateKind | null>(null);
-const slug = ref("");
 const displayName = ref("");
 
 // Per-kind settings (defaults chosen as the most common / safest option).
@@ -135,28 +133,13 @@ const pciRender = ref<PciRender>("truncate_last_four");
 function openDialog(kind: TemplateKind) {
 	selected.value = kind;
 	displayName.value = t(`policies.templates.${kind}.name`);
-	slug.value = slugify(displayName.value);
 }
-
-// The slug is immutable and always derived from the display name.
-watch(displayName, (value) => {
-	slug.value = slugify(value);
-});
 
 function closeDialog(open: boolean) {
 	if (!open) selected.value = null;
 }
 
-const isValid = computed(
-	() => displayName.value.trim().length >= 3 && slug.value.length > 0,
-);
-
-// The slug is derived from the name and strips non-ASCII characters, so a name
-// made only of those yields an empty slug. Surface that so a disabled Create
-// button isn't unexplained.
-const slugIsEmpty = computed(
-	() => displayName.value.trim().length > 0 && slug.value.length === 0,
-);
+const isValid = computed(() => displayName.value.trim().length >= 3);
 
 // Assemble the discriminated PolicyTemplate for the selected kind + settings.
 function buildTemplate(kind: TemplateKind): PolicyTemplate {
@@ -192,12 +175,12 @@ async function create() {
 		template: buildTemplate(selected.value),
 	};
 	try {
-		await createPolicyAsync(policy);
+		const created = await createPolicyAsync(policy);
 		toast.success(t("policies.toast.created"));
-		await navigateTo(wLink("/policies"));
+		await navigateTo(wLink(`/policies/${created.id}`));
 	} catch (error) {
 		toast.error(t("policies.toast.createFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(error, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -223,11 +206,11 @@ async function create() {
     <EmptyState
       v-if="filteredTemplates.length === 0"
       class="flex-1"
-      :icon="ShieldCheck"
-      :title="t('policies.templates.noResults')"
+      :icon="SearchX"
+      :title="t('table.empty.filtered')"
     >
       <Button variant="outline" size="sm" @click="searchQuery = ''">
-        {{ t("policies.templates.clearSearch") }}
+        {{ t("table.filters.reset") }}
       </Button>
     </EmptyState>
 
@@ -287,31 +270,6 @@ async function create() {
               :placeholder="t('policies.templates.namePlaceholder')"
             />
           </div>
-          <div class="space-y-2">
-            <Label for="template-slug">
-              {{ t("policies.templates.slugLabel") }}
-            </Label>
-            <Input
-              id="template-slug"
-              :model-value="slug"
-              readonly
-              tabindex="-1"
-              aria-readonly="true"
-              class="font-mono text-sm text-muted-foreground"
-              :placeholder="t('policies.templates.slugPlaceholder')"
-            />
-            <p
-              class="text-xs"
-              :class="slugIsEmpty ? 'text-destructive' : 'text-muted-foreground'"
-            >
-              {{
-                slugIsEmpty
-                  ? t("policies.templates.slugEmpty")
-                  : t("policies.templates.slugHint")
-              }}
-            </p>
-          </div>
-
           <!-- HIPAA: de-identification method + account identifiers -->
           <template v-if="selected === 'hipaa_deidentification'">
             <div class="flex items-center justify-between gap-3">

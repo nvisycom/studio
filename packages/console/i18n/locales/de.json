@@ -83,8 +83,7 @@
 			"loading": "Labels werden geladen…",
 			"uncategorized": "Andere",
 			"remove": "{name} entfernen",
-			"search": "Labels suchen…",
-			"custom": "Benutzerdefiniert"
+			"search": "Labels suchen…"
 		},
 		"tagInput": {
 			"placeholder": "Tag hinzufügen",
@@ -401,10 +400,7 @@
 				"all": "Noch keine Dokumente",
 				"review": "Keine Dokumente warten auf Prüfung",
 				"redact": "Keine Dokumente zu schwärzen",
-				"redacted": "Keine geschwärzten Dokumente",
-				"description": "Laden Sie Ihr erstes Dokument hoch, um zu beginnen",
-				"filterDescription": "Versuchen Sie, Ihre Suche oder Filter anzupassen",
-				"title": "Keine Dokumente gefunden"
+				"redacted": "Keine geschwärzten Dokumente"
 			}
 		},
 		"filters": {
@@ -423,8 +419,7 @@
 			"delete": "Löschen",
 			"export": "Exportieren",
 			"import": "Importieren",
-			"assign": "Zuweisen",
-			"clearFilters": "Filter löschen"
+			"assign": "Zuweisen"
 		},
 		"dialogs": {
 			"delete": {
@@ -916,9 +911,6 @@
 				}
 			},
 			"notConfiguredHint": "Für diesen Anbieter ist auf diesem Server noch keine App eingerichtet.",
-			"badges": {
-				"new": "Neu"
-			},
 			"clearFilters": "Filter zurücksetzen",
 			"noResults": "Keine Integrationen gefunden",
 			"noResultsHint": "Versuchen Sie, Ihre Suche oder Filter anzupassen"
@@ -1239,8 +1231,7 @@
 		"profile": "Profil",
 		"apiTokens": "API-Tokens",
 		"members": "Mitglieder",
-		"myReviews": "Meine Prüfungen",
-		"team": "Team"
+		"myReviews": "Meine Prüfungen"
 	},
 	"health": {
 		"status": {
@@ -1250,8 +1241,7 @@
 			"unknown": "Status unbekannt"
 		},
 		"tooltip": {
-			"unavailable": "Status nicht verfügbar",
-			"loading": "Status wird geladen…"
+			"unavailable": "Status nicht verfügbar"
 		}
 	},
 	"studio": {
@@ -1513,8 +1503,7 @@
 		"title": "Richtlinien",
 		"create": "Neue Richtlinie",
 		"empty": {
-			"title": "Noch keine Richtlinien",
-			"description": "Erstellen Sie eine, um Schwärzungsregeln zu definieren."
+			"title": "Noch keine Richtlinien"
 		},
 		"table": {
 			"name": "Name",
@@ -1775,13 +1764,7 @@
 					"article9_with_reid_hardening": "Artikel 9 + Re-ID-Härtung",
 					"article9_and10": "Artikel 9 & 10"
 				}
-			},
-			"clearSearch": "Suche zurücksetzen",
-			"noResults": "Keine Vorlagen entsprechen Ihrer Suche.",
-			"slugEmpty": "Geben Sie einen Namen mit Buchstaben oder Zahlen ein, um einen Slug zu erzeugen.",
-			"slugHint": "Aus dem Namen generiert. URL-sicher und dauerhaft.",
-			"slugLabel": "Slug",
-			"slugPlaceholder": "hipaa-safe-harbor"
+			}
 		},
 		"promote": {
 			"title": "Diese Richtlinie bearbeitbar machen",
@@ -2574,8 +2557,7 @@
 		"verification": "Überprüfung",
 		"reference": "Referenz",
 		"verifyHint": "Wer die geschwärzte Datei hat, kann sie hier ohne Konto prüfen.",
-		"derivedPolicy": "Ausgewählte Labels",
-		"loadFailed": "Das Zertifikat konnte nicht geladen werden."
+		"derivedPolicy": "Ausgewählte Labels"
 	},
 	"inbox": {
 		"title": "Posteingang",

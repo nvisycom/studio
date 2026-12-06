@@ -5,8 +5,8 @@ import { Button } from "#console/components/ui/button";
 import { Input } from "#console/components/ui/input";
 import { Label } from "#console/components/ui/label";
 import { NvisyLogo } from "#console/components/brand";
-import ThemeToggle from "#console/components/layout/footer/ThemeToggle.vue";
-import LanguageSwitcher from "#console/components/layout/footer/LanguageSwitcher.vue";
+import ThemeToggle from "#console/components/layout/preferences/ThemeToggle.vue";
+import LanguageSwitcher from "#console/components/layout/preferences/LanguageSwitcher.vue";
 
 const { t } = useI18n();
 
@@ -195,9 +195,9 @@ const CALLBACK_URI = "nvisy://auth/callback";
 
 // Where the browser opens for sign-in: the web console, not the API (the app
 // runs on `tauri://`, so it can't use its own origin). With a self-hosted
-// server it's that server, so mint + sign-in happen against the server the app
-// actually talks to.
-const consoleBaseUrl = useConsoleOrigin();
+// server it's the console that server advertises, else the server itself, so
+// mint + sign-in happen against the server the app actually talks to.
+const consoleOrigin = useConsoleOrigin();
 
 // True while the system browser is open for sign-in. The actual sign-in
 // completes out-of-process (the deep link lands via the desktop-auth plugin and
@@ -218,14 +218,14 @@ async function beginBrowserSignIn(): Promise<void> {
 		return;
 	}
 
+	awaitingBrowser.value = true;
 	try {
 		// The web console's login page, carrying the deep-link `redirect_uri` so it
 		// mints and hands the token back to the app rather than entering the console.
 		// `new URL` can throw on a malformed base — kept inside the try so a bad
 		// console URL surfaces as an error rather than an unhandled rejection.
-		const authorizeUrl = new URL("/auth/login", consoleBaseUrl.value);
+		const authorizeUrl = new URL("/auth/login", await consoleOrigin.resolve());
 		authorizeUrl.searchParams.set("redirect_uri", CALLBACK_URI);
-		awaitingBrowser.value = true;
 		await openUrl(authorizeUrl.toString());
 	} catch {
 		// Couldn't hand off to the browser at all — surface it and reveal the

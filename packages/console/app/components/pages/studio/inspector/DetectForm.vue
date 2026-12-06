@@ -87,7 +87,7 @@ function togglePolicy(id: string, checked: boolean | "indeterminate") {
 }
 
 // Every catalogue label, for the "N of M" count and select-all.
-const { sections } = useLabelOptions(() => []);
+const { sections } = useLabelOptions();
 const allLabelIds = computed(() =>
 	sections.value.flatMap((section) => section.items.map((item) => item.id)),
 );
@@ -113,8 +113,8 @@ const listCount = computed(() =>
 );
 
 /** A scope's values as the summary words them, or "any …" when unset. */
-function scopeText(values: string[], anyLabel: string): string {
-	return listSummary(values) || anyLabel.toLowerCase();
+function scopeText(values: string[], anyText: string): string {
+	return listSummary(values) || anyText;
 }
 
 // The run in one line: what it looks for, where, and in which languages.
@@ -132,8 +132,8 @@ const summary = computed(() => {
 				})();
 	return [
 		what,
-		scopeText(countries.value, t("studio.detections.scope.anyJurisdiction")),
-		scopeText(languages.value, t("studio.detections.scope.anyLanguage")),
+		scopeText(countries.value, t("studio.detections.summary.anyJurisdiction")),
+		scopeText(languages.value, t("studio.detections.summary.anyLanguage")),
 	].join(" · ");
 });
 </script>
@@ -147,6 +147,7 @@ const summary = computed(() => {
         :icon="Globe"
         :any-label="t('studio.detections.scope.anyJurisdiction')"
         :label="t('studio.detections.jurisdictions')"
+        :clear-label="t('studio.detections.scope.clearJurisdictions')"
         :options="countryOptions"
         :normalize="toCountryCode"
         :placeholder="t('studio.detections.scope.countriesPlaceholder')"
@@ -156,6 +157,7 @@ const summary = computed(() => {
         :icon="Languages"
         :any-label="t('studio.detections.scope.anyLanguage')"
         :label="t('studio.detections.languages')"
+        :clear-label="t('studio.detections.scope.clearLanguages')"
         :options="languageOptions"
         :normalize="toLanguageTag"
         :placeholder="t('studio.detections.scope.languagesPlaceholder')"
