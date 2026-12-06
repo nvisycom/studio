@@ -8,7 +8,9 @@ import { pillTabClass } from "./pillTab";
  *
  * The active tab is derived from the current path against each tab's `to`
  * (longest-match wins, so `/settings/data` beats the `/settings` root). An
- * optional `#actions` slot sits on the right for section-level controls.
+ * optional `#actions` slot sits on the right for section-level controls. Both
+ * sides shrink when the header narrows, and a row of tabs on either side
+ * scrolls, so every tab stays reachable.
  */
 export interface SectionTab {
 	/** Stable value, the tab's key. */
@@ -57,7 +59,7 @@ const activeValue = computed(() => {
       </NuxtLink>
     </nav>
 
-    <div class="flex shrink-0 items-center gap-2">
+    <div class="flex min-w-0 items-center gap-2">
       <slot name="actions" />
     </div>
   </div>
