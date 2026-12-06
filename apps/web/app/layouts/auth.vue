@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import ThemeToggle from "#console/components/layout/footer/ThemeToggle.vue";
-import LanguageSwitcher from "#console/components/layout/footer/LanguageSwitcher.vue";
+import ThemeToggle from "#console/components/layout/preferences/ThemeToggle.vue";
+import LanguageSwitcher from "#console/components/layout/preferences/LanguageSwitcher.vue";
 import { NvisyLogo } from "#console/components/brand";
 
 /*

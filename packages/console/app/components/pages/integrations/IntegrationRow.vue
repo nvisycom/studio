@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ArrowUpRight, Check, Info } from "@lucide/vue";
 import type { CardProvider } from "#console/composables/integrations/useExploreProviders";
-import { Badge } from "#console/components/ui/badge";
 import { Button } from "#console/components/ui/button";
 import ProviderLogo from "./ProviderLogo.vue";
 
@@ -39,10 +38,7 @@ const linkLabel = computed(() => {
     class="grid h-11 grid-cols-[1.75rem_minmax(9rem,14rem)_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 px-4 text-[13px] hover:bg-muted/40"
   >
     <ProviderLogo :src="provider.icon" :dimmed="dimmed" />
-    <span class="flex min-w-0 items-center gap-1.5">
-      <span class="truncate font-medium text-foreground">{{ provider.name }}</span>
-      <Badge v-if="provider.isNew">{{ t("connections.explore.badges.new") }}</Badge>
-    </span>
+    <span class="truncate font-medium text-foreground">{{ provider.name }}</span>
     <span class="truncate text-muted-foreground">
       {{ provider.description }}
     </span>
