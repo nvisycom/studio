@@ -73,7 +73,7 @@ export function useColumns<TRow extends { id: string }>(
 						"span",
 						{
 							class: [
-								"block min-w-0 truncate text-xs font-normal uppercase tracking-wider",
+								"block min-w-0 truncate text-xs font-normal",
 								alignClass(col.align),
 							],
 						},

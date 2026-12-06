@@ -183,6 +183,7 @@ const columns = computed<VirtualColumn<WorkspaceConnectionSync>[]>(() => [
     <!-- Bare full-width table, filling the remaining height. -->
     <div class="relative min-h-0 flex-1">
       <VirtualTable
+        variant="inset"
         :rows="syncs"
         :loading="isLoading"
         :active-filter-count="Number(statusFilter !== 'all')"

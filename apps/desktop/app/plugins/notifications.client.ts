@@ -8,7 +8,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
  * Everything is driven off the shared notification stream (`useNotifications`),
  * so every notification type — detections, redactions, connection syncs, member
  * events — is delivered natively for free, and the per-event channel selection
- * in Settings governs what reaches the bell (and thus here). The native firing
+ * in Settings governs what reaches the inbox (and thus here). The native firing
  * honors the device toggle (enforced Rust-side in `notify`). On the web nothing
  * runs.
  */
@@ -31,7 +31,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 		{ immediate: true },
 	);
 
-	// New notification -> native one, using the same copy the bell renders.
+	// New notification -> native one, using the same copy the inbox renders.
 	onArrival((n) => {
 		if (!n.payload) return;
 		const { titleKey, messageKey, params } = notificationContent(n.payload);

@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { refDebounced } from "@vueuse/core";
-import { Check, ChevronsUpDown, File as FileIcon } from "@lucide/vue";
+import {
+	Check,
+	ChevronRight,
+	ChevronsUpDown,
+	File as FileIcon,
+} from "@lucide/vue";
+import {
+	FILTER_ROW_CLASS,
+	useInFilterMenu,
+} from "#console/components/ui/virtual-table/menu";
 import { Button } from "#console/components/ui/button";
 import {
 	Combobox,
@@ -23,6 +32,8 @@ import {
  * move on — the label is remembered from the moment of selection.
  */
 const { t } = useI18n();
+// Inside a table's Filter menu, the picker draws as one of its rows.
+const inMenu = useInFilterMenu();
 
 defineOptions({ inheritAttrs: false });
 
@@ -93,7 +104,17 @@ const displayValue = () => "";
   <Combobox v-model="model" :ignore-filter="true" @update:open="resetSearch">
     <ComboboxAnchor as-child>
       <ComboboxTrigger as-child>
+        <!-- Inside a table's Filter menu: a row that opens the list beside it. -->
+        <button v-if="inMenu" v-bind="$attrs" type="button" :class="FILTER_ROW_CLASS">
+          <FileIcon :size="14" class="shrink-0 text-muted-foreground" />
+          <span class="min-w-0 flex-1 truncate">{{ t("common.filePicker.label") }}</span>
+          <span class="max-w-28 truncate text-muted-foreground">
+            {{ selectedLabel || placeholder || t("common.filePicker.placeholder") }}
+          </span>
+          <ChevronRight :size="13" class="shrink-0 text-muted-foreground" />
+        </button>
         <Button
+          v-else
           v-bind="$attrs"
           variant="outline"
           size="sm"
@@ -110,7 +131,12 @@ const displayValue = () => "";
       </ComboboxTrigger>
     </ComboboxAnchor>
 
-    <ComboboxList align="start" :class="contentClass ?? 'w-64'">
+    <ComboboxList
+      align="start"
+      :side="inMenu ? 'right' : 'bottom'"
+      :side-offset="inMenu ? 8 : 4"
+      :class="contentClass ?? 'w-64'"
+    >
       <!-- ComboboxInput drives reka's item registry (so results show). Its
            :display-value returns "" so reka never echoes the selected file id
            into the box; our own v-model is the search term. The wrapper renders

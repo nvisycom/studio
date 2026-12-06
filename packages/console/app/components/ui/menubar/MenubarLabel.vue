@@ -16,7 +16,7 @@ const delegatedProps = reactiveOmit(props, "class", "inset");
     :data-inset="inset ? '' : undefined"
     v-bind="delegatedProps"
     :class="
-      cn('px-2 py-1.5 text-sm font-normal data-[inset]:pl-8', props.class)
+      cn('px-2 py-1.5 text-xs font-medium text-muted-foreground data-[inset]:pl-8', props.class)
     "
   >
     <slot />

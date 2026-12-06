@@ -34,14 +34,15 @@ export function useWorkspaces() {
 		default: () => null,
 	});
 
-	const currentWorkspaceSlug = computed<string | null>(() => {
+	// The workspace in the URL, when the route has one.
+	const routeWorkspaceSlug = computed<string | null>(() => {
 		const param = route.params.workspace;
 		return typeof param === "string" && param.length > 0 ? param : null;
 	});
 
-	// Mirror the active slug into the cookie so it is available for redirects.
+	// Mirror the URL's slug into the cookie so it is available for redirects.
 	watch(
-		currentWorkspaceSlug,
+		routeWorkspaceSlug,
 		(slug) => {
 			if (slug) lastWorkspaceSlug.value = slug;
 		},
@@ -62,6 +63,17 @@ export function useWorkspaces() {
 		// A data source is enough: the local store needs no session, so the
 		// desktop app lists its workspaces logged out.
 		enabled: () => !!list.value,
+	});
+
+	// The active workspace: the URL's, or on the account pages (which belong to
+	// no workspace) the last one visited while it is still one of yours, so the
+	// app stays in it there.
+	const currentWorkspaceSlug = computed<string | null>(() => {
+		if (routeWorkspaceSlug.value) return routeWorkspaceSlug.value;
+		if (!route.path.startsWith("/account")) return null;
+		const last = lastWorkspaceSlug.value;
+		const yours = workspacesQuery.data.value?.some((w) => w.handle === last);
+		return yours ? last : null;
 	});
 
 	const currentWorkspace = computed(() => {
@@ -177,7 +189,7 @@ export function useWorkspaces() {
 	// Switch workspaces by navigating: swap the /w/[workspace] segment in the
 	// current path so the user stays on the same sub-page where possible.
 	function selectWorkspace(workspaceSlug: string) {
-		const current = currentWorkspaceSlug.value;
+		const current = routeWorkspaceSlug.value;
 		const target = current
 			? route.fullPath.replace(`/w/${current}`, `/w/${workspaceSlug}`)
 			: `/w/${workspaceSlug}`;
@@ -188,6 +200,7 @@ export function useWorkspaces() {
 		// Query state
 		workspaces: workspacesQuery.data,
 		isLoading: workspacesQuery.isLoading,
+		isPending: workspacesQuery.isPending,
 		error: workspacesQuery.error,
 		refresh: workspacesQuery.refresh,
 		// Unconditional refetch (bypasses refresh()'s stale gate) for callers
@@ -200,6 +213,7 @@ export function useWorkspaces() {
 		currentWorkspaceId,
 		currentWorkspaceIsLocal,
 		lastWorkspaceSlug,
+		routeWorkspaceSlug,
 		currentWorkspace,
 		selectWorkspace,
 

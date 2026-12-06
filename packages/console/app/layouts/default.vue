@@ -18,7 +18,10 @@ import "vue-sonner/style.css";
 // inside a sidebar item — any trigger anywhere opens the one instance.
 const { isOpen: createWorkspaceOpen } = useCreateWorkspace();
 
-const { workspaces, currentWorkspaceSlug } = useWorkspaces();
+// The guard checks the URL's workspace only: an account page falls back to the
+// last workspace, and a stale one there must not bounce the page.
+const { workspaces, routeWorkspaceSlug: currentWorkspaceSlug } =
+	useWorkspaces();
 
 // Guard the workspace slug in the URL. Once the list loads, if the
 // /w/[workspace] slug isn't one the user belongs to (foreign or stale), send

@@ -57,21 +57,27 @@ function leadingApproval(review: WorkspaceReview): string | undefined {
  *
  * `query` filters the queue (by `assignee` account id, `reviewStatus`, or
  * `documentId`) and paginates it — pass `assignee` to scope to one reviewer.
+ * A `null` query fetches nothing, for a caller still waiting on its filter.
  */
 export function useReviews(
-	query?: MaybeRef<(CursorPagination & WorkspaceReviewsQuery) | undefined>,
+	query?: MaybeRef<
+		(CursorPagination & WorkspaceReviewsQuery) | undefined | null
+	>,
 ) {
-	const { requireContext, currentWorkspaceId } = useWorkspaceContext();
+	const { requireContext, currentWorkspaceId, enabled } = useWorkspaceContext();
 
 	const reviewsQuery = workspaceQuery(
 		"reviews",
 		({ client, workspaceId }) =>
-			client.reviews.listReviews(workspaceId, toValue(query)),
+			client.reviews.listReviews(workspaceId, toValue(query) ?? undefined),
 		{
+			enabled: () => enabled() && toValue(query) !== null,
+			// A `null` query keys apart from the unfiltered one, so it never
+			// shows that list's cached pages.
 			key: () => [
 				"reviews",
 				currentWorkspaceId.value,
-				JSON.stringify(toValue(query) ?? null),
+				toValue(query) === null ? null : JSON.stringify(toValue(query) ?? {}),
 			],
 			staleTime: 0,
 		},

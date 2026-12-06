@@ -1,4 +1,6 @@
 <script setup lang="ts" generic="TRow extends { id: string }">
+import { HeaderSocket } from "#console/components/layout/header";
+import EmptyState from "#console/components/shared/EmptyState.vue";
 import { ref, computed, nextTick, onScopeDispose, watch } from "vue";
 import type { VNodeChild, ComponentPublicInstance } from "vue";
 import { ArrowUp, ArrowDown, ArrowUpDown, Loader2 } from "@lucide/vue";
@@ -15,6 +17,7 @@ import {
 } from "#console/components/ui/sheet";
 import TableFilter from "./TableFilter.vue";
 import TableToolbar from "./TableToolbar.vue";
+import { createReusableTemplate } from "@vueuse/core";
 import TableViewOptions from "./TableViewOptions.vue";
 import type { TableFilterField, VirtualTableSort } from "./filters";
 import { tableFeatureSet } from "./features";
@@ -85,9 +88,15 @@ const props = withDefaults(
 		maxHeight?: string;
 		/** Shared empty-state tile (omit to render nothing when empty). */
 		empty?: VirtualTableEmpty;
+		/**
+		 * `page` runs edge to edge in the content panel, the toolbar and footer on
+		 * hairlines; `inset` boxes the table, for one nested in a page.
+		 */
+		variant?: "page" | "inset";
 	}>(),
 	{
 		hasMore: undefined,
+		variant: "page",
 		filterFields: () => [],
 		showToolbar: true,
 		showFooter: true,
@@ -107,6 +116,8 @@ const slots = defineSlots<
 	Record<`cell-${string}`, (props: { row: TRow }) => unknown> & {
 		/** Optional CTA shown under the empty-state text (e.g. "Clear filters"). */
 		"empty-action"?: () => unknown;
+		/** Options the table adds to the top of its Display menu, e.g. ordering. */
+		"display-options"?: () => unknown;
 		toolbar?: () => unknown;
 		"toolbar-search"?: () => unknown;
 		"toolbar-filters"?: () => unknown;
@@ -196,7 +207,7 @@ function toggleSort(key: string) {
 				: null;
 }
 const effectiveRowHeight = computed(
-	() => props.rowHeight ?? (density.value === "compact" ? 36 : 48),
+	() => props.rowHeight ?? (density.value === "compact" ? 34 : 42),
 );
 const selectedCount = computed(() => props.selection?.selected.value.size ?? 0);
 function clearSelection() {
@@ -547,26 +558,54 @@ function onRowContextMenu(event: MouseEvent, row: TRow) {
 		menuOpen.value = true;
 	});
 }
+
+const [DefineToolbar, ReuseToolbar] = createReusableTemplate<{
+	inHeader: boolean;
+}>();
 </script>
 
 <template>
-  <div class="flex min-h-0 w-full flex-col gap-2" :class="!maxHeight && 'h-full'">
-    <TableToolbar v-if="showToolbar" :active-filters="activeFilters + (activeFilterCount ?? 0)" @reset="resetFilters">
-      <template v-if="$slots['toolbar-search']" #search><slot name="toolbar-search" /></template>
-      <template v-if="$slots.toolbar" #default><slot name="toolbar" /></template>
-      <template v-if="filterFields.length || $slots['toolbar-filters']" #filters>
-        <slot name="toolbar-filters">
-          <TableFilter v-for="field in filterFields" :key="field.key" v-bind="filterProps(field)" :model-value="filterValue(field)" @update:model-value="updateFilter(field, $event)" />
-        </slot>
-      </template>
-      <template #actions>
-        <slot name="toolbar-actions" />
-        <TableViewOptions v-model:density="density" :columns="viewColumns" @toggle-column="toggleColumn" />
-      </template>
-    </TableToolbar>
+  <div
+    class="flex min-h-0 w-full flex-col text-[13px]"
+    :class="[
+      !maxHeight && 'h-full',
+      variant === 'inset' && 'overflow-hidden rounded-lg border border-border/60',
+    ]"
+  >
+    <!-- The table's controls, defined once: in the app header beside the
+         page's title and tabs for a page-wide table, in a row of their own for
+         a nested one. -->
+    <DefineToolbar v-slot="{ inHeader }">
+      <TableToolbar
+        :in-header="inHeader"
+        :class="!inHeader && 'shrink-0 border-b border-border/60 px-4 py-2'"
+        :active-filters="activeFilters + (activeFilterCount ?? 0)"
+        @reset="resetFilters"
+      >
+        <template v-if="$slots['toolbar-search']" #search><slot name="toolbar-search" /></template>
+        <template v-if="$slots.toolbar" #default><slot name="toolbar" /></template>
+        <template v-if="filterFields.length || $slots['toolbar-filters']" #filters>
+          <slot name="toolbar-filters">
+            <TableFilter v-for="field in filterFields" :key="field.key" v-bind="filterProps(field)" :model-value="filterValue(field)" @update:model-value="updateFilter(field, $event)" />
+          </slot>
+        </template>
+        <template #actions>
+          <TableViewOptions v-model:density="density" :columns="viewColumns" @toggle-column="toggleColumn">
+            <template v-if="$slots['display-options']" #default>
+              <slot name="display-options" />
+            </template>
+          </TableViewOptions>
+          <slot name="toolbar-actions" />
+        </template>
+      </TableToolbar>
+    </DefineToolbar>
+    <HeaderSocket v-if="showToolbar && variant === 'page'" end>
+      <ReuseToolbar :in-header="true" />
+    </HeaderSocket>
+    <ReuseToolbar v-else-if="showToolbar" :in-header="false" />
     <div
       ref="containerRef"
-      class="relative min-h-0 w-full flex-1 overflow-auto"
+      class="relative min-h-0 w-full flex-1 overflow-auto [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4"
       :class="density === 'compact' && '[&_td]:py-1'"
       :style="maxHeight ? { maxHeight } : undefined"
       @scroll="onScroll"
@@ -574,27 +613,16 @@ function onRowContextMenu(event: MouseEvent, row: TRow) {
       <!-- Empty state: rendered instead of the table so it fills and centers in
            the available height. -->
       <div v-if="loading" role="status" class="flex min-h-40 items-center justify-center py-12 text-muted-foreground"><Loader2 :size="22" class="animate-spin" /><span class="sr-only">{{ t("table.loadingMore") }}</span></div>
-      <div
+      <EmptyState
         v-else-if="isEmpty && empty"
-        class="flex h-full min-h-[240px] flex-col items-center justify-center py-16 text-center"
+        :icon="empty.icon"
+        :title="empty.title"
+        :description="empty.description"
       >
-        <div
-          class="mx-auto mb-4 flex size-10 items-center justify-center rounded-lg bg-muted/50"
-        >
-          <component :is="empty.icon" class="size-5 text-muted-foreground" />
-        </div>
-        <p class="mb-1 text-sm font-medium text-foreground">{{ empty.title }}</p>
-        <p
-          v-if="empty.description"
-          class="max-w-sm text-sm text-muted-foreground"
-        >
-          {{ empty.description }}
-        </p>
-        <!-- Optional CTA (e.g. a "Clear filters" button). -->
-        <div v-if="$slots['empty-action']" class="mt-4">
+        <template v-if="$slots['empty-action']" #default>
           <slot name="empty-action" />
-        </div>
-      </div>
+        </template>
+      </EmptyState>
 
       <Table
         v-else
@@ -605,7 +633,7 @@ function onRowContextMenu(event: MouseEvent, row: TRow) {
       >
         <TableHeader
         :ref="measureHeader"
-          class="sticky top-0 z-10 bg-background shadow-[inset_0_-1px_0_0_hsl(var(--border))]"
+          class="sticky top-0 z-10 bg-background shadow-[inset_0_-1px_0_0_var(--border)] [&_tr]:border-b-0"
         >
           <TableRow
             v-for="headerGroup in table.getHeaderGroups()"
@@ -614,7 +642,7 @@ function onRowContextMenu(event: MouseEvent, row: TRow) {
             <TableHead
               v-for="header in headerGroup.headers"
               :key="header.id"
-              class="relative"
+              class="relative h-9 text-muted-foreground"
               :class="columnDescriptor(header.column.id)?.width?.startsWith('w-') ? columnDescriptor(header.column.id)?.width : undefined"
               :style="columnStyle(header.column.id)"
               :aria-sort="columnDescriptor(header.column.id)?.sortable ? (sort?.key === header.column.id ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none') : undefined"
@@ -650,7 +678,7 @@ function onRowContextMenu(event: MouseEvent, row: TRow) {
               @focus="focusedIndex = virtualRow.index"
               @keydown="onRowKeydown($event, virtualRow.index)"
               :style="{ height: `${effectiveRowHeight}px` }"
-              class="group cursor-pointer transition-colors focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              class="group cursor-pointer border-border/60 transition-colors focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               :class="
                 menuAffectedIds.has(
                   table.getRowModel().rows[virtualRow.index]!.original.id,
@@ -693,7 +721,7 @@ function onRowContextMenu(event: MouseEvent, row: TRow) {
     </div>
 
     <!-- Nothing to count while the table is empty (its empty state says so). -->
-    <div v-if="showFooter && rows.length > 0" class="flex shrink-0 items-center justify-between gap-3 text-xs tabular-nums text-muted-foreground">
+    <div v-if="showFooter && rows.length > 0" class="flex h-9 shrink-0 items-center justify-between gap-3 border-t border-border/60 px-4 text-xs tabular-nums text-muted-foreground">
       <slot name="footer" :loaded="rows.length" :selected="selectedCount">
         <span>{{ t("table.loaded", { count: rows.length }) }}</span>
         <Button v-if="selectedCount" variant="ghost" size="sm" class="h-7 text-xs" @click="clearSelection">{{ t("table.clearSelection", { count: selectedCount }) }}</Button>
