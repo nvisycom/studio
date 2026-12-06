@@ -46,8 +46,11 @@ export function useCursorPagination<T>(
 	async function loadMore() {
 		if (!cursor.value || isLoadingMore.value) return;
 		isLoadingMore.value = true;
+		// A page requested before the base page changed belongs to the old list.
+		const base = source.value;
 		try {
 			const page = await loadPage(cursor.value);
+			if (source.value !== base) return;
 			extraPages.value = [...extraPages.value, ...page.items];
 			extraCursor.value = page.nextCursor;
 		} finally {
