@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends string">
 import { Check, ChevronDown } from "@lucide/vue";
 import { computed } from "vue";
+import { RadioGroupItem, RadioGroupRoot } from "reka-ui";
 import { Button } from "#console/components/ui/button";
 import {
 	DropdownMenu,
@@ -12,7 +13,8 @@ import { MENU_ROW_CLASS, useInFilterMenu } from "./menu";
 
 /**
  * One property of a table's filters. Inside the Filter menu it reads as its
- * name, then its options as rows, the chosen one checked.
+ * name, then its options as rows, the chosen one checked (a radio group:
+ * arrow keys move the choice, Tab leaves it).
  * In a toolbar row it is a compact dropdown naming the chosen option.
  */
 const props = defineProps<{
@@ -31,21 +33,23 @@ const chosen = computed(
 </script>
 
 <template>
-  <div v-if="inMenu" role="radiogroup" :aria-label="label" class="flex flex-col">
+  <RadioGroupRoot
+    v-if="inMenu"
+    v-model="model"
+    :aria-label="label"
+    class="flex flex-col"
+  >
     <p class="px-2 pt-1.5 pb-1 text-xs text-muted-foreground">{{ label }}</p>
-    <button
+    <RadioGroupItem
       v-for="option in options"
       :key="option.value"
-      type="button"
-      role="radio"
-      :aria-checked="model === option.value"
-:class="MENU_ROW_CLASS"
-      @click="model = option.value"
+      :value="option.value"
+      :class="MENU_ROW_CLASS"
     >
       <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
       <Check v-if="model === option.value" :size="14" class="shrink-0" />
-    </button>
-  </div>
+    </RadioGroupItem>
+  </RadioGroupRoot>
 
   <DropdownMenu v-else>
     <DropdownMenuTrigger as-child>
