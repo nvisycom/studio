@@ -2,9 +2,7 @@
 import { Users, Shield, Clock, Check, XCircle, Loader2, X } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import { EntityAvatar } from "#console/components/avatar";
-import type { InvitePreview, WorkspaceRole } from "@nvisy/sdk/datatypes";
-
-useHead({ title: "Join Workspace" });
+import type { WorkspaceRole } from "@nvisy/sdk/datatypes";
 
 definePageMeta({
 	layout: "default",
@@ -12,63 +10,20 @@ definePageMeta({
 
 const { t } = useI18n();
 const route = useRoute();
-const { isAuthenticated } = useAuth();
-const { $nvisyClient } = useNuxtApp();
-const { refresh: refreshWorkspaces } = useWorkspaces();
 
-const inviteCode = computed(() => route.params.code as string);
+useHead({ title: () => t("invite.title") });
 
-// Fetch invite preview (requires authentication)
-const previewQuery = useQuery({
-	key: () => ["invite-preview", inviteCode.value],
-	query: async (): Promise<InvitePreview> => {
-		const client = $nvisyClient.value;
-		if (!client) throw new Error("Not authenticated");
-		return await client.invites.previewInvite(inviteCode.value);
-	},
-	enabled: () => !!inviteCode.value && isAuthenticated.value,
-});
-
-// Accept invite mutation
-const acceptMutation = useMutation({
-	mutation: async () => {
-		const client = $nvisyClient.value;
-		if (!client) throw new Error("Not authenticated");
-		return await client.invites.replyToInviteCode(inviteCode.value, {
-			acceptInvite: true,
-		});
-	},
-	async onSuccess() {
-		// Refresh workspaces list and land in the newly joined workspace.
-		const handle = preview.value?.workspaceHandle;
-		await refreshWorkspaces();
-		navigateTo(handle ? `/w/${handle}` : "/");
-	},
-});
-
-// Decline invite mutation
-const declineMutation = useMutation({
-	mutation: async () => {
-		const client = $nvisyClient.value;
-		if (!client) throw new Error("Not authenticated");
-		return await client.invites.replyToInviteCode(inviteCode.value, {
-			acceptInvite: false,
-		});
-	},
-	onSuccess() {
-		navigateTo("/");
-	},
-});
-
-const preview = computed(() => previewQuery.data.value);
-const isLoading = computed(() => previewQuery.isLoading.value);
-const error = computed(() => previewQuery.error.value);
-const isAccepting = computed(() => acceptMutation.isLoading.value);
-const isDeclining = computed(() => declineMutation.isLoading.value);
+const {
+	preview,
+	isLoading,
+	error,
+	acceptAsync,
+	isAccepting,
+	declineAsync,
+	isDeclining,
+	replyError,
+} = useInviteCode(() => route.params.code as string);
 const isProcessing = computed(() => isAccepting.value || isDeclining.value);
-const actionError = computed(
-	() => acceptMutation.error.value || declineMutation.error.value,
-);
 
 const isExpired = computed(() => {
 	if (!preview.value?.expiresAt) return false;
@@ -101,12 +56,24 @@ function formatExpiryTime(expiresAt: string): string {
 	return t("invite.expiresInHours", { hours: diffHours });
 }
 
-function handleAccept() {
-	acceptMutation.mutate();
+// A failed reply shows through `replyError`.
+async function handleAccept() {
+	const handle = preview.value?.workspaceHandle;
+	try {
+		await acceptAsync();
+	} catch {
+		return;
+	}
+	navigateTo(handle ? `/w/${handle}` : "/");
 }
 
-function handleDecline() {
-	declineMutation.mutate();
+async function handleDecline() {
+	try {
+		await declineAsync();
+	} catch {
+		return;
+	}
+	navigateTo("/");
 }
 </script>
 
@@ -125,7 +92,7 @@ function handleDecline() {
         v-else-if="error"
         class="flex flex-col items-center py-12 text-center"
       >
-        <XCircle class="mb-4 size-9 text-red-500" />
+        <XCircle class="mb-4 size-9 text-destructive" />
         <h1 class="text-xl font-medium tracking-tight text-foreground">
           {{ t("invite.error.title") }}
         </h1>
@@ -193,11 +160,11 @@ function handleDecline() {
         </div>
 
         <p
-          v-if="actionError"
+          v-if="replyError"
           role="alert"
-          class="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/50 dark:text-red-400"
+          class="mt-4 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
         >
-          {{ (actionError as any).message || t("invite.joinError") }}
+          {{ getErrorMessage(replyError, t("invite.joinError")) }}
         </p>
 
         <div class="mt-5 flex gap-2">

@@ -5,21 +5,20 @@ import { Button } from "#console/components/ui/button";
 import { Input } from "#console/components/ui/input";
 import { Label } from "#console/components/ui/label";
 import { Textarea } from "#console/components/ui/textarea";
-import { AvatarUploadCard } from "#console/components/avatar";
+import { AvatarUpload } from "#console/components/avatar";
 import {
 	SettingsRow,
 	SettingsSection,
 	SettingsPage,
 } from "#console/components/pages/settings";
-import { ConfirmDialog } from "#console/components/shared";
-
-useHead({ title: "Workspace Settings" });
+import { ConfirmDialog, LoadingState } from "#console/components/shared";
 
 definePageMeta({
 	pageCategory: "header.category.settings",
 });
 
 const { t } = useI18n();
+useHead({ title: () => t("settings.pages.general") });
 // A local folder-workspace has no server avatar and no membership, so hide the
 // avatar upload and "leave workspace" for it; name/description edits stay (they
 // go through the local seam). Gated on the workspace's origin, not the session,
@@ -51,13 +50,11 @@ const avatarSrc = computed(
 		avatarPreview.value || resolveAvatarUrl(currentWorkspace.value?.avatarUrl),
 );
 
-// Form state - use empty string as initial value
 const workspaceName = ref("");
 const workspaceDescription = ref("");
 
 const { copied: copiedWorkspaceId, copy } = useCopyToClipboard();
 
-// Dialog state
 const isLeaveDialogOpen = ref(false);
 const isDeleteDialogOpen = ref(false);
 const deleteConfirmName = ref("");
@@ -66,24 +63,25 @@ watch(isDeleteDialogOpen, (isOpen) => {
 	if (!isOpen) deleteConfirmName.value = "";
 });
 
-// Initialize the form from workspace data whenever the loaded workspace changes
-// (first load or a workspace switch). A single watcher avoids a reset-then-init
-// race: separate watchers on the workspace and its slug both fire on a route
-// change, and pre-flush order would let the reset blank the just-filled form.
+// The form follows the workspace: on load, on a switch, and on a refetch,
+// unless it holds edits to the same workspace that aren't saved yet.
 watch(
-	() => currentWorkspace.value,
-	(workspace) => {
+	currentWorkspace,
+	(workspace, previous) => {
 		if (!workspace) return;
+		const edited =
+			previous?.id === workspace.id &&
+			(workspaceName.value !== previous.displayName ||
+				workspaceDescription.value !== (previous.description ?? ""));
+		if (edited) return;
 		workspaceName.value = workspace.displayName;
 		workspaceDescription.value = workspace.description ?? "";
 	},
 	{ immediate: true },
 );
 
-// Check if current user is owner
 const isOwner = computed(() => currentWorkspace.value?.memberRole === "owner");
 
-// Check if info has changed
 const hasInfoChanges = computed(() => {
 	if (!currentWorkspace.value) return false;
 	return (
@@ -92,7 +90,6 @@ const hasInfoChanges = computed(() => {
 	);
 });
 
-// Functions
 function copyWorkspaceId() {
 	if (currentWorkspaceSlug.value) copy(currentWorkspaceSlug.value);
 }
@@ -106,7 +103,7 @@ async function saveWorkspaceInfo() {
 			workspaceId,
 			updates: {
 				displayName: workspaceName.value,
-				description: workspaceDescription.value || undefined,
+				description: workspaceDescription.value,
 			},
 		});
 		toast.success(t("settings.workspace.messages.saved"));
@@ -137,7 +134,7 @@ async function uploadAvatar(file: File) {
 		toast.success(t("settings.workspace.messages.avatarUploaded"));
 	} catch (error) {
 		toast.error(t("settings.workspace.errors.avatarUploadFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(error, t("common.errors.tryAgain")),
 		});
 	} finally {
 		URL.revokeObjectURL(avatarPreview.value);
@@ -153,7 +150,7 @@ async function removeAvatar() {
 		toast.success(t("settings.workspace.messages.avatarRemoved"));
 	} catch (error) {
 		toast.error(t("settings.workspace.errors.avatarRemoveFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(error, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -190,7 +187,6 @@ async function handleDeleteWorkspace() {
 	}
 }
 
-// Validate delete confirmation
 const canDelete = computed(() => {
 	if (!currentWorkspace.value) return false;
 	return deleteConfirmName.value === currentWorkspace.value.displayName;
@@ -199,20 +195,14 @@ const canDelete = computed(() => {
 
 <template>
   <SettingsPage
-    :title="t('header.tabs.settings.general')"
+    :title="t('settings.pages.general')"
     :description="t('settings.workspace.generalDescription')"
   >
-    <div
-      v-if="isPendingWorkspaces"
-      class="flex items-center justify-center py-12"
-    >
-      <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-    </div>
+    <LoadingState v-if="isPendingWorkspaces" />
 
     <template v-else-if="currentWorkspace">
-
       <!-- Workspace avatar (server-only, hidden offline). -->
-      <AvatarUploadCard
+      <AvatarUpload
         v-if="!localWorkspace"
         :name="currentWorkspace.displayName"
         :src="avatarSrc"
