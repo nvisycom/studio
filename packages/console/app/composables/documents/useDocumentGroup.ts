@@ -35,6 +35,9 @@ export interface DocumentGroupView {
 	key: DocumentGroup;
 	rows: WorkspaceDocumentSummary[];
 	total: number;
+	/** How many are still to load: the total less what the group has loaded,
+	 * counting rows that show in another group. */
+	remaining: number;
 	hasMore: boolean;
 	loadMore: () => void;
 	isLoadingMore: boolean;
@@ -155,6 +158,10 @@ export function useDocumentGroups(
 						(row) => home.value.get(row.id)?.key === key,
 					),
 					total: group.total.value,
+					remaining: Math.max(
+						0,
+						group.total.value - group.documents.value.length,
+					),
 					hasMore: group.hasMore.value,
 					loadMore: group.loadMore,
 					isLoadingMore: group.isLoadingMore.value,
