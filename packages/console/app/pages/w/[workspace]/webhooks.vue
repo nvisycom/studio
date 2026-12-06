@@ -14,12 +14,11 @@ import { ConfirmDialog } from "#console/components/shared";
 import { Button } from "#console/components/ui/button";
 
 const { t } = useI18n();
+useHead({ title: () => t("header.category.webhooks") });
 
 // Server-only: hidden from the nav for a local workspace; redirect out if its
 // route is reached directly (bookmark / command menu) while local.
 useServerOnlyPage();
-
-useHead({ title: "Webhooks" });
 
 // Webhooks is a standalone section (no sibling tabs), so the header shows its
 // category name rather than a tab row.
@@ -30,11 +29,15 @@ definePageMeta({
 const {
 	webhooks,
 	isLoading,
+	error,
+	refresh,
 	createWebhookAsync,
 	updateWebhookAsync,
 	deleteWebhookAsync,
 	testWebhookAsync,
 	isCreating: isCreatingWebhook,
+	isUpdating: isUpdatingWebhook,
+	isDeleting: isDeletingWebhook,
 } = useWebhooks();
 
 const isCreateDialogOpen = ref(false);
@@ -64,9 +67,9 @@ async function handleCreateWebhook(data: {
 		});
 		isCreateDialogOpen.value = false;
 		toast.success(t("connections.toast.webhookCreated"));
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("connections.toast.webhookCreateFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -92,9 +95,9 @@ async function handleUpdateWebhook(data: {
 		});
 		isEditDialogOpen.value = false;
 		toast.success(t("connections.toast.webhookUpdated"));
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("connections.toast.webhookUpdateFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -104,9 +107,9 @@ async function handleDeleteWebhook(webhookId: string) {
 		await deleteWebhookAsync(webhookId);
 		isDeleteDialogOpen.value = false;
 		toast.success(t("connections.toast.webhookDeleted"));
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("connections.toast.webhookDeleteFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -138,9 +141,9 @@ async function toggleWebhookStatus(webhookId: string, active: boolean) {
 				? t("connections.toast.webhookActivated")
 				: t("connections.toast.webhookDeactivated"),
 		);
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("connections.toast.webhookUpdateFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -165,9 +168,9 @@ async function testWebhook(webhookId: string) {
 				}),
 			});
 		}
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("connections.toast.webhookTestFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -176,70 +179,71 @@ async function testWebhook(webhookId: string) {
 <template>
   <!-- Edge to edge in the content panel; the table fills and scrolls. -->
   <div class="flex min-h-0 flex-1 flex-col">
-    <div class="flex min-h-0 w-full flex-1 flex-col">
-      <!-- Bare full-width table, filling the remaining height. Its toolbar row
-           carries the count and the create action, next to View. -->
-      <div class="relative min-h-0 flex-1">
-        <WebhooksTable
-          :webhooks="webhooks ?? []"
-          :loading="isLoading"
-          :empty="{
-            icon: WebhookIcon,
-            title: t('connections.sections.webhooks.noWebhooksTitle'),
-            description: t('connections.sections.webhooks.noWebhooksDescription'),
-          }"
-          @edit="openEditDialog"
-          @delete="openDeleteDialog"
-          @test="testWebhook"
-          @toggle-status="toggleWebhookStatus"
-        >
-          <template #empty-action>
-            <Button size="sm" variant="outline" @click="isCreateDialogOpen = true">
-              {{ t("connections.actions.createWebhook") }}
-            </Button>
-          </template>
-          <template #toolbar-actions>
-            <WebhookSheet
-              v-model:open="isCreateDialogOpen"
-              mode="create"
-              :is-loading="isCreatingWebhook"
-              @submit="handleCreateWebhook"
-            />
-          </template>
-        </WebhooksTable>
-      </div>
-
-      <!-- Dialogs -->
-      <WebhookSheet
-        v-model:open="isEditDialogOpen"
-        mode="edit"
-        :webhook="selectedWebhook"
-        @submit="handleUpdateWebhook"
-      />
-
-      <ConfirmDialog
-        v-model:open="isDeleteDialogOpen"
-        :title="
-          t('connections.dialogs.deleteWebhook.title', {
-            name: selectedWebhook?.displayName,
-          })
-        "
-        :description="t('connections.dialogs.deleteWebhook.description')"
-        :confirm-label="t('connections.dialogs.deleteWebhook.confirm')"
-        :cancel-label="t('connections.dialogs.deleteWebhook.cancel')"
-        @confirm="selectedWebhook && handleDeleteWebhook(selectedWebhook.id)"
+    <!-- Bare full-width table, filling the remaining height. Its toolbar row
+         carries the count and the create action, next to View. -->
+    <div class="relative min-h-0 flex-1">
+      <WebhooksTable
+        :webhooks="webhooks ?? []"
+        :loading="isLoading"
+        :empty="{
+          icon: WebhookIcon,
+          title: t('connections.sections.webhooks.noWebhooksTitle'),
+        }"
+        :error="error"
+        @retry="refresh()"
+        @edit="openEditDialog"
+        @delete="openDeleteDialog"
+        @test="testWebhook"
+        @toggle-status="toggleWebhookStatus"
       >
-        <template v-if="selectedWebhook" #details>
-          <div class="min-w-0">
-            <p class="truncate text-sm font-medium text-foreground">
-              {{ selectedWebhook.displayName }}
-            </p>
-            <p class="truncate font-mono text-xs text-muted-foreground">
-              {{ selectedWebhook.url }}
-            </p>
-          </div>
+        <template #empty-action>
+          <Button size="sm" @click="isCreateDialogOpen = true">
+            {{ t("connections.actions.createWebhook") }}
+          </Button>
         </template>
-      </ConfirmDialog>
+        <template #toolbar-actions>
+          <WebhookSheet
+            v-model:open="isCreateDialogOpen"
+            mode="create"
+            :is-loading="isCreatingWebhook"
+            @submit="handleCreateWebhook"
+          />
+        </template>
+      </WebhooksTable>
     </div>
+
+    <!-- Dialogs -->
+    <WebhookSheet
+      v-model:open="isEditDialogOpen"
+      mode="edit"
+      :webhook="selectedWebhook"
+      :is-loading="isUpdatingWebhook"
+      @submit="handleUpdateWebhook"
+    />
+
+    <ConfirmDialog
+      v-model:open="isDeleteDialogOpen"
+      :title="
+        t('connections.dialogs.deleteWebhook.title', {
+          name: selectedWebhook?.displayName,
+        })
+      "
+      :description="t('connections.dialogs.deleteWebhook.description')"
+      :confirm-label="t('connections.dialogs.deleteWebhook.confirm')"
+      :cancel-label="t('connections.dialogs.deleteWebhook.cancel')"
+      :is-loading="isDeletingWebhook"
+      @confirm="selectedWebhook && handleDeleteWebhook(selectedWebhook.id)"
+    >
+      <template v-if="selectedWebhook" #details>
+        <div class="min-w-0">
+          <p class="truncate text-sm font-medium text-foreground">
+            {{ selectedWebhook.displayName }}
+          </p>
+          <p class="truncate font-mono text-xs text-muted-foreground">
+            {{ selectedWebhook.url }}
+          </p>
+        </div>
+      </template>
+    </ConfirmDialog>
   </div>
 </template>

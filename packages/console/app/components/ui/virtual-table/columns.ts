@@ -15,8 +15,6 @@ export interface VirtualColumn<TRow> {
 	header?: string;
 	/** Fixed width, e.g. "200px" or a tailwind width class like "w-10". */
 	width?: string;
-	/** Expose a controlled sort toggle; the caller applies the sort to its query. */
-	sortable?: boolean;
 	/** Whether this column can be hidden in View options. Defaults to true. */
 	hideable?: boolean;
 	/** Allow resizing this column. Defaults to true. */
@@ -68,9 +66,8 @@ export type VirtualCell =
 
 export type BadgeVariant = "default" | "secondary" | "outline" | "destructive";
 
-/** Optional empty-state descriptor (the shared muted tile). */
+/** What an empty table says: an icon and a title naming the situation. */
 export interface VirtualTableEmpty {
 	icon: Component;
 	title: string;
-	description?: string;
 }

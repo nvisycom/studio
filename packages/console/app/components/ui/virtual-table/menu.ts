@@ -8,12 +8,9 @@ import { type InjectionKey, type Ref, inject, ref } from "vue";
 export const TABLE_FILTER_MENU: InjectionKey<Ref<boolean>> =
 	Symbol("table-filter-menu");
 
-/**
- * Whether this filter sits inside a table's Filter menu. Outside any table
- * there's no toolbar to ask, so `fallback` decides.
- */
-export function useInFilterMenu(fallback = false): Ref<boolean> {
-	return inject(TABLE_FILTER_MENU, ref(fallback));
+/** Whether this filter sits inside a table's Filter menu. */
+export function useInFilterMenu(): Ref<boolean> {
+	return inject(TABLE_FILTER_MENU, ref(false));
 }
 
 /** A row of a menu-like list: an option, or a filter that opens its own. */

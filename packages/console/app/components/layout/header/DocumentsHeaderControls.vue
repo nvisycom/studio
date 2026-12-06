@@ -2,10 +2,10 @@
 import { ArrowDownToLine, FileType, Upload } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import {
+	FilterChoices,
 	TableSearch,
 	TableToolbar,
 } from "#console/components/ui/virtual-table";
-import { MultiSelect } from "#console/components/ui/multi-select";
 import HeaderTabs from "./HeaderTabs.vue";
 import {
 	DOCUMENTS_TABS,
@@ -13,7 +13,7 @@ import {
 } from "#console/composables/documents/useDocumentsView";
 
 /**
- * The Documents page's header: its title and views (each with its count), then
+ * The Documents page's header controls: its views (each with its count), then
  * search, the format filter, import and upload. It reads the shared
  * `useDocumentsView` state, so the header and the page body stay in sync.
  */
@@ -42,40 +42,41 @@ const tabs = computed(() =>
 </script>
 
 <template>
-  <!-- The page's title and its views on the left; search, the format filter,
-       and import and upload on the right. The bar is a
-       container, so the action labels drop to icons when the header narrows. -->
+  <!-- The page's views on the left (its title is the header's category);
+       search, the format filter, and import and upload on the right. The bar
+       is a container, so the action labels drop to icons when it narrows. -->
   <div class="@container flex w-full min-w-0 items-center gap-2">
-    <span class="shrink-0 text-sm font-medium text-foreground">
-      {{ t("sidebar.documents") }}
-    </span>
     <!-- Stages are the server's; a local workspace's documents have none. -->
     <HeaderTabs
       v-if="!currentWorkspaceIsLocal"
       v-model="tab"
-      class="ml-2"
       :label="t('documents.tabs.label')"
       :tabs="tabs"
     />
 
-    <TableToolbar in-header class="ml-auto">
+    <TableToolbar
+      in-header
+      class="ml-auto"
+      :active-filters="selectedFormats.length"
+      @reset="selectedFormats = []"
+    >
       <template #search>
         <TableSearch
           v-model="searchQuery"
           :placeholder="t('documents.filters.search')"
         />
       </template>
-      <MultiSelect
-        v-model="selectedFormats"
-        :options="formatOptions"
-        :label="t('documents.filters.format')"
-        searchable
-        :search-placeholder="t('documents.filters.formatSearch')"
-        :empty-text="t('documents.filters.noFormats')"
-        item-class="font-mono text-xs"
-        compact
-        :icon="FileType"
-      />
+      <template #filters>
+        <FilterChoices
+          v-model="selectedFormats"
+          :options="formatOptions"
+          :label="t('documents.filters.format')"
+          :icon="FileType"
+          :search-placeholder="t('documents.filters.formatSearch')"
+          :empty-text="t('documents.filters.noFormats')"
+          item-class="font-mono text-xs"
+        />
+      </template>
       <Button
         variant="ghost"
         size="sm"
