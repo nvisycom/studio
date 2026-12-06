@@ -15,7 +15,7 @@ import { EmptyState, SectionHeader } from "#console/components/shared";
 const { t, locale } = useI18n();
 const { wLink } = useWorkspaceLink();
 
-// Notifications belong to the account on the server.
+// Notifications live on the server, so a local workspace has none.
 useServerOnlyPage();
 useHead({ title: () => t("inbox.title") });
 definePageMeta({ pageCategory: "inbox.title" });
@@ -35,12 +35,16 @@ const {
 } = useWorkspaceNotifications({ list: true });
 
 // Read here since the list was loaded, so a row loses its dot at once. A
-// failed mark puts the dot back, so opening the row again retries it.
+// failed mark puts the dot back, so opening the row again retries it, unless
+// "Mark all as read" has succeeded since and marked it anyway.
 const readHere = ref(new Set<string>());
+let markAllRuns = 0;
 function onOpen(id: string, unread: boolean) {
 	if (!unread) return;
 	readHere.value = new Set(readHere.value).add(id);
+	const runs = markAllRuns;
 	markRead(id).catch(() => {
+		if (runs !== markAllRuns) return;
 		const next = new Set(readHere.value);
 		next.delete(id);
 		readHere.value = next;
@@ -50,6 +54,7 @@ function onOpen(id: string, unread: boolean) {
 async function readAll() {
 	try {
 		await markAllRead();
+		markAllRuns++;
 		readHere.value = new Set(notifications.value.map((n) => n.id));
 	} catch {
 		toast.error(t("inbox.markAllReadFailed"));
