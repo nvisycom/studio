@@ -62,7 +62,7 @@ impl LocalEngine {
     /// - A [`MalformedInput`](ErrorKind::MalformedInput) error if the value is
     ///   not a well-formed serialized audit, or an entity's trail does not
     ///   verify.
-    pub fn deserialize_audit(&self, audit: serde_json::Value) -> Result<Audit> {
+    pub fn deserialize_audit(audit: serde_json::Value) -> Result<Audit> {
         Schema::builtin().read_unchecked(audit)
     }
 

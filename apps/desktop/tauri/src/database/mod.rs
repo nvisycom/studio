@@ -28,29 +28,13 @@ pub async fn open<R: Runtime>(app: &AppHandle<R>) -> Result<Store> {
     Ok(Store::open(dir.join(DB_FILE)).await?)
 }
 
-/// A collection the web layer's local repository names, one per entity table.
-/// An unknown name fails to deserialize, so it never reaches a command body.
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Collection {
-    Policies,
-    Scopes,
-    Matchers,
-    Pipelines,
-    Labels,
-    Detections,
-    Redactions,
-    Workspaces,
-    Documents,
-}
-
-/// Runs `$op` with `$repo` bound to the typed repository for `$collection`.
-///
-/// Every repository is a distinct type, so the operation is expanded once per
-/// collection rather than called through a shared trait object.
-macro_rules! dispatch {
-    ($store:expr, $collection:expr, |$repo:ident| $op:expr) => {
-        dispatch!(@arms $store, $collection, |$repo| $op;
+/// Expands `$callback!` with every collection the store holds, as
+/// `Variant => accessor` pairs (the [`Collection`] variant and the [`Store`]
+/// method returning its typed repository), after the callback's own arguments.
+/// The one list both the [`Collection`] enum and [`dispatch!`] are built from.
+macro_rules! collections {
+    ($callback:ident! { $($args:tt)* }) => {
+        $callback! { $($args)*;
             Policies => policies,
             Scopes => scopes,
             Matchers => matchers,
@@ -60,10 +44,39 @@ macro_rules! dispatch {
             Redactions => redactions,
             Workspaces => workspaces,
             Documents => documents,
-        )
+        }
     };
-    (@arms $store:expr, $collection:expr, |$repo:ident| $op:expr;
-        $($variant:ident => $accessor:ident,)*) => {
+}
+
+/// Declares [`Collection`] from the [`collections!`] list.
+macro_rules! collection_enum {
+    (; $($variant:ident => $accessor:ident,)*) => {
+        /// A collection the web layer's local repository names, one per entity
+        /// table. An unknown name fails to deserialize, so it never reaches a
+        /// command body.
+        #[derive(Clone, Copy, Deserialize)]
+        #[serde(rename_all = "lowercase")]
+        pub enum Collection {
+            $($variant,)*
+        }
+    };
+}
+
+collections!(collection_enum! {});
+
+/// Runs `$op` with `$repo` bound to the typed repository for `$collection`.
+///
+/// Every repository is a distinct type, so the operation is expanded once per
+/// collection rather than called through a shared trait object.
+macro_rules! dispatch {
+    ($store:expr, $collection:expr, |$repo:ident| $op:expr) => {
+        collections!(dispatch_arms! { $store, $collection, |$repo| $op })
+    };
+}
+
+/// The `match` [`dispatch!`] expands to, one arm per collection.
+macro_rules! dispatch_arms {
+    ($store:expr, $collection:expr, |$repo:ident| $op:expr; $($variant:ident => $accessor:ident,)*) => {
         match $collection {
             $(Collection::$variant => {
                 let $repo = $store.$accessor();
@@ -74,20 +87,13 @@ macro_rules! dispatch {
 }
 
 /// Lists one page of a collection's records, newest first, optionally scoped to
-/// a workspace. `after` resumes from a previous page's `nextCursor`.
+/// a workspace. `query.after` resumes from a previous page's `nextCursor`.
 #[tauri::command]
 pub async fn store_list(
     store: State<'_, Store>,
     collection: Collection,
-    workspace_id: Option<String>,
-    after: Option<String>,
-    limit: Option<i64>,
+    query: ListQuery,
 ) -> Result<Page> {
-    let query = ListQuery {
-        workspace_id,
-        after,
-        limit,
-    };
     Ok(dispatch!(store, collection, |repo| repo.list(query).await)?)
 }
 
