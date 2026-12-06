@@ -15,6 +15,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{ "focus-entity": [id: string] }>();
 
+const { labelName } = useLabels();
+
 const parsed = computed(() => parseCsv(props.text));
 
 // Header labels (when enabled) and the data rows beneath them, each tagged with
@@ -128,7 +130,7 @@ function cellParts(row: number, col: number, value: string): Part[] {
                 type="button"
                 :data-entity="part.entity.id"
                 :data-category="part.entity.category ?? undefined"
-                :title="part.entity.label"
+                :title="labelName(part.entity.label)"
                 class="chip"
                 :class="{ 'chip--active': activeEntityId === part.entity.id }"
                 @click="emit('focus-entity', part.entity.id)"

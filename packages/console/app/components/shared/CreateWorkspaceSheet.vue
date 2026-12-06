@@ -8,6 +8,7 @@ import {
 	FolderOpen,
 	Check,
 } from "@lucide/vue";
+import { RadioGroupItem, RadioGroupRoot } from "reka-ui";
 import { toast } from "vue-sonner";
 import type { CreateWorkspace, RasterPolicy } from "@nvisy/sdk/datatypes";
 import {
@@ -131,10 +132,7 @@ async function chooseFolder() {
 		const picked = await pickFolder();
 		if (!picked) return; // Cancelled.
 		folder.value = picked;
-		if (!displayName.value.trim()) {
-			displayName.value =
-				picked.split(/[/\\]/).filter(Boolean).pop() ?? "Workspace";
-		}
+		if (!displayName.value.trim()) displayName.value = folderName(picked);
 	} catch (error) {
 		toast.error(t("workspace.create.folderError"), {
 			description: getErrorMessage(error, t("common.errors.tryAgain")),
@@ -173,12 +171,7 @@ async function createWorkspace() {
 	}
 }
 
-/** The last two segments of the chosen folder path, for display. */
-const folderDisplay = computed(() => {
-	if (!folder.value) return "";
-	const parts = folder.value.split(/[/\\]/).filter(Boolean);
-	return parts.length <= 2 ? folder.value : `…/${parts.slice(-2).join("/")}`;
-});
+const folderDisplay = computed(() => shortFolderPath(folder.value ?? ""));
 </script>
 
 <template>
@@ -200,16 +193,21 @@ const folderDisplay = computed(() => {
         </Alert>
 
         <!-- Type choice (only when both kinds are available). -->
-        <div v-if="showTypeChoice" class="grid grid-cols-2 gap-3">
-          <button
+        <RadioGroupRoot
+          v-if="showTypeChoice"
+          v-model="mode"
+          :aria-label="t('workspace.create.typeLabel')"
+          orientation="horizontal"
+          class="grid grid-cols-2 gap-3"
+        >
+          <RadioGroupItem
             v-for="opt in MODE_OPTIONS"
             :key="opt.value"
-            type="button"
-            class="flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left transition-colors"
+            :value="opt.value"
+            class="flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             :class="mode === opt.value
               ? 'border-foreground/30 bg-muted/50'
               : 'border-border/60 hover:bg-muted/40'"
-            @click="mode = opt.value"
           >
             <div class="flex w-full items-center gap-2">
               <component :is="opt.icon" :size="14" class="text-foreground" />
@@ -223,13 +221,14 @@ const folderDisplay = computed(() => {
             <span class="text-xs text-muted-foreground">
               {{ t(`workspace.create.${opt.hint}`) }}
             </span>
-          </button>
-        </div>
+          </RadioGroupItem>
+        </RadioGroupRoot>
 
         <!-- LOCAL: a folder + a name. -->
         <template v-if="mode === 'local'">
           <div class="space-y-1.5">
-            <Label>{{ t("workspace.create.folderLabel") }}</Label>
+            <!-- Names the field, not the buttons: theirs say what they do. -->
+            <Label as="p">{{ t("workspace.create.folderLabel") }}</Label>
             <div
               v-if="folder"
               class="flex items-center gap-2.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5"
@@ -341,11 +340,11 @@ const folderDisplay = computed(() => {
           <CollapsibleContent class="space-y-5">
             <!-- Raster policy -->
             <div class="flex items-center justify-between gap-4">
-              <Label>{{
+              <Label for="workspace-raster">{{
                 t("settings.workspace.options.raster.label")
               }}</Label>
               <Select v-model="raster">
-                <SelectTrigger class="h-9 w-[200px] shrink-0">
+                <SelectTrigger id="workspace-raster" class="w-[200px] shrink-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -358,24 +357,29 @@ const folderDisplay = computed(() => {
 
             <!-- Review: required approvals -->
             <div class="flex items-center justify-between gap-4">
-              <Label>{{
+              <Label for="workspace-min-approvals">{{
                 t("settings.workspace.reviews.minApprovals.label")
               }}</Label>
               <Input
+                id="workspace-min-approvals"
                 v-model.number="minApprovals"
                 type="number"
                 min="1"
                 max="100"
-                class="h-9 w-20 shrink-0"
+                class="w-20 shrink-0"
               />
             </div>
 
             <!-- Review: author can approve -->
             <div class="flex items-center justify-between gap-4">
-              <Label>{{
+              <Label for="workspace-author-can-approve">{{
                 t("settings.workspace.reviews.authorCanApprove.label")
               }}</Label>
-              <Switch v-model="authorCanApprove" class="shrink-0" />
+              <Switch
+                id="workspace-author-can-approve"
+                v-model="authorCanApprove"
+                class="shrink-0"
+              />
             </div>
           </CollapsibleContent>
         </Collapsible>

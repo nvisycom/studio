@@ -4,7 +4,9 @@ import type { Delta } from "#console/utils/analytics";
 /**
  * One headline number: a label, the value, its change against the previous
  * period, and a sparkline of the period. Selectable (it drives a chart), a link
- * (it opens the list behind the number), or static.
+ * (it opens the list behind the number), or static. In a narrow column the
+ * sparkline hides and the change wraps under the value, so the value keeps
+ * its room.
  */
 const props = defineProps<{
 	label: string;
@@ -70,7 +72,7 @@ const tag = computed(() =>
     :to="to"
     :type="selectable && !to ? 'button' : undefined"
     :aria-pressed="selectable && !to ? active : undefined"
-    class="group relative flex min-w-0 flex-col gap-1 px-5 py-4 text-left"
+    class="group @container relative flex min-w-0 flex-col gap-1 px-5 py-4 text-left"
     :class="[
       active && 'bg-muted/40 shadow-[inset_0_-2px_0_var(--foreground)]',
       (selectable || to) && !active && 'hover:bg-muted/30',
@@ -81,7 +83,7 @@ const tag = computed(() =>
       {{ label }}
     </span>
     <div class="flex items-end justify-between gap-3">
-      <div class="flex min-w-0 items-baseline gap-2">
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
         <span
           class="truncate text-2xl font-semibold leading-tight tabular-nums text-foreground"
         >
@@ -100,7 +102,7 @@ const tag = computed(() =>
         :width="SPARK_W"
         :height="SPARK_H"
         :viewBox="`0 0 ${SPARK_W} ${SPARK_H}`"
-        class="shrink-0 overflow-visible"
+        class="hidden shrink-0 overflow-visible @min-[13rem]:block"
         aria-hidden="true"
       >
         <path

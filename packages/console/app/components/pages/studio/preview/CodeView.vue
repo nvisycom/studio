@@ -22,6 +22,8 @@ withDefaults(
 
 defineEmits<{ "focus-entity": [id: string] }>();
 
+const { labelName } = useLabels();
+
 // Syntax-token color. A "fuller" code palette via CSS custom properties (see
 // <style>) so both light and dark themes stay legible. Entity spans render as
 // chips instead, so they never take a kind.
@@ -63,7 +65,7 @@ const KIND_CLASS: Record<TokenKind, string> = {
             :data-category="seg.entity.category ?? undefined"
             :data-suppressed="seg.entity.suppressed || undefined"
             :data-start="seg.start"
-            :title="seg.entity.label"
+            :title="labelName(seg.entity.label)"
             class="chip"
             :class="{
               'chip--active':

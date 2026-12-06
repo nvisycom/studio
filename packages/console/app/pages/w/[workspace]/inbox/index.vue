@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { CheckCheck, CircleAlert, Inbox, Loader2 } from "@lucide/vue";
+import { AlertTriangle, CheckCheck, Inbox, Loader2 } from "@lucide/vue";
 import { useElementSize } from "@vueuse/core";
 import { toast } from "vue-sonner";
 import { HeaderSocket } from "#console/components/layout/header";
 import { Button } from "#console/components/ui/button";
-import { EmptyState, SectionHeader } from "#console/components/shared";
+import {
+	EmptyState,
+	SectionHeader,
+	LoadingState,
+} from "#console/components/shared";
 
 /**
  * The inbox: what happened in this workspace that concerns you, newest first,
@@ -181,22 +185,17 @@ const NuxtLink = resolveComponent("NuxtLink");
         {{ t("inbox.markAllRead") }}
       </Button>
     </HeaderSocket>
-    <div
-      v-if="isLoading && !notifications.length"
-      class="flex flex-1 items-center justify-center text-muted-foreground"
-    >
-      <Loader2 :size="20" class="animate-spin" />
-    </div>
+    <LoadingState v-if="isLoading && !notifications.length" class="flex-1" />
 
     <EmptyState
       v-else-if="loadError"
       class="flex-1"
-      :icon="CircleAlert"
-      :title="t('inbox.loadFailed')"
+      :icon="AlertTriangle"
+      :title="t('common.errors.loadFailed')"
       :description="getErrorMessage(loadError, t('common.errors.tryAgain'))"
     >
-      <Button variant="outline" size="sm" class="mt-4" @click="retry">
-        {{ t("inbox.retry") }}
+      <Button variant="outline" size="sm" @click="retry">
+        {{ t("error.actions.retry") }}
       </Button>
     </EmptyState>
 
@@ -205,7 +204,6 @@ const NuxtLink = resolveComponent("NuxtLink");
       class="flex-1"
       :icon="Inbox"
       :title="t('inbox.emptyTitle')"
-      :description="t('inbox.emptyDescription')"
     />
 
     <div
@@ -231,8 +229,9 @@ const NuxtLink = resolveComponent("NuxtLink");
               <span
                 class="mt-1.5 size-1.5 shrink-0 rounded-full"
                 :class="row.unread ? 'bg-signal' : 'bg-transparent'"
-                :aria-label="row.unread ? t('inbox.unread') : undefined"
+                aria-hidden="true"
               />
+              <span v-if="row.unread" class="sr-only">{{ t("inbox.unread") }}</span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium text-foreground">{{ row.title }}</span>
                 <span class="mt-0.5 line-clamp-2 block text-muted-foreground">

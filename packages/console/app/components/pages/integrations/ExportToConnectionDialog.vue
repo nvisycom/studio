@@ -46,13 +46,19 @@ const targets = computed(() =>
 	),
 );
 
-const selectedId = ref<string | null>(null);
-
-// Default to the first target and clear the selection each time the dialog opens.
+// The target picked, while it's still one; otherwise the first, so the choice
+// follows the connections as they load or change. Each opening starts afresh.
+const picked = ref<string | null>(null);
+const selectedId = computed(
+	() =>
+		targets.value.find((c) => c.id === picked.value)?.id ??
+		targets.value[0]?.id ??
+		null,
+);
 watch(
 	() => props.open,
 	(isOpen) => {
-		if (isOpen) selectedId.value = targets.value[0]?.id ?? null;
+		if (isOpen) picked.value = null;
 	},
 );
 
@@ -93,7 +99,7 @@ function submit() {
           :connection="c"
           :selected="selectedId === c.id"
           :aria-pressed="selectedId === c.id"
-          @click="selectedId = c.id"
+          @click="picked = c.id"
         >
           <Check
             v-if="selectedId === c.id"

@@ -1,2 +1,2 @@
 export { default as EntityAvatar } from "./EntityAvatar.vue";
-export { default as AvatarUploadCard } from "./AvatarUploadCard.vue";
+export { default as AvatarUpload } from "./AvatarUpload.vue";

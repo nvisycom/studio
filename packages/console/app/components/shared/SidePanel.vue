@@ -52,7 +52,7 @@ const slots = defineSlots<{
 
       <SheetFooter
         v-if="slots.footer"
-        class="flex-row items-center gap-2 border-t border-border/60 px-5 py-3"
+        class="flex-row flex-wrap items-center gap-2 border-t border-border/60 px-5 py-3"
       >
         <slot name="footer" />
       </SheetFooter>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Puzzle } from "@lucide/vue";
+import { SearchX } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import { EmptyState, SectionHeader } from "#console/components/shared";
 import {
@@ -16,27 +16,20 @@ import {
 import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
 
 const { t } = useI18n();
+useHead({ title: () => t("header.tabs.connections.explore") });
 
 // Server-only: hidden from the nav for a local workspace; redirect out if its
 // route is reached directly (bookmark / command menu) while local.
 useServerOnlyPage();
 const sectionTabs = useSectionTabs();
 
-useHead({ title: "Explore Providers" });
-
 definePageMeta({
 	pageCategory: "header.category.integrations",
 });
 
 // Filters, availability, and the mapped card lists.
-const {
-	searchQuery,
-	statusFilter,
-	hasActiveFilters,
-	sections,
-	noResults,
-	clearAllFilters,
-} = useExploreProviders();
+const { searchQuery, statusFilter, sections, noResults, clearAllFilters } =
+	useExploreProviders();
 
 // Connect flow: dialog state, routing, and the connect submits.
 const {
@@ -91,17 +84,11 @@ const {
     <EmptyState
       v-if="noResults"
       class="flex-1"
-      :icon="Puzzle"
-      :title="t('connections.explore.noResults')"
-      :description="t('connections.explore.noResultsHint')"
+      :icon="SearchX"
+      :title="t('table.empty.filtered')"
     >
-      <Button
-        v-if="hasActiveFilters"
-        variant="outline"
-        size="sm"
-        @click="clearAllFilters"
-      >
-        {{ t("connections.explore.clearFilters") }}
+      <Button variant="outline" size="sm" @click="clearAllFilters">
+        {{ t("table.filters.reset") }}
       </Button>
     </EmptyState>
 

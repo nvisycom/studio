@@ -47,11 +47,7 @@ const currentIsLocal = computed(() => isLocalWorkspace(currentWorkspace.value));
 
 /** A local workspace's folder path, shortened for the row subtitle. */
 function folderPath(workspace: Workspace): string {
-	const folder = (workspace as WorkspaceWithOrigin).folder ?? "";
-	// Show the last two path segments, prefixed with … when there's more.
-	const parts = folder.split(/[/\\]/).filter(Boolean);
-	if (parts.length <= 2) return folder;
-	return `…/${parts.slice(-2).join("/")}`;
+	return shortFolderPath((workspace as WorkspaceWithOrigin).folder ?? "");
 }
 </script>
 

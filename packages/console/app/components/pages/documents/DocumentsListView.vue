@@ -24,8 +24,8 @@ import { personLabel } from "#console/utils/naming";
  * The documents as one dense list, grouped by where each stands: those
  * awaiting a review, those to redact, those not yet detected, those whose
  * detection failed, and those redacted (a local folder's, without stages, are
- * one group). Each group is its own paged query, so
- * its count is the server's and "Show more" loads more of it; a group that
+ * one group). Each group is its own paged query, and "Show more" loads more
+ * of it (a load that fails says so, and clicking tries again); a group that
  * failed to load says so and offers a retry. A group's header folds it and
  * selects its loaded documents. A row opens the document in the studio; its
  * checkbox selects it, and its menu (or a right-click) holds the rest.
@@ -66,8 +66,7 @@ const { documentActions } = useDocumentActions(props.selection, {
 	bulkDelete: () => emit("bulk-delete"),
 });
 
-type Group = DocumentGroupView;
-type GroupKey = Group["key"];
+type GroupKey = DocumentGroupView["key"];
 
 const collapsed = ref(new Set<GroupKey>());
 function toggleGroup(key: GroupKey) {
@@ -106,12 +105,12 @@ function shortDate(iso: string): string {
 const selected = computed(() => props.selection.selected.value);
 
 /** Whether all, some or none of a group's loaded documents are selected. */
-function groupSelection(group: Group): boolean | "indeterminate" {
+function groupSelection(group: DocumentGroupView): boolean | "indeterminate" {
 	const count = group.rows.filter((row) => selected.value.has(row.id)).length;
 	if (count === 0) return false;
 	return count === group.rows.length ? true : "indeterminate";
 }
-function toggleGroupSelection(group: Group) {
+function toggleGroupSelection(group: DocumentGroupView) {
 	props.selection.setMany(
 		group.rows.map((row) => row.id),
 		groupSelection(group) !== true,
@@ -121,15 +120,15 @@ function toggleGroupSelection(group: Group) {
 // The list flattened for the virtualizer: each group's header row, then its
 // documents (or why they didn't load) unless the group is folded.
 type Entry =
-	| { kind: "header"; key: string; group: Group }
+	| { kind: "header"; key: string; group: DocumentGroupView }
 	| {
 			kind: "row";
 			key: string;
 			row: WorkspaceDocumentSummary;
 			policies: string[];
 	  }
-	| { kind: "more"; key: string; group: Group }
-	| { kind: "failed"; key: string; group: Group };
+	| { kind: "more"; key: string; group: DocumentGroupView }
+	| { kind: "failed"; key: string; group: DocumentGroupView };
 
 const entries = computed<Entry[]>(() =>
 	props.groups.flatMap((group): Entry[] => [
@@ -215,7 +214,10 @@ const totalSize = computed(() => virtualizer.value.getTotalSize());
             <span class="font-medium text-foreground">
               {{ t(`documents.groups.${entry.group.key}`) }}
             </span>
-            <span v-if="!entry.group.error" class="text-muted-foreground tabular-nums">
+            <span
+              v-if="!entry.group.error && entry.group.total !== null"
+              class="text-muted-foreground tabular-nums"
+            >
               {{ entry.group.total }}
             </span>
           </button>
@@ -225,7 +227,7 @@ const totalSize = computed(() => virtualizer.value.getTotalSize());
           class="flex h-9 w-full items-center gap-3 border-b border-border/60 pr-4 pl-[3.25rem] text-xs text-muted-foreground"
         >
           <span class="truncate">{{ t("documents.list.groupFailed") }}</span>
-          <Button variant="ghost" size="sm" @click="entry.group.retry?.()">
+          <Button variant="ghost" size="sm" @click="entry.group.retry()">
             {{ t("error.actions.retry") }}
           </Button>
         </div>
@@ -234,14 +236,19 @@ const totalSize = computed(() => virtualizer.value.getTotalSize());
           type="button"
           class="flex h-9 w-full items-center gap-2 border-b border-border/60 pl-[3.25rem] text-left text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground disabled:opacity-60"
           :disabled="entry.group.isLoadingMore"
-          @click="entry.group.loadMore?.()"
+          @click="entry.group.loadMore()"
         >
           <Loader2 v-if="entry.group.isLoadingMore" :size="13" class="animate-spin" />
-          {{
-            t("documents.list.showMoreLeft", {
-              n: entry.group.remaining,
-            })
-          }}
+          <span v-if="entry.group.loadMoreError" class="text-destructive">
+            {{ t("documents.list.showMoreFailed") }}
+          </span>
+          <template v-else>
+            {{
+              entry.group.remaining === null
+                ? t("documents.list.showMore")
+                : t("documents.list.showMoreLeft", { n: entry.group.remaining })
+            }}
+          </template>
         </button>
         <ContextMenu v-else>
           <ContextMenuTrigger as-child>

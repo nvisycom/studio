@@ -39,16 +39,6 @@ defineOptions({ inheritAttrs: false });
 
 const model = defineModel<string | null>({ default: null });
 
-withDefaults(
-	defineProps<{
-		/** Placeholder shown when nothing is selected. */
-		placeholder?: string;
-		contentClass?: string;
-		triggerClass?: string;
-	}>(),
-	{},
-);
-
 // Search box → debounced → the files query, so keystrokes don't spam the API.
 const search = ref("");
 const debouncedSearch = refDebounced(search, 250);
@@ -110,7 +100,7 @@ const displayValue = () => "";
           <FileIcon :size="14" class="shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">{{ t("common.filePicker.label") }}</span>
           <span class="max-w-28 truncate text-muted-foreground">
-            {{ selectedLabel || placeholder || t("common.filePicker.placeholder") }}
+            {{ selectedLabel || t("common.filePicker.placeholder") }}
           </span>
           <ChevronRight :size="13" class="shrink-0 text-muted-foreground" />
         </button>
@@ -119,12 +109,12 @@ const displayValue = () => "";
           v-bind="$attrs"
           variant="outline"
           size="sm"
-          :class="['h-9 justify-between gap-2 font-normal', triggerClass]"
+          class="justify-between gap-2 font-normal"
         >
           <span class="flex min-w-0 items-center gap-2">
             <FileIcon :size="14" class="shrink-0 text-muted-foreground" />
             <span class="truncate">
-              {{ selectedLabel || placeholder || t("common.filePicker.placeholder") }}
+              {{ selectedLabel || t("common.filePicker.placeholder") }}
             </span>
           </span>
           <ChevronsUpDown :size="14" class="shrink-0 text-muted-foreground" />
@@ -136,7 +126,7 @@ const displayValue = () => "";
       align="start"
       :side="inMenu ? 'right' : 'bottom'"
       :side-offset="inMenu ? 8 : 4"
-      :class="contentClass ?? 'w-64'"
+      class="w-64"
     >
       <!-- ComboboxInput drives reka's item registry (so results show). Its
            :display-value returns "" so reka never echoes the selected file id
