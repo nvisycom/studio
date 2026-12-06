@@ -217,7 +217,7 @@ async function download() {
     <!-- Header: where the certificate sits, then copy its link and download it. -->
     <HeaderSocket>
       <HeaderBreadcrumb :label="t('certificates.breadcrumb')" :steps="breadcrumb" />
-      <div v-if="certificate" class="ml-auto flex items-center gap-1">
+      <div v-if="certificate" class="ml-auto flex shrink-0 items-center gap-1">
         <Button
           variant="ghost"
           size="icon-sm"

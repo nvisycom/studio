@@ -9,7 +9,8 @@ import { ChevronRight } from "@lucide/vue";
 export interface BreadcrumbStep {
 	label: string;
 	to?: string;
-	/** Set in mono, for a reference such as a certificate number. */
+	/** Set in mono, for a reference such as a certificate number. It truncates
+	 * like any step when the header narrows, its full text in the tooltip. */
 	mono?: boolean;
 }
 
@@ -45,8 +46,9 @@ const isCurrent = (index: number) =>
         class="truncate"
         :class="[
           isCurrent(index) ? 'text-foreground' : 'text-muted-foreground',
-          step.mono && 'shrink-0 font-mono text-xs',
+          step.mono && 'font-mono text-xs',
         ]"
+        :title="step.mono ? step.label : undefined"
         :aria-current="isCurrent(index) ? 'page' : undefined"
       >
         {{ step.label }}
