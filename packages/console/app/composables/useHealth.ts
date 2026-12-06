@@ -40,6 +40,7 @@ export function getHealthVisual(level: HealthLevel): HealthVisual {
  */
 export function useHealth() {
 	const { $nvisyClient } = useNuxtApp();
+	const { baseUrl } = useApiBaseUrl();
 
 	const {
 		data,
@@ -47,12 +48,15 @@ export function useHealth() {
 		isPending: isLoading,
 		refresh,
 	} = useQuery({
-		key: ["health"],
+		// Keyed on the server and on having a client, so a status read before
+		// sign-in or from another server isn't shown for this one.
+		key: () => ["health", baseUrl.value, !!$nvisyClient.value],
 		query: async () => {
 			const client = $nvisyClient.value;
 			if (!client) return null;
 			return await client.status.checkHealth();
 		},
+		enabled: () => !!$nvisyClient.value,
 		staleTime: 2 * 60 * 1000, // 2 minutes
 		refetchOnMount: true,
 	});
