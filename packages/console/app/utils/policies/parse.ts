@@ -1,79 +1,73 @@
-import type { Policy, TextRedaction } from "@nvisy/sdk/datatypes";
 import type {
+	ModalityRedactions,
+	Policy,
+	Predicate,
+	TextRedaction,
+} from "@nvisy/sdk/datatypes";
+import type {
+	AudioRedactionKind,
 	EditableAction,
-	EditableLabel,
-	EditableMatcher,
 	EditableOperator,
 	EditablePredicate,
 	EditableRule,
 	EditableScope,
 	ImageRedactionKind,
-	SdkAction,
-	SdkPredicate,
 	TextRedactionKind,
+} from "./model";
+import {
+	AUDIO_REDACTION_KINDS,
+	IMAGE_REDACTION_KINDS,
+	TEXT_REDACTION_KINDS,
 } from "./model";
 
 /*
  * Reverse mapping (SDK definition → editable model), used when opening the
- * editor on an existing policy. Predicate/action shapes the flat editor can't
- * represent (any/not, non-modeled operator kinds) degrade to their closest
- * editable form.
+ * editor on an existing policy. Whatever the editor can't show travels in the
+ * model untouched (see model.ts), so a save writes it back as it was. An
+ * operator kind the editor doesn't know can't be carried that way, so it makes
+ * the policy unreadable instead of being rewritten.
  */
 
-function predicateToEditable(pred: SdkPredicate): EditablePredicate[] {
-	// Flatten a top-level `all` into individual conditions; anything else is a
-	// single condition. The discriminated `kind` narrows each arm — no casts.
-	const parts: SdkPredicate[] = pred.kind === "all" ? pred.predicates : [pred];
+function oneOf<K extends string>(
+	kinds: readonly K[],
+	kind: string,
+	modality: string,
+): K {
+	const known = kinds.find((k) => k === kind);
+	if (!known) throw new Error(`Unsupported ${modality} operator: ${kind}`);
+	return known;
+}
 
-	const editable: EditablePredicate[] = [];
+/** A rule's conditions: the leaves of a top-level `all` (or the lone
+ *  predicate) the editor shows, and the rest, kept as they are. */
+function predicateToEditable(pred: Predicate): {
+	predicates: EditablePredicate[];
+	hidden: Predicate[];
+} {
+	const parts = pred.kind === "all" ? pred.predicates : [pred];
+	const predicates: EditablePredicate[] = [];
+	const hidden: Predicate[] = [];
 	for (const p of parts) {
 		if (p.kind === "confidence") {
-			editable.push({ kind: "confidence", min: p.min });
+			predicates.push({ kind: "confidence", min: p.min });
 		} else if (p.kind === "label_one_of") {
-			editable.push({ kind: "label_one_of", values: p.labels.join(", ") });
+			predicates.push({ kind: "label_one_of", values: p.labels.join(", ") });
 		} else if (p.kind === "tag_one_of") {
-			editable.push({ kind: "tag_one_of", values: p.tags.join(", ") });
+			predicates.push({ kind: "tag_one_of", values: p.tags.join(", ") });
 		} else if (p.kind === "label_in_scope") {
-			editable.push({ kind: "label_in_scope", values: p.scope });
+			predicates.push({ kind: "label_in_scope", values: p.scope });
 		} else if (p.kind === "co_ref") {
-			editable.push({ kind: "co_ref", values: p.cluster });
+			predicates.push({ kind: "co_ref", values: p.cluster });
+		} else {
+			hidden.push(p);
 		}
-		// any/not aren't representable in the flat editor; skip them.
 	}
-	// Always keep at least one condition so the rule stays editable.
-	return editable.length > 0 ? editable : [{ kind: "confidence", min: 0.5 }];
+	return { predicates, hidden };
 }
 
-// The editor models a curated subset of each SDK operator's kinds; ops outside
-// that subset degrade to the modality's default kind when reversed. A Set<string>
-// membership test narrows an SDK kind to the editor subset without a cast.
-const TEXT_KINDS = new Set<string>([
-	"remove",
-	"keep",
-	"mask",
-	"replace",
-	"hash",
-	"hmac_hash",
-	"truncate",
-	"pseudonymize",
-	"encrypt",
-	"fake",
-	"clamp",
-	"generalize_date",
-]);
-const IMAGE_KINDS = new Set<string>(["cover", "keep", "blur", "pixelate"]);
-
-function isTextKind(kind: string): kind is TextRedactionKind {
-	return TEXT_KINDS.has(kind);
-}
-function isImageKind(kind: string): kind is ImageRedactionKind {
-	return IMAGE_KINDS.has(kind);
-}
-
-/** Read an SDK text operator into the editor, narrowing by `kind` (no casts). */
 function textOpToEditable(op: TextRedaction): EditableOperator {
 	return {
-		textKind: isTextKind(op.kind) ? op.kind : "replace",
+		textKind: oneOf<TextRedactionKind>(TEXT_REDACTION_KINDS, op.kind, "text"),
 		maskChar: op.kind === "mask" ? op.mask_char : undefined,
 		template: op.kind === "replace" ? op.template : undefined,
 		keepPrefix:
@@ -86,97 +80,73 @@ function textOpToEditable(op: TextRedaction): EditableOperator {
 	};
 }
 
-/** A text operator's editable fields reused as a tabular (cell) operator. */
-function textToTabular(op: EditableOperator): EditableOperator {
-	// TabularRedactionKind aliases TextRedactionKind, so textKind maps directly.
-	return {
-		tabularKind: op.textKind,
-		maskChar: op.maskChar,
-		template: op.template,
-		keepPrefix: op.keepPrefix,
-		keepSuffix: op.keepSuffix,
-		algorithm: op.algorithm,
-		salt: op.salt,
-	};
-}
-
-function actionToEditable(action: SdkAction): EditableAction {
-	// Each modality operator is a discriminated union; narrow by `kind` to pull
-	// the fields that arm actually carries — no structural widening.
+function actionToEditable(action: ModalityRedactions): EditableAction {
 	const modalities: EditableAction["modalities"] = {};
-	if (action?.text) modalities.text = textOpToEditable(action.text);
-	if (action?.image) {
+	if (action.text) modalities.text = textOpToEditable(action.text);
+	if (action.image) {
 		const image = action.image;
 		modalities.image = {
-			imageKind: isImageKind(image.kind) ? image.kind : "blur",
+			imageKind: oneOf<ImageRedactionKind>(
+				IMAGE_REDACTION_KINDS,
+				image.kind,
+				"image",
+			),
 			sigma: image.kind === "blur" ? image.sigma : undefined,
 			blockSize: image.kind === "pixelate" ? image.block_size : undefined,
 		};
 	}
-	if (action?.audio) {
+	if (action.audio) {
 		const audio = action.audio;
 		modalities.audio = {
-			audioKind: audio.kind,
+			audioKind: oneOf<AudioRedactionKind>(
+				AUDIO_REDACTION_KINDS,
+				audio.kind,
+				"audio",
+			),
 			hz: audio.kind === "beep" ? audio.hz : undefined,
 		};
 	}
-	if (action?.tabular?.kind === "cell") {
-		modalities.tabular = textToTabular(textOpToEditable(action.tabular.spec));
-	} else if (action?.tabular) {
-		// A drop_row / drop_column operator carries no cell spec or params.
+	if (action.tabular?.kind === "cell") {
+		const { textKind, ...params } = textOpToEditable(action.tabular.spec);
+		modalities.tabular = { tabularKind: textKind, ...params };
+	} else if (action.tabular) {
 		modalities.tabular = { tabularKind: action.tabular.kind };
 	}
-	return { modalities };
+	return { modalities, stored: action };
 }
 
-/** Reconstruct the fallback action (or null) from a stored policy. */
+/** The fallback action (or null) of a stored policy. */
 export function fallbackFromDefinition(policy: Policy): EditableAction | null {
 	return policy.fallback ? actionToEditable(policy.fallback) : null;
 }
 
-// A stored policy carries its rules, fallback, and label scopes, but not the
-// custom labels or custom matchers used to author it — those are recognition
-// inputs, not part of the returned policy. So scopes repopulate on edit; custom
-// labels and matchers can't and resolve to empty (see nvisycom/server#316).
-
-/** The editable custom-label list for an existing policy. */
-export function labelsFromDefinition(_policy: Policy): EditableLabel[] {
-	return [];
-}
-
-/**
- * The editable label scopes for an existing policy, reconstructed from
- * `policy.scopes` so re-saving an edited policy preserves them (rather than
- * clobbering the stored scopes with an empty list).
- */
+/** The label scopes of a stored policy. */
 export function scopesFromDefinition(policy: Policy): EditableScope[] {
 	return (policy.scopes ?? []).map((scope) => ({
 		key: crypto.randomUUID(),
 		name: scope.name,
-		...(scope.description ? { description: scope.description } : {}),
+		description: scope.description,
 		labels: [...scope.labels],
+		attribution: scope.attribution,
 	}));
 }
 
-/** The editable custom matchers for an existing policy. */
-export function matchersFromDefinition(_policy: Policy): EditableMatcher[] {
-	return [];
-}
-
-/**
- * Reconstruct the editable rule list from a stored policy. Both predicated rules
- * (When → Then) and table rules (per-label action lookups) are represented.
- */
+/** The rules of a stored policy, predicated and table alike. */
 export function rulesFromDefinition(policy: Policy): EditableRule[] {
 	return (policy.rules ?? []).map((r): EditableRule => {
+		const base = {
+			key: crypto.randomUUID(),
+			id: r.id,
+			name: r.name,
+			description: r.description,
+			attribution: r.attribution,
+		};
 		const dispatch = r.dispatch;
 		if (dispatch.kind === "table") {
 			return {
+				...base,
 				kind: "table",
-				key: crypto.randomUUID(),
-				name: r.name,
-				description: r.description,
-				entries: (dispatch.operators ?? []).map((op) => ({
+				entries: dispatch.operators.map((op) => ({
 					key: crypto.randomUUID(),
 					label: op.label,
 					action: actionToEditable(op.action),
@@ -184,11 +154,9 @@ export function rulesFromDefinition(policy: Policy): EditableRule[] {
 			};
 		}
 		return {
+			...base,
 			kind: "predicated",
-			key: crypto.randomUUID(),
-			name: r.name,
-			description: r.description,
-			predicates: predicateToEditable(dispatch.predicate),
+			...predicateToEditable(dispatch.predicate),
 			action: actionToEditable(dispatch.action),
 		};
 	});

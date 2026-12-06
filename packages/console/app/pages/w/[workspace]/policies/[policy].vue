@@ -3,7 +3,7 @@ import type {
 	CreateWorkspacePolicy,
 	UpdateWorkspacePolicy,
 } from "@nvisy/sdk/datatypes";
-import { CircleAlert, Loader2 } from "@lucide/vue";
+import { AlertTriangle, Loader2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import {
 	HeaderBreadcrumb,
@@ -11,7 +11,7 @@ import {
 	HeaderTabs,
 } from "#console/components/layout/header";
 import { PolicyForm } from "#console/components/pages/policies";
-import { EmptyState } from "#console/components/shared";
+import { EmptyState, LoadingState } from "#console/components/shared";
 import { Button } from "#console/components/ui/button";
 
 /**
@@ -30,6 +30,7 @@ const {
 	policy,
 	isPending,
 	error,
+	refresh,
 	createPolicyAsync,
 	isCreating,
 	updatePolicyAsync,
@@ -150,20 +151,18 @@ function discard() {
       </Button>
     </HeaderSocket>
 
-    <div v-if="!isNew && isPending" class="flex flex-1 items-center justify-center">
-      <Loader2 :size="20" class="animate-spin text-muted-foreground" />
-    </div>
+    <LoadingState v-if="!isNew && isPending" class="flex-1" />
     <!-- Only when nothing loaded: a failed background refresh keeps the
          loaded policy, and the editor with it. -->
     <EmptyState
       v-else-if="!isReady && error"
       class="flex-1"
-      :icon="CircleAlert"
-      :title="t('policies.toast.loadFailed')"
-      :description="getErrorMessage(error, '')"
+      :icon="AlertTriangle"
+      :title="t('common.errors.loadFailed')"
+      :description="getErrorMessage(error, t('common.errors.tryAgain'))"
     >
-      <Button as-child variant="outline" size="sm">
-        <NuxtLink :to="wLink('/policies')">{{ t("policies.editor.backToPolicies") }}</NuxtLink>
+      <Button variant="outline" size="sm" @click="refresh()">
+        {{ t("error.actions.retry") }}
       </Button>
     </EmptyState>
     <!-- A derived policy is read, not edited. -->

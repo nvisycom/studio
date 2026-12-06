@@ -6,24 +6,25 @@ import type {
 } from "@nvisy/sdk/datatypes";
 import type {
 	EditableRule,
+	EditablePredicate,
 	EditablePredicatedRule,
 	EditableTableRule,
 	EditableAction,
-	EditableLabel,
 	EditableScope,
-	EditableMatcher,
 	PredicateKind,
 	Modality,
 } from "#console/utils/policies";
 import {
 	buildCreatePolicy,
 	buildDefinition,
+	csvToList,
 	rulesFromDefinition,
 	fallbackFromDefinition,
-	labelsFromDefinition,
 	scopesFromDefinition,
-	matchersFromDefinition,
 	keepsMatches,
+	predicateComplete,
+	predicateScopes,
+	renameScopeIn,
 	MODALITIES,
 } from "#console/utils/policies";
 import { LabelPicker, LabelSelect, TagInput } from "#console/components/label";
@@ -79,12 +80,12 @@ const emit = defineEmits<{
 
 const isEdit = computed(() => !!props.policy);
 
-// Predicate conditions the editor offers. `label_in_scope` covers matching by a
-// named label set, so a raw label-list condition isn't offered.
+// Predicate conditions the editor offers.
 const PREDICATE_KINDS: PredicateKind[] = [
 	"confidence",
-	"tag_one_of",
 	"label_in_scope",
+	"label_one_of",
+	"tag_one_of",
 	"co_ref",
 ];
 
@@ -105,14 +106,17 @@ function modalityList(modalities: Modality[]): string {
 const displayName = ref("");
 const description = ref("");
 const rules = ref<EditableRule[]>([]);
-// The fallback always exists in the editor; with nothing set it saves as none.
+// The fallback always exists in the editor; with nothing set it saves as none,
+// unless the stored policy had an empty one: that one stops the policy chain
+// too, so it's kept.
 const fallback = ref<EditableAction>({ modalities: {} });
+const keepsEmptyFallback = ref(false);
 const hasFallback = computed(
-	() => Object.keys(fallback.value.modalities ?? {}).length > 0,
+	() =>
+		keepsEmptyFallback.value ||
+		Object.keys(fallback.value.modalities ?? {}).length > 0,
 );
-const labels = ref<EditableLabel[]>([]);
 const scopes = ref<EditableScope[]>([]);
-const matchers = ref<EditableMatcher[]>([]);
 
 // What the rules tab has open on the right: a rule (by key) or the fallback.
 const selected = ref<string>("fallback");
@@ -123,53 +127,10 @@ const selectedIndex = computed(() =>
 	rules.value.findIndex((r) => r.key === selected.value),
 );
 
-// The policy's own custom labels, offered inside each scope's picker under a
-// "Custom" group so a scope can cover them alongside catalogue labels.
-const customLabelOptions = computed(() =>
-	labels.value
-		.filter((l) => l.name.trim())
-		.map((l) => ({ id: l.id, name: l.name.trim() })),
-);
-
 // The named scopes a `label_in_scope` condition can reference, deduped.
 const scopeNames = computed(() => [
 	...new Set(scopes.value.map((s) => s.name.trim()).filter(Boolean)),
 ]);
-
-// Custom labels
-function addLabel() {
-	labels.value = [
-		...labels.value,
-		{
-			key: crypto.randomUUID(),
-			id: crypto.randomUUID(),
-			locale: "en",
-			name: "",
-			tags: "",
-			localizations: {},
-		},
-	];
-}
-function removeLabel(key: string) {
-	// Also drop the label's id wherever a scope or table rule referenced it, so
-	// a saved definition never points at a custom label that no longer exists.
-	const removed = labels.value.find((l) => l.key === key);
-	labels.value = labels.value.filter((l) => l.key !== key);
-	if (!removed) return;
-	for (const scope of scopes.value) {
-		scope.labels = scope.labels.filter((id) => id !== removed.id);
-	}
-	for (const rule of rules.value) {
-		if (rule.kind === "table") {
-			for (const entry of rule.entries) {
-				if (entry.label === removed.id) entry.label = "";
-			}
-		}
-	}
-	for (const matcher of matchers.value) {
-		if (matcher.label === removed.id) matcher.label = "";
-	}
-}
 
 // Label scopes
 function addScope() {
@@ -178,19 +139,40 @@ function addScope() {
 		{ key: crypto.randomUUID(), name: "", labels: [] },
 	];
 }
+// Every `label in scope` condition naming `from`, so a scope's removal or
+// rename reaches the rules that use it. A rename reaches the conditions the
+// editor can't show too; a removal leaves those, and the rule then says so.
+function retargetScope(from: string, to: string) {
+	if (!from) return;
+	for (const rule of rules.value) {
+		if (rule.kind !== "predicated") continue;
+		for (const p of rule.predicates)
+			if (p.kind === "label_in_scope" && (p.values ?? "").trim() === from)
+				p.values = to;
+		if (to) rule.hidden = rule.hidden.map((p) => renameScopeIn(p, from, to));
+	}
+}
 function removeScope(key: string) {
+	const removed = scopes.value.find((s) => s.key === key);
 	scopes.value = scopes.value.filter((s) => s.key !== key);
+	// A condition left pointing nowhere asks for a scope again.
+	if (removed && !scopeNames.value.includes(removed.name.trim()))
+		retargetScope(removed.name.trim(), "");
 }
-
-// Custom matchers
-function addMatcher() {
-	matchers.value = [
-		...matchers.value,
-		{ key: crypto.randomUUID(), name: "", label: "", kind: "pattern" },
-	];
+// The name a scope had when its field took focus: a rename moves its rules once
+// it's done (on blur), not through every name typed on the way, which could
+// match another scope's for a moment.
+const scopeNameAtFocus = new Map<string, string>();
+function startRename(scope: EditableScope) {
+	scopeNameAtFocus.set(scope.key, scope.name.trim());
 }
-function removeMatcher(key: string) {
-	matchers.value = matchers.value.filter((m) => m.key !== key);
+function finishRename(scope: EditableScope) {
+	const before = scopeNameAtFocus.get(scope.key) ?? "";
+	scopeNameAtFocus.delete(scope.key);
+	const after = scope.name.trim();
+	if (!after || before === after) return;
+	// Only while no other scope still answers to the old name.
+	if (!scopeNames.value.includes(before)) retargetScope(before, after);
 }
 
 function defaultAction(): EditableAction {
@@ -201,8 +183,10 @@ function newPredicatedRule(): EditablePredicatedRule {
 	return {
 		kind: "predicated",
 		key: crypto.randomUUID(),
+		id: crypto.randomUUID(),
 		name: "",
 		predicates: [{ kind: "confidence", min: 0.5 }],
+		hidden: [],
 		action: defaultAction(),
 	};
 }
@@ -210,6 +194,7 @@ function newTableRule(): EditableTableRule {
 	return {
 		kind: "table",
 		key: crypto.randomUUID(),
+		id: crypto.randomUUID(),
 		name: "",
 		entries: [{ key: crypto.randomUUID(), label: "", action: defaultAction() }],
 	};
@@ -257,60 +242,48 @@ function removeEntry(rule: EditableTableRule, key: string) {
 	rule.entries = rule.entries.filter((e) => e.key !== key);
 }
 
-// Validation, split per card
+// Validation: why each condition, entry or rule can't be saved yet, or null.
+function conditionProblem(p: EditablePredicate): string | null {
+	if (p.kind === "label_in_scope")
+		return scopeNames.value.includes((p.values ?? "").trim())
+			? null
+			: t("policies.editor.invalid.scope");
+	if (predicateComplete(p)) return null;
+	return p.kind === "confidence"
+		? t("policies.editor.invalid.confidence")
+		: t("policies.editor.invalid.values");
+}
+function ruleProblem(rule: EditableRule): string | null {
+	if (!rule.name.trim()) return t("policies.editor.invalid.ruleName");
+	if (rule.kind === "table")
+		return rule.entries.length === 0
+			? t("policies.editor.invalid.noEntries")
+			: rule.entries.some((e) => !e.label.trim())
+				? t("policies.editor.invalid.entryLabel")
+				: null;
+	if (rule.predicates.some((p) => conditionProblem(p)))
+		return t("policies.editor.invalid.conditions");
+	return rule.hidden
+		.flatMap(predicateScopes)
+		.some((scope) => !scopeNames.value.includes(scope))
+		? t("policies.editor.invalid.hiddenScope")
+		: null;
+}
 const metaValid = computed(() => displayName.value.trim().length >= 3);
 const definitionValid = computed(() => {
-	// Rules are optional (a policy may be labels + fallback only), but each rule
-	// that exists must be named, and the policy has to do *something* — at least
-	// one rule or a fallback.
-	const rulesNamed = rules.value.every((r) => r.name.trim().length > 0);
+	// Rules are optional, but the policy has to do something: a rule or a
+	// fallback. A scope carrying labels needs a name, or the save would drop it.
 	const doesSomething = rules.value.length > 0 || hasFallback.value;
-	// Every `label in scope` condition must reference a scope this policy
-	// defines — otherwise the rule would serialize an empty/dangling scope name.
-	const scopeRefsResolve = rules.value.every((r) =>
-		r.kind !== "predicated"
-			? true
-			: r.predicates.every(
-					(p) =>
-						p.kind !== "label_in_scope" ||
-						scopeNames.value.includes((p.values ?? "").trim()),
-				),
-	);
-	// A scope with labels but no name is dropped on serialize (buildScopes), so
-	// saving would silently discard the reviewer's labels. Require a name whenever
-	// a scope carries labels; a freshly-added empty scope stays valid so it doesn't
-	// block saving mid-edit.
 	const scopesNamed = scopes.value.every(
 		(s) => s.labels.length === 0 || s.name.trim().length > 0,
 	);
-	// A matcher that's been given a name, a label, or match content must be
-	// complete (name + label + pattern/terms), so a save never silently drops a
-	// half-filled recognizer. A wholly-empty freshly-added row stays valid. When
-	// set, confidence must be a finite value in [0, 1] (the EditableMatcher
-	// contract) — the input's min/max don't constrain a typed value.
-	const matchersComplete = matchers.value.every((m) => {
-		const name = m.name.trim();
-		const label = m.label.trim();
-		const content =
-			m.kind === "pattern" ? (m.pattern ?? "").trim() : (m.terms ?? "").trim();
-		const confidenceValid =
-			m.confidence === undefined ||
-			(Number.isFinite(m.confidence) && m.confidence >= 0 && m.confidence <= 1);
-		if (!confidenceValid) return false;
-		const touched = !!(name || label || content || m.confidence !== undefined);
-		return !touched || (!!name && !!label && !!content);
-	});
 	return (
-		rulesNamed &&
-		doesSomething &&
-		scopeRefsResolve &&
-		scopesNamed &&
-		matchersComplete
+		doesSomething && scopesNamed && rules.value.every((r) => !ruleProblem(r))
 	);
 });
 const isValid = computed(() => metaValid.value && definitionValid.value);
 
-// Snapshots of the loaded policy, used to detect per-card changes (edit mode).
+// Snapshots of the loaded policy, so editing knows what changed.
 const metaBaseline = ref("");
 const definitionBaseline = ref("");
 
@@ -320,9 +293,7 @@ function currentInput() {
 		description: description.value,
 		rules: rules.value,
 		fallback: hasFallback.value ? fallback.value : null,
-		labels: labels.value,
 		scopes: scopes.value,
-		matchers: matchers.value,
 	};
 }
 function metaSnapshot(): string {
@@ -332,8 +303,7 @@ function metaSnapshot(): string {
 	});
 }
 function definitionSnapshot(): string {
-	// Compare the editor state (not the built definition — that mints fresh
-	// UUIDs each call, which would always look changed). Strip local-only keys.
+	// The editor state, with its local-only keys left out.
 	return JSON.stringify({
 		rules: rules.value.map((r) =>
 			r.kind === "table"
@@ -351,27 +321,15 @@ function definitionSnapshot(): string {
 						name: r.name.trim(),
 						description: r.description?.trim() ?? "",
 						predicates: r.predicates,
+						hidden: r.hidden,
 						action: r.action,
 					},
 		),
 		fallback: hasFallback.value ? fallback.value : null,
-		labels: labels.value.map((l) => ({
-			name: l.name.trim(),
-			description: l.description?.trim() ?? "",
-			tags: l.tags ?? "",
-		})),
 		scopes: scopes.value.map((s) => ({
 			name: s.name.trim(),
 			description: s.description?.trim() ?? "",
 			labels: [...s.labels].sort(),
-		})),
-		matchers: matchers.value.map((m) => ({
-			name: m.name.trim(),
-			label: m.label.trim(),
-			confidence: m.confidence ?? null,
-			kind: m.kind,
-			pattern: m.pattern?.trim() ?? "",
-			terms: m.terms?.trim() ?? "",
 		})),
 	});
 }
@@ -384,10 +342,10 @@ const hasChanges = computed(
 	() => hasMetaChanges.value || hasDefinitionChanges.value,
 );
 
-// Whether saving can go ahead: valid, and (editing) actually changed.
 // Why the loaded policy's definition can't be edited here, or `null`.
 const unreadable = ref<string | null>(null);
 
+// Whether saving can go ahead: valid, and (editing) actually changed.
 const canSubmit = computed(
 	() =>
 		!unreadable.value && isValid.value && (!isEdit.value || hasChanges.value),
@@ -398,18 +356,18 @@ function populate(policy: WorkspacePolicy | null) {
 	if (policy) {
 		displayName.value = policy.displayName;
 		description.value = policy.description ?? "";
-		// Read the stored definition into the editor model, all or nothing: a
-		// definition the editor can't read is shown as such, never as an empty
-		// policy a save would then write over.
+		// A definition the editor can't carry (an operator kind it doesn't
+		// know) is shown as such, never as an empty policy a save would write
+		// over.
 		try {
 			const { definition } = policy;
 			rules.value = rulesFromDefinition(definition);
 			fallback.value = fallbackFromDefinition(definition) ?? {
 				modalities: {},
 			};
-			labels.value = labelsFromDefinition(definition);
+			keepsEmptyFallback.value =
+				!!definition.fallback && Object.keys(definition.fallback).length === 0;
 			scopes.value = scopesFromDefinition(definition);
-			matchers.value = matchersFromDefinition(definition);
 			unreadable.value = null;
 		} catch (err) {
 			unreadable.value = getErrorMessage(err, "");
@@ -417,13 +375,10 @@ function populate(policy: WorkspacePolicy | null) {
 	} else {
 		displayName.value = "";
 		description.value = "";
-		// Start with no rules — the user adds them explicitly (a policy may
-		// also be labels + fallback only).
 		rules.value = [];
 		fallback.value = { modalities: {} };
-		labels.value = [];
+		keepsEmptyFallback.value = false;
 		scopes.value = [];
-		matchers.value = [];
 		unreadable.value = null;
 	}
 	selected.value = rules.value[0]?.key ?? "fallback";
@@ -463,17 +418,18 @@ function submitCreate() {
 	emit("create", buildCreatePolicy(currentInput()));
 }
 
-// Edit: one save sends a partial UpdatePolicy containing only the cards that
-// actually changed. Once it saves, what was sent becomes the baseline, so the
-// button disables again and edits made meanwhile still count as changes. A
-// failed save leaves the edits unsaved, to retry.
+// Edit: one save sends what changed, the name and description, the definition,
+// or both. Once it saves, what was sent becomes the baseline, so the button
+// disables again and edits made meanwhile still count as changes. A failed save
+// leaves the edits unsaved, to retry.
 async function saveEdit() {
 	if (!props.policy || !props.save || !isValid.value || !hasChanges.value)
 		return;
 	const updates: UpdateWorkspacePolicy = {};
 	if (hasMetaChanges.value) {
 		updates.displayName = displayName.value.trim();
-		updates.description = description.value.trim() || undefined;
+		// An empty description clears it.
+		updates.description = description.value.trim();
 	}
 	if (hasDefinitionChanges.value) {
 		updates.definition = buildDefinition(currentInput());
@@ -493,7 +449,7 @@ function submit() {
 defineExpose({ submit, reset, canSubmit, hasChanges });
 
 // One line on what a rule does, for its row in the list.
-function listSummary(rule: EditableRule): string {
+function ruleListSummary(rule: EditableRule): string {
 	if (rule.kind === "table")
 		return t("policies.editor.summary.table", rule.entries.length);
 	return ruleSummary(rule);
@@ -513,7 +469,7 @@ function ruleSummary(rule: EditablePredicatedRule): string {
 				return t("policies.editor.summary.confidence", {
 					min: formatConfidence(p.min ?? 0),
 				});
-			const values = (p.values ?? "").trim() || "…";
+			const values = csvToList(p.values).join(", ") || "…";
 			if (p.kind === "label_one_of")
 				return t("policies.editor.summary.label", { values });
 			if (p.kind === "tag_one_of")
@@ -522,6 +478,11 @@ function ruleSummary(rule: EditablePredicatedRule): string {
 				return t("policies.editor.summary.scope", { values });
 			return t("policies.editor.summary.coref", { values });
 		})
+		.concat(
+			rule.hidden.length
+				? [t("policies.editor.summary.hidden", rule.hidden.length)]
+				: [],
+		)
 		.join(t("policies.editor.summary.and"));
 
 	const mods = redactedModalities(rule.action);
@@ -614,15 +575,23 @@ function ruleSummary(rule: EditablePredicatedRule): string {
             <span class="text-xs leading-[1.125rem] tabular-nums text-muted-foreground">
               {{ ruleIndex + 1 }}
             </span>
-            <span
-              class="truncate font-medium"
-              :class="rule.name.trim() ? 'text-foreground' : 'text-muted-foreground'"
-            >
-              {{ rule.name.trim() || t("policies.editor.untitledRule") }}
+            <span class="flex min-w-0 items-center gap-1.5">
+              <span
+                class="truncate font-medium"
+                :class="rule.name.trim() ? 'text-foreground' : 'text-muted-foreground'"
+              >
+                {{ rule.name.trim() || t("policies.editor.untitledRule") }}
+              </span>
+              <CircleAlert
+                v-if="!readonly && ruleProblem(rule)"
+                :size="13"
+                class="shrink-0 text-destructive"
+                :aria-label="ruleProblem(rule) ?? undefined"
+              />
             </span>
             <span />
             <span class="line-clamp-2 text-xs text-muted-foreground">
-              {{ listSummary(rule) }}
+              {{ ruleListSummary(rule) }}
             </span>
           </button>
         </li>
@@ -695,8 +664,12 @@ function ruleSummary(rule: EditablePredicatedRule): string {
           :id="`rule-name-${selectedRule.key}`"
           v-model="selectedRule.name"
           :placeholder="t('policies.editor.ruleNamePlaceholder')"
+          :aria-invalid="!selectedRule.name.trim() || undefined"
           class="mt-1 w-full bg-transparent text-xl font-semibold tracking-tight text-foreground outline-none placeholder:text-muted-foreground/60"
         />
+        <p v-if="!readonly && !selectedRule.name.trim()" class="mt-0.5 text-xs text-destructive">
+          {{ t("policies.editor.invalid.ruleName") }}
+        </p>
 
         <!-- Conditional rule: when all of these hold, then this. -->
         <template v-if="selectedRule.kind === 'predicated'">
@@ -707,68 +680,94 @@ function ruleSummary(rule: EditablePredicatedRule): string {
             <div
               v-for="(pred, i) in selectedRule.predicates"
               :key="i"
-              class="flex min-h-11 items-center gap-2 py-1.5 pr-1.5 pl-2"
+              class="py-1.5 pr-1.5 pl-2"
             >
-              <Select v-model="pred.kind">
-                <SelectTrigger class="w-44 shrink-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem v-for="k in PREDICATE_KINDS" :key="k" :value="k">
-                    {{ t(`policies.editor.predicate.${k}`) }}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              <ConfidenceInput
-                v-if="pred.kind === 'confidence'"
-                v-model="pred.min"
-                :label="t('policies.editor.predicate.confidence')"
-              />
-              <Select
-                v-else-if="pred.kind === 'label_in_scope'"
-                v-model="pred.values"
-              >
-                <SelectTrigger class="flex-1">
-                  <SelectValue
-                    :placeholder="t('policies.editor.valuesPlaceholder.label_in_scope')"
+              <div class="flex min-h-8 items-center gap-2">
+                <Select v-model="pred.kind">
+                  <SelectTrigger class="w-44 shrink-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem v-for="k in PREDICATE_KINDS" :key="k" :value="k">
+                      {{ t(`policies.editor.predicate.${k}`) }}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                <ConfidenceInput
+                  v-if="pred.kind === 'confidence'"
+                  v-model="pred.min"
+                  :label="t('policies.editor.predicate.confidence')"
+                />
+                <Select
+                  v-else-if="pred.kind === 'label_in_scope'"
+                  v-model="pred.values"
+                >
+                  <SelectTrigger class="flex-1">
+                    <SelectValue
+                      :placeholder="t('policies.editor.valuesPlaceholder.label_in_scope')"
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem v-for="name in scopeNames" :key="name" :value="name">
+                      {{ name }}
+                    </SelectItem>
+                    <p
+                      v-if="!scopeNames.length"
+                      class="px-2 py-1.5 text-[13px] text-muted-foreground"
+                    >
+                      {{ t("policies.editor.predicate.scopeEmpty") }}
+                    </p>
+                  </SelectContent>
+                </Select>
+                <div v-else-if="pred.kind === 'label_one_of'" class="min-w-0 flex-1">
+                  <LabelPicker
+                    :model-value="csvToList(pred.values)"
+                    :readonly="readonly"
+                    :placeholder="t('policies.editor.valuesPlaceholder.label_one_of')"
+                    borderless
+                    @update:model-value="pred.values = $event.join(', ')"
                   />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem v-for="name in scopeNames" :key="name" :value="name">
-                    {{ name }}
-                  </SelectItem>
-                  <p
-                    v-if="!scopeNames.length"
-                    class="px-2 py-1.5 text-[13px] text-muted-foreground"
-                  >
-                    {{ t("policies.editor.predicate.scopeEmpty") }}
-                  </p>
-                </SelectContent>
-              </Select>
-              <TagInput
-                v-else-if="pred.kind === 'tag_one_of'"
-                v-model="pred.values"
-                :placeholder="t('policies.editor.valuesPlaceholder.tag_one_of')"
-                class="flex-1"
-              />
-              <Input
-                v-else
-                v-model="pred.values"
-                :placeholder="t(`policies.editor.valuesPlaceholder.${pred.kind}`)"
-                class="flex-1 font-mono"
-              />
-              <span class="flex-1" />
-              <Button
-                variant="ghost"
-                size="icon"
-                class="shrink-0 text-muted-foreground"
-                :disabled="selectedRule.predicates.length <= 1"
-                :aria-label="t('common.remove')"
-                @click="removePredicate(selectedRule, i)"
+                </div>
+                <TagInput
+                  v-else-if="pred.kind === 'tag_one_of'"
+                  v-model="pred.values"
+                  :readonly="readonly"
+                  :placeholder="t('policies.editor.valuesPlaceholder.tag_one_of')"
+                  class="flex-1"
+                />
+                <Input
+                  v-else
+                  v-model="pred.values"
+                  :placeholder="t('policies.editor.valuesPlaceholder.co_ref')"
+                  class="flex-1 font-mono"
+                />
+                <span class="flex-1" />
+                <Button
+                  v-if="!readonly"
+                  variant="ghost"
+                  size="icon"
+                  class="shrink-0 text-muted-foreground"
+                  :disabled="selectedRule.predicates.length + selectedRule.hidden.length <= 1"
+                  :aria-label="t('common.remove')"
+                  @click="removePredicate(selectedRule, i)"
+                >
+                  <X :size="14" />
+                </Button>
+              </div>
+              <p
+                v-if="!readonly && conditionProblem(pred)"
+                class="mt-1 pl-1 text-xs text-destructive"
               >
-                <X :size="14" />
-              </Button>
+                {{ conditionProblem(pred) }}
+              </p>
             </div>
+            <!-- Conditions the editor can't show, kept as they are. -->
+            <p
+              v-if="selectedRule.hidden.length"
+              class="flex min-h-11 items-center px-3 text-[13px] text-muted-foreground"
+            >
+              {{ t("policies.editor.hiddenConditions", selectedRule.hidden.length) }}
+            </p>
           </div>
           <Button
             v-if="!readonly"
@@ -787,6 +786,7 @@ function ruleSummary(rule: EditablePredicatedRule): string {
           <ModalityActionEditor
             :action="selectedRule.action"
             required
+            :readonly="readonly"
             class="rounded-lg border border-border/60"
           />
         </template>
@@ -809,11 +809,11 @@ function ruleSummary(rule: EditablePredicatedRule): string {
                 <div class="min-w-0 flex-1">
                   <LabelSelect
                     v-model="entry.label"
-                    :extra-labels="customLabelOptions"
                     :placeholder="t('policies.editor.table.labelPlaceholder')"
                   />
                 </div>
                 <Button
+                  v-if="!readonly"
                   variant="ghost"
                   size="icon"
                   class="shrink-0 text-muted-foreground hover:text-destructive"
@@ -823,9 +823,21 @@ function ruleSummary(rule: EditablePredicatedRule): string {
                   <Trash2 :size="14" />
                 </Button>
               </div>
-              <ModalityActionEditor :action="entry.action" required />
+              <p
+                v-if="!readonly && !entry.label.trim()"
+                class="border-b border-border/60 px-3 py-1.5 text-xs text-destructive"
+              >
+                {{ t("policies.editor.invalid.entryLabel") }}
+              </p>
+              <ModalityActionEditor :action="entry.action" required :readonly="readonly" />
             </div>
           </div>
+          <p
+            v-if="!readonly && !selectedRule.entries.length"
+            class="text-xs text-destructive"
+          >
+            {{ t("policies.editor.invalid.noEntries") }}
+          </p>
           <Button
             v-if="!readonly"
             variant="ghost"
@@ -852,6 +864,7 @@ function ruleSummary(rule: EditablePredicatedRule): string {
         </h3>
         <ModalityActionEditor
           :action="fallback"
+          :readonly="readonly"
           class="rounded-lg border border-border/60"
         />
 
@@ -861,11 +874,14 @@ function ruleSummary(rule: EditablePredicatedRule): string {
           class="mt-10 rounded-lg border border-dashed border-border/60"
           :icon="ListOrdered"
           :title="t('policies.editor.noRules')"
-          :description="t('policies.editor.noRulesHint')"
         >
           <Button variant="outline" size="sm" @click="addRule('predicated')">
             <Plus :size="14" />
             {{ t("policies.editor.addPredicatedRule") }}
+          </Button>
+          <Button variant="outline" size="sm" @click="addRule('table')">
+            <Plus :size="14" />
+            {{ t("policies.editor.addTableRule") }}
           </Button>
         </EmptyState>
       </div>
@@ -890,126 +906,19 @@ function ruleSummary(rule: EditablePredicatedRule): string {
           @remove="removeScope(scope.key)"
         >
           <Input
-            v-model="scope.name"
+            :model-value="scope.name"
             :placeholder="t('policies.editor.scopes.namePlaceholder')"
             :aria-label="t('policies.editor.scopes.label')"
             :aria-invalid="
               scope.labels.length > 0 && !scope.name.trim() ? 'true' : undefined
             "
             class="w-44 shrink-0 font-mono"
+            @update:model-value="scope.name = String($event)"
+            @focus="startRename(scope)"
+            @blur="finishRename(scope)"
           />
           <div class="min-w-0 flex-1">
-            <LabelPicker
-              v-model="scope.labels"
-              :extra-labels="customLabelOptions"
-              borderless
-            />
-          </div>
-        </VocabularyRow>
-      </VocabularySection>
-
-      <VocabularySection
-        :title="t('policies.editor.labels.label')"
-        :count="labels.length"
-        :hint="t('policies.editor.labels.hint')"
-        :add-label="t('policies.editor.labels.add')"
-        :readonly="readonly"
-        @add="addLabel"
-      >
-        <VocabularyRow
-          v-for="label in labels"
-          :key="label.key"
-          :readonly="readonly"
-          @remove="removeLabel(label.key)"
-        >
-          <Input
-            v-model="label.name"
-            :placeholder="t('policies.editor.labels.namePlaceholder')"
-            :aria-label="t('policies.editor.labels.label')"
-            class="w-44 shrink-0 font-mono"
-          />
-          <div class="min-w-0 flex-1 space-y-2">
-            <Input
-              v-model="label.description"
-              :placeholder="t('policies.editor.labels.descriptionPlaceholder')"
-            />
-            <TagInput
-              v-model="label.tags"
-              :placeholder="t('policies.editor.labels.tagsPlaceholder')"
-            />
-          </div>
-        </VocabularyRow>
-      </VocabularySection>
-
-      <VocabularySection
-        :title="t('policies.editor.matchers.label')"
-        :count="matchers.length"
-        :hint="t('policies.editor.matchers.hint')"
-        :add-label="t('policies.editor.matchers.add')"
-        :readonly="readonly"
-        @add="addMatcher"
-      >
-        <VocabularyRow
-          v-for="matcher in matchers"
-          :key="matcher.key"
-          :readonly="readonly"
-          @remove="removeMatcher(matcher.key)"
-        >
-          <Input
-            v-model="matcher.name"
-            :placeholder="t('policies.editor.matchers.namePlaceholder')"
-            :aria-label="t('policies.editor.matchers.label')"
-            :aria-invalid="
-              !matcher.name.trim() &&
-              (matcher.label || matcher.pattern || matcher.terms)
-                ? 'true'
-                : undefined
-            "
-            class="w-44 shrink-0 font-mono"
-          />
-          <div class="min-w-0 flex-1 space-y-2">
-            <div class="flex items-center gap-2">
-              <Select v-model="matcher.kind">
-                <SelectTrigger class="w-28 shrink-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="pattern">
-                    {{ t("policies.editor.matchers.kind.pattern") }}
-                  </SelectItem>
-                  <SelectItem value="terms">
-                    {{ t("policies.editor.matchers.kind.terms") }}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              <Input
-                v-if="matcher.kind === 'pattern'"
-                v-model="matcher.pattern"
-                :placeholder="t('policies.editor.matchers.patternPlaceholder')"
-                class="flex-1 font-mono"
-              />
-              <TagInput
-                v-else
-                v-model="matcher.terms"
-                :placeholder="t('policies.editor.matchers.termsPlaceholder')"
-                class="flex-1"
-              />
-            </div>
-            <div class="flex items-center gap-2">
-              <div class="min-w-0 flex-1">
-                <LabelSelect
-                  v-model="matcher.label"
-                  :extra-labels="customLabelOptions"
-                  :placeholder="t('policies.editor.matchers.labelPlaceholder')"
-                />
-              </div>
-              <ConfidenceInput
-                v-model="matcher.confidence"
-                class="shrink-0"
-                :label="t('policies.editor.matchers.confidence')"
-                :placeholder="t('policies.editor.matchers.confidenceAuto')"
-              />
-            </div>
+            <LabelPicker v-model="scope.labels" borderless :readonly="readonly" />
           </div>
         </VocabularyRow>
       </VocabularySection>

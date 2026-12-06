@@ -1,235 +1,226 @@
 import type {
+	AudioRedaction,
 	CreateWorkspacePolicy,
+	ImageRedaction,
 	LabelScope,
 	ModalityRedactions,
 	PolicyDraft,
 	PolicyRule,
+	Predicate,
 	TextRedaction,
 } from "@nvisy/sdk/datatypes";
 import type {
 	EditableAction,
 	EditableOperator,
 	EditablePredicate,
+	EditableRule,
 	PolicyInput,
-	SdkPredicate,
 	TextRedactionKind,
 } from "./model";
-import { csvToList, DEFAULT_TEXT_TEMPLATE, isTabularDropKind } from "./model";
+import { csvToList, isTabularDropKind } from "./model";
 
-/**
- * Coerce an editor number to a non-negative integer (or a fallback when unset).
- * The inputs carry `min` attributes, but those don't guard this save path, so a
- * negative or fractional value is normalized here before it reaches the SDK.
- */
-function nonNegative(value: number | undefined, fallback: number): number {
-	if (value == null || !Number.isFinite(value)) return fallback;
-	return Math.max(0, Math.floor(value));
+// Operator numbers go out as entered (their fields set the minimums), so a
+// stored value the editor didn't touch is written back as it was.
+
+/** A whole number, or none when the field is empty. */
+function whole(value: number | undefined): number | undefined {
+	if (value == null || !Number.isFinite(value)) return undefined;
+	return Math.floor(value);
 }
 
-/** Build one SDK predicate condition from an editable condition. */
-function buildCondition(p: EditablePredicate): SdkPredicate {
+/** A number, or none when the field is empty. */
+function number(value: number | undefined): number | undefined {
+	return value == null || !Number.isFinite(value) ? undefined : value;
+}
+
+/** A trimmed string, or none when it's blank. */
+function text(value: string | undefined): string | undefined {
+	return value?.trim() || undefined;
+}
+
+/**
+ * An operator as edited, on top of the stored one when it's the same kind, so
+ * settings the editor has no field for survive. `edited` names every field the
+ * editor owns for that kind; one left empty is dropped, never kept from before.
+ */
+function overlay<T extends { kind: string }>(
+	stored: T | undefined,
+	edited: T,
+): T {
+	const merged: Record<string, unknown> = {
+		...(stored?.kind === edited.kind ? stored : {}),
+		...edited,
+	};
+	for (const key of Object.keys(merged))
+		if (merged[key] === undefined) delete merged[key];
+	return merged as T;
+}
+
+function buildCondition(p: EditablePredicate): Predicate {
 	switch (p.kind) {
 		case "confidence":
-			return {
-				kind: "confidence",
-				min: Math.min(1, Math.max(0, p.min ?? 0)),
-			};
+			return { kind: "confidence", min: Math.min(1, Math.max(0, p.min ?? 0)) };
 		case "label_one_of":
 			return { kind: "label_one_of", labels: csvToList(p.values) };
+		case "tag_one_of":
+			return { kind: "tag_one_of", tags: csvToList(p.values) };
 		case "label_in_scope":
 			return { kind: "label_in_scope", scope: (p.values ?? "").trim() };
 		case "co_ref":
 			return { kind: "co_ref", cluster: (p.values ?? "").trim() };
-		default:
-			return { kind: "tag_one_of", tags: csvToList(p.values) };
 	}
 }
 
-/** Build the SDK `Predicate` for a rule from its editable conditions. */
-function buildPredicate(predicates: EditablePredicate[]): SdkPredicate {
-	const parts = predicates.map(buildCondition);
-	// A single predicate stands alone; multiple are AND-ed via `all`.
+/** A rule's predicate: its conditions and the hidden ones, AND-ed. */
+function buildPredicate(
+	predicates: EditablePredicate[],
+	hidden: Predicate[],
+): Predicate {
+	const parts = [...predicates.map(buildCondition), ...hidden];
 	return parts.length === 1 ? parts[0]! : { kind: "all", predicates: parts };
 }
 
-/** Build a text-vocabulary operator (shared by text and tabular `cell`). */
+/** A text-vocabulary operator (shared by text and tabular `cell`). */
 function buildTextOp(
 	op: EditableOperator,
 	kind: TextRedactionKind,
+	stored: TextRedaction | undefined,
 ): TextRedaction {
 	switch (kind) {
-		case "mask": {
-			const prefix = nonNegative(op.keepPrefix, 0);
-			const suffix = nonNegative(op.keepSuffix, 0);
-			return {
-				kind: "mask",
-				mask_char: op.maskChar || "*",
-				...(prefix ? { keep_prefix: prefix } : {}),
-				...(suffix ? { keep_suffix: suffix } : {}),
-			};
-		}
+		case "mask":
+			return overlay(stored, {
+				kind,
+				mask_char: op.maskChar || undefined,
+				keep_prefix: whole(op.keepPrefix),
+				keep_suffix: whole(op.keepSuffix),
+			});
+		case "truncate":
+			return overlay(stored, {
+				kind,
+				keep_prefix: whole(op.keepPrefix),
+				keep_suffix: whole(op.keepSuffix),
+			});
 		case "replace":
-			return {
-				kind: "replace",
-				template: op.template || DEFAULT_TEXT_TEMPLATE,
-			};
+			return overlay(stored, { kind, template: op.template || undefined });
 		case "hash":
-			return {
-				kind: "hash",
-				algorithm: op.algorithm ?? "sha256",
-				...(op.salt?.trim() ? { salt: op.salt.trim() } : {}),
-			};
+			return overlay(stored, {
+				kind,
+				algorithm: op.algorithm,
+				salt: op.salt || undefined,
+			});
 		case "hmac_hash":
-			return { kind: "hmac_hash", algorithm: op.algorithm ?? "sha256" };
-		case "truncate": {
-			const prefix = nonNegative(op.keepPrefix, 0);
-			const suffix = nonNegative(op.keepSuffix, 0);
-			return {
-				kind: "truncate",
-				...(prefix ? { keep_prefix: prefix } : {}),
-				...(suffix ? { keep_suffix: suffix } : {}),
-			};
-		}
-		case "fake":
-			// Params (language, seed) aren't surfaced yet; ship the default template.
-			return { kind: "fake", fallback_template: DEFAULT_TEXT_TEMPLATE };
-		case "clamp":
-			// Numeric bucketing params aren't surfaced yet; the bare operator
-			// defaults to erasing non-numeric values.
-			return { kind: "clamp" };
-		case "generalize_date":
-			// Date params aren't surfaced yet; the SDK defaults to year / ISO.
-			return { kind: "generalize_date", granularity: "year", style: "iso" };
+			return overlay(stored, { kind, algorithm: op.algorithm });
 		default:
-			return { kind }; // remove | keep | pseudonymize | encrypt
+			// remove, keep, pseudonymize, encrypt, fake, clamp, generalize_date:
+			// no field here, so a stored one keeps all its settings.
+			return overlay(stored, { kind });
 	}
 }
 
-/** Build the SDK `ModalityRedactions` map from the editable operators. */
-function buildModalities(
-	mods: EditableAction["modalities"],
-): ModalityRedactions {
-	const out: ModalityRedactions = {};
+function buildImageOp(
+	op: EditableOperator,
+	stored: ImageRedaction | undefined,
+): ImageRedaction {
+	const kind = op.imageKind ?? "blur";
+	if (kind === "blur")
+		return overlay(stored, { kind, sigma: number(op.sigma) });
+	if (kind === "pixelate")
+		return overlay(stored, { kind, block_size: whole(op.blockSize) });
+	return overlay(stored, { kind });
+}
 
+function buildAudioOp(
+	op: EditableOperator,
+	stored: AudioRedaction | undefined,
+): AudioRedaction {
+	const kind = op.audioKind ?? "cover";
+	if (kind === "beep") return overlay(stored, { kind, hz: number(op.hz) });
+	return overlay(stored, { kind });
+}
+
+/** A rule action or the fallback, as the SDK's `ModalityRedactions`. */
+function buildAction(action: EditableAction): ModalityRedactions {
+	const mods = action.modalities;
+	const stored = action.stored;
+	const out: ModalityRedactions = {};
 	if (mods.text) {
-		out.text = buildTextOp(mods.text, mods.text.textKind ?? "replace");
+		out.text = buildTextOp(
+			mods.text,
+			mods.text.textKind ?? "replace",
+			stored?.text,
+		);
 	}
-	if (mods.image) {
-		const k = mods.image.imageKind ?? "blur";
-		if (k === "blur")
-			out.image = {
-				kind: "blur",
-				sigma: Math.max(1, nonNegative(mods.image.sigma, 8)),
-			};
-		else if (k === "pixelate")
-			out.image = {
-				kind: "pixelate",
-				block_size: Math.max(2, nonNegative(mods.image.blockSize, 16)),
-			};
-		else out.image = { kind: k }; // cover | keep
-	}
-	if (mods.audio) {
-		const k = mods.audio.audioKind ?? "cover";
-		if (k === "beep")
-			out.audio = {
-				kind: "beep",
-				hz: Math.max(1, nonNegative(mods.audio.hz, 1000)),
-				amplitude: 0.5,
-				waveform: "sine",
-			};
-		else out.audio = { kind: k }; // remove | keep | cover
-	}
+	if (mods.image) out.image = buildImageOp(mods.image, stored?.image);
+	if (mods.audio) out.audio = buildAudioOp(mods.audio, stored?.audio);
 	if (mods.tabular) {
-		const k = mods.tabular.tabularKind ?? "replace";
-		if (isTabularDropKind(k)) {
-			// Drop the whole row / column — no cell operator, no params.
-			out.tabular = { kind: k };
-		} else {
-			// The text vocabulary maps onto the tabular `cell` operator.
-			out.tabular = { kind: "cell", spec: buildTextOp(mods.tabular, k) };
-		}
+		const kind = mods.tabular.tabularKind ?? "replace";
+		const cell =
+			stored?.tabular?.kind === "cell" ? stored.tabular.spec : undefined;
+		out.tabular = isTabularDropKind(kind)
+			? { kind }
+			: { kind: "cell", spec: buildTextOp(mods.tabular, kind, cell) };
 	}
 	return out;
 }
 
-/**
- * Build the SDK `ModalityRedactions` (a rule action or fallback) from an
- * editable action. The editor never leaves a rule's action empty (the engine
- * rejects one), and an empty fallback is saved as none.
- */
-function buildAction(action: EditableAction): ModalityRedactions {
-	return buildModalities(action.modalities);
-}
-
-/** Build a single SDK rule (predicated or table) from an editable rule. */
-function buildRule(r: PolicyInput["rules"][number]): PolicyRule {
-	const base = {
-		id: crypto.randomUUID(),
+function buildRule(r: EditableRule): PolicyRule {
+	const rule: PolicyRule = {
+		id: r.id,
 		name: r.name.trim(),
-		description: r.description?.trim() || undefined,
-	};
-	return {
-		...base,
 		dispatch:
 			r.kind === "table"
 				? {
 						kind: "table",
-						operators: r.entries
-							.filter((e) => e.label.trim())
-							.map((e) => ({
-								label: e.label.trim(),
-								action: buildAction(e.action),
-							})),
+						operators: r.entries.map((e) => ({
+							label: e.label.trim(),
+							action: buildAction(e.action),
+						})),
 					}
 				: {
 						kind: "predicated",
-						predicate: buildPredicate(r.predicates),
+						predicate: buildPredicate(r.predicates, r.hidden),
 						action: buildAction(r.action),
 					},
 	};
+	const description = text(r.description);
+	if (description) rule.description = description;
+	if (r.attribution) rule.attribution = r.attribution;
+	return rule;
 }
 
-/** Build the named label sets this policy detects (referenced by `label_in_scope`). */
-function buildScopes(input: PolicyInput): LabelScope[] | undefined {
-	const scopes: LabelScope[] = (input.scopes ?? [])
-		.filter((s) => s.name.trim() && s.labels.length > 0)
-		.map((s) => ({
-			name: s.name.trim(),
-			...(s.description?.trim() ? { description: s.description.trim() } : {}),
-			labels: s.labels,
-		}));
-	return scopes.length > 0 ? scopes : undefined;
+/** The named label sets this policy detects (referenced by `label_in_scope`). */
+function buildScopes(input: PolicyInput): LabelScope[] {
+	return (input.scopes ?? [])
+		.filter((s) => s.name.trim())
+		.map((s) => {
+			const scope: LabelScope = { name: s.name.trim(), labels: s.labels };
+			const description = text(s.description);
+			if (description) scope.description = description;
+			if (s.attribution) scope.attribution = s.attribution;
+			return scope;
+		});
 }
 
 /**
- * Build the SDK policy draft body shared by create and update — the policy name,
- * description, predicated/table rules, and the fallback. The policy body has no
- * home for custom labels or custom matchers, so those editor sections are not
- * persisted (no authoring input accepts them yet — see nvisycom/server#316).
+ * The policy draft shared by create and update: the name, description, rules,
+ * scopes and fallback.
  */
 export function buildDefinition(input: PolicyInput): PolicyDraft {
-	const rules = input.rules.map(buildRule);
+	const draft: PolicyDraft = { name: input.displayName.trim() };
+	const description = text(input.description);
+	if (description) draft.description = description;
+	if (input.rules.length) draft.rules = input.rules.map(buildRule);
+	if (input.fallback) draft.fallback = buildAction(input.fallback);
 	const scopes = buildScopes(input);
-
-	return {
-		name: input.displayName.trim(),
-		description: input.description?.trim() || undefined,
-		// `rules` is optional; omit it entirely for a fallback-only policy.
-		...(rules.length > 0 ? { rules } : {}),
-		...(input.fallback ? { fallback: buildAction(input.fallback) } : {}),
-		...(scopes ? { scopes } : {}),
-	};
+	if (scopes.length) draft.scopes = scopes;
+	return draft;
 }
 
-/**
- * Assemble a `CreateWorkspacePolicy` payload from the editor's field values.
- * `CreateWorkspacePolicy` is a discriminated union (`source:
- * "template" | "inline" | "labels"`); the editor always builds an inline draft.
- */
+/** A `CreateWorkspacePolicy` for an inline draft built in the editor. */
 export function buildCreatePolicy(input: PolicyInput): CreateWorkspacePolicy {
 	return {
 		displayName: input.displayName.trim(),
-		description: input.description?.trim() || undefined,
+		description: text(input.description),
 		source: "inline",
 		definition: buildDefinition(input),
 	};
