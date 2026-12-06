@@ -3,7 +3,6 @@ import {
 	ChevronRight,
 	CornerUpRight,
 	Info,
-	Loader2,
 	Plus,
 	ScanSearch,
 	TriangleAlert,
@@ -21,8 +20,7 @@ import type {
 	StudioEntityView,
 } from "#console/composables/studio/useStudioEntities";
 import RedactionFooter from "./RedactionFooter.vue";
-import { EmptyState } from "#console/components/shared";
-import { Button } from "#console/components/ui/button";
+import { EmptyState, LoadingState } from "#console/components/shared";
 import { Checkbox } from "#console/components/ui/checkbox";
 import {
 	Collapsible,
@@ -32,9 +30,9 @@ import {
 
 /**
  * The inspector audit list: a leading checkbox per row (checked = will be
- * redacted, the default), a subtle
- * confidence, hover-revealed reveal/details actions, and identical values
- * collapsed into one row with an expandable occurrence count.
+ * redacted, the default), a subtle confidence, hover-revealed reveal/details
+ * actions, and identical values collapsed into one row with an expandable
+ * occurrence count.
  *
  * Beyond the review table it also carries the reviewer's own function: a band for
  * entities added by hand, and the redaction footer (apply + download).
@@ -46,8 +44,6 @@ const props = defineProps<{
 	fileId: string | null;
 	/** Detection lifecycle phase, driving which state the list shows. */
 	phase: StudioDetectionPhase;
-	/** Detected entities (any modality), in document order. */
-	entities: StudioEntityView[];
 	/** Entities grouped into category → label → clusters. */
 	categorizedGroups: StudioCategorizedGroup[];
 	/** Total entity count. */
@@ -215,12 +211,7 @@ function clusterActiveClass(cluster: EntityCluster<StudioEntityView>): string {
       </div>
 
       <!-- Restoring a previous detection -->
-      <div
-        v-else-if="phase === 'restoring'"
-        class="flex h-full items-center justify-center"
-      >
-        <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-      </div>
+      <LoadingState v-else-if="phase === 'restoring'" compact />
 
       <!-- Idle / no file -->
       <EmptyState
@@ -244,9 +235,8 @@ function clusterActiveClass(cluster: EntityCluster<StudioEntityView>): string {
         :description="t('studio.audit.emptyHint')"
       />
 
-      <!-- Two-tier entity list: category → label group → cluster rows. Each
-           category is collapsible, expanded by default. Plus a band for entities
-           the reviewer added by selecting text. -->
+      <!-- The entities the reviewer added by selecting text, then one
+           collapsible group per label, expanded by default. -->
       <template v-else-if="phase === 'complete'">
         <!-- Added by the reviewer — mirrors a category section so it reads as one
              of the tiers, with a "+" marker instead of a category dot. -->
