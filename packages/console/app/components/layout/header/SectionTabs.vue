@@ -16,8 +16,6 @@ export interface SectionTab {
 	label: string;
 	/** Workspace-relative path this tab links to, e.g. "/settings/data". */
 	to: string;
-	/** `to` is a path outside any workspace (the account pages). */
-	absolute?: boolean;
 }
 
 const props = defineProps<{
@@ -51,7 +49,7 @@ const activeValue = computed(() => {
       <NuxtLink
         v-for="tab in tabs"
         :key="tab.value"
-        :to="tab.absolute ? tab.to : wLink(tab.to)"
+        :to="wLink(tab.to)"
         :aria-current="tab.value === activeValue ? 'page' : undefined"
         :class="pillTabClass(tab.value === activeValue)"
       >

@@ -163,8 +163,6 @@
 			"leave": {
 				"title": "Leave workspace",
 				"description": "Remove yourself from this workspace. You'll need a new invite to come back.",
-				"content": "This action will remove you from the workspace immediately.",
-				"warning": "This action cannot be undone. You'll need to be re-invited to access this workspace.",
 				"button": "Leave",
 				"dialog": {
 					"title": "Leave workspace?",
@@ -175,8 +173,6 @@
 			"delete": {
 				"title": "Delete workspace",
 				"description": "Permanently delete this workspace and everything in it: documents, integrations, and settings.",
-				"content": "This will permanently delete everything including documents, integrations, and configurations.",
-				"warning": "This will permanently delete everything. This action is irreversible.",
 				"button": "Delete",
 				"dialog": {
 					"title": "Delete workspace?",
@@ -2416,8 +2412,7 @@
 			"custom": "Custom pricing"
 		},
 		"cta": {
-			"currentPlan": "Current plan",
-			"contactSales": "Contact sales"
+			"currentPlan": "Current plan"
 		},
 		"plans": {
 			"free": {
@@ -2493,7 +2488,6 @@
 		"title": "Reviews",
 		"assign": "Assign",
 		"detail": {
-			"back": "All reviews",
 			"title": "Review",
 			"comment": "Comment",
 			"commentPlaceholder": "Leave a comment…",
@@ -2643,8 +2637,6 @@
 			"detectionLoading": "Loading detections.",
 			"detectionUnavailable": "Detections unavailable.",
 			"detections": "No findings | {count} finding | {count} findings",
-			"input": "Input",
-			"detectionId": "Detection ID",
 			"copy": "Copy detection ID",
 			"downloadJson": "Download JSON",
 			"downloadCsv": "Download CSV",
