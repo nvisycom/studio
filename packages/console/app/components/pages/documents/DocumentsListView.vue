@@ -4,7 +4,7 @@ import type {
 	WorkspaceDocument,
 	WorkspaceDocumentSummary,
 } from "@nvisy/sdk/datatypes";
-import { ChevronRight, Loader2, Minus } from "@lucide/vue";
+import { ChevronRight, Loader2 } from "@lucide/vue";
 import type { Selection } from "#console/composables/useSelection";
 import type { DocumentGroupView } from "#console/composables/documents/useDocumentGroup";
 import { Button } from "#console/components/ui/button";
@@ -198,9 +198,7 @@ const totalSize = computed(() => virtualizer.value.getTotalSize());
               :aria-label="t('documents.list.selectGroup', { name: t(`documents.groups.${entry.group.key}`) })"
               :model-value="groupSelection(entry.group)"
               @update:model-value="toggleGroupSelection(entry.group)"
-            >
-              <Minus v-if="groupSelection(entry.group) === 'indeterminate'" class="size-3" :stroke-width="3" />
-            </Checkbox>
+            />
           </span>
           <button
             type="button"

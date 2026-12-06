@@ -3,7 +3,6 @@ import AppSidebar from "#console/components/layout/sidebar/AppSidebar.vue";
 import AppHeader from "#console/components/layout/AppHeader.vue";
 import CommandMenu from "#console/components/layout/CommandMenu.vue";
 import CreateWorkspaceSheet from "#console/components/shared/CreateWorkspaceSheet.vue";
-import { CreatePolicyDialog } from "#console/components/pages/policies";
 import { Loader2 } from "@lucide/vue";
 import {
 	SidebarInset,
@@ -69,11 +68,10 @@ const showPage = computed(
     </SidebarInset>
   </SidebarProvider>
 
-  <!-- Shell-wide singletons: the ⌘K palette and the create dialogs, so any
-       trigger (palette, page button, overview step) opens the one instance. -->
+  <!-- Shell-wide singletons: the ⌘K palette and the create-workspace sheet, so
+       any trigger (palette, page button, overview step) opens the one instance. -->
   <CommandMenu />
   <CreateWorkspaceSheet v-model:open="createWorkspaceOpen" />
-  <CreatePolicyDialog />
 
   <ClientOnly>
     <Toaster />

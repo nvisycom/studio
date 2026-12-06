@@ -455,15 +455,6 @@
 			"delete": "Delete"
 		},
 		"table": {
-			"headers": {
-				"name": "Name",
-				"stage": "Status",
-				"findings": "Findings",
-				"size": "Size",
-				"created": "Created",
-				"updated": "Updated",
-				"uploadedBy": "Uploaded by"
-			},
 			"empty": {
 				"title": "No documents found",
 				"description": "Upload your first document to get started",
@@ -556,10 +547,6 @@
 			"audit": "Audit trail",
 			"review": "Review",
 			"intermediate": "Intermediate"
-		},
-		"view": {
-			"list": "List view",
-			"grid": "Grid view"
 		},
 		"stage": {
 			"uploaded": "Uploaded",
@@ -867,12 +854,10 @@
 		},
 		"sections": {
 			"connectedServices": {
-				"description": "{count} connection configured | {count} connections configured",
 				"noIntegrationsTitle": "No active connections yet",
 				"noIntegrationsDescription": "Get started by browsing available providers"
 			},
 			"webhooks": {
-				"description": "{count} webhook configured | {count} webhooks configured",
 				"noWebhooksTitle": "No webhooks configured",
 				"noWebhooksDescription": "Create your first webhook to start receiving real-time notifications"
 			}
@@ -880,17 +865,14 @@
 		"actions": {
 			"explore": "Explore providers",
 			"connect": "Connect",
-			"visitName": "Visit {name}",
 			"comingSoon": "Coming soon",
 			"createWebhook": "Create webhook",
 			"back": "Back",
-			"backToConnections": "Back to connections",
 			"viewRuns": "View runs",
 			"notConfigured": "Not configured",
 			"connected": "Connected"
 		},
 		"explore": {
-			"allCategories": "All",
 			"noResults": "No integrations found",
 			"noResultsHint": "Try adjusting your search or filters",
 			"clearFilters": "Clear filters",
@@ -908,93 +890,75 @@
 			"items": {
 				"googleDrive": {
 					"name": "Google Drive",
-					"description": "Sync and redact files from Google Drive",
-					"shortDescription": "Sync and redact Drive files"
+					"description": "Sync and redact files from Google Drive"
 				},
 				"oneDrive": {
 					"name": "OneDrive",
-					"description": "Sync and redact files from OneDrive",
-					"shortDescription": "Sync and redact OneDrive files"
+					"description": "Sync and redact files from OneDrive"
 				},
 				"dropbox": {
 					"name": "Dropbox",
-					"description": "Sync and redact files from Dropbox",
-					"shortDescription": "Sync and redact Dropbox files"
+					"description": "Sync and redact files from Dropbox"
 				},
 				"box": {
 					"name": "Box",
-					"description": "Sync and redact files from Box",
-					"shortDescription": "Sync and redact Box files"
+					"description": "Sync and redact files from Box"
 				},
 				"awsS3": {
 					"name": "Amazon S3",
-					"shortDescription": "Sync from an S3 bucket",
 					"description": "Sync and redact files from S3 buckets"
 				},
 				"azure": {
 					"name": "Azure Blob Storage",
-					"shortDescription": "Sync from a Blob container",
 					"description": "Sync and redact files from Blob containers"
 				},
 				"gcs": {
 					"name": "Google Cloud Storage",
-					"shortDescription": "Sync from a Cloud Storage bucket",
 					"description": "Sync and redact files from Cloud Storage buckets"
 				},
 				"slack": {
 					"name": "Slack",
-					"description": "Redact files shared in Slack",
-					"shortDescription": "Redact files shared in Slack"
+					"description": "Redact files shared in Slack"
 				},
 				"teams": {
 					"name": "Microsoft Teams",
-					"description": "Redact files shared in Microsoft Teams",
-					"shortDescription": "Redact files shared in Teams"
+					"description": "Redact files shared in Microsoft Teams"
 				},
 				"zapier": {
 					"name": "Zapier",
-					"description": "Redact files in Zapier workflows",
-					"shortDescription": "Connect via Zapier"
+					"description": "Redact files in Zapier workflows"
 				},
 				"make": {
 					"name": "Make",
-					"description": "Redact files in Make scenarios",
-					"shortDescription": "Connect via Make"
+					"description": "Redact files in Make scenarios"
 				},
 				"n8n": {
 					"name": "n8n",
-					"description": "Redact files in n8n workflows",
-					"shortDescription": "Connect via n8n"
+					"description": "Redact files in n8n workflows"
 				},
 				"chatgpt": {
 					"name": "ChatGPT",
-					"description": "Detect sensitive data with OpenAI models",
-					"shortDescription": "OpenAI models"
+					"description": "Detect sensitive data with OpenAI models"
 				},
 				"claude": {
 					"name": "Claude",
-					"description": "Detect sensitive data with Anthropic models",
-					"shortDescription": "Anthropic models"
+					"description": "Detect sensitive data with Anthropic models"
 				},
 				"javascriptSdk": {
 					"name": "JavaScript SDK",
-					"shortDescription": "{'@'}nvisy/sdk",
 					"description": "Use Nvisy from JavaScript and TypeScript"
 				},
 				"pythonSdk": {
 					"name": "Python SDK",
-					"shortDescription": "nvisy-sdk",
 					"description": "Use Nvisy from Python"
 				},
 				"rustSdk": {
 					"name": "Rust SDK",
-					"shortDescription": "nvisy-sdk",
 					"description": "Use Nvisy from Rust"
 				},
 				"ollama": {
 					"name": "Ollama",
-					"description": "Detect sensitive data with models you host",
-					"shortDescription": "Self-hosted models"
+					"description": "Detect sensitive data with models you host"
 				}
 			},
 			"filters": {
@@ -1002,10 +966,6 @@
 				"availableOnly": "Available only",
 				"unavailableOnly": "Unavailable only",
 				"label": "Status"
-			},
-			"sorting": {
-				"nameAsc": "Name (A-Z)",
-				"nameDesc": "Name (Z-A)"
 			},
 			"badges": {
 				"new": "New"
@@ -1028,13 +988,8 @@
 				"sdk": "SDK"
 			},
 			"sections": {
-				"connect": {
-					"title": "Connect a service",
-					"description": "Enable a source Nvisy syncs from: object stores, cloud drives, bots, and AI models."
-				},
 				"build": {
-					"title": "Build your own",
-					"description": "Integrate Nvisy from your own stack. These live outside the console."
+					"title": "Build your own"
 				},
 				"automation": {
 					"title": "Automation"
@@ -1292,7 +1247,6 @@
 		}
 	},
 	"providers": {
-		"description": "{count} provider configured | {count} providers configured",
 		"types": {
 			"llm": "Language model",
 			"ner": "Named-entity recognition"
@@ -1417,8 +1371,6 @@
 			"noFileHint": "Open a document to run detection.",
 			"emptyTitle": "No findings",
 			"emptyHint": "This detection found nothing in the document.",
-			"apply": "Apply redaction",
-			"applyCount": "Apply redaction ({n} of {total})",
 			"keep": "Keep (exclude from redaction)",
 			"pickLabel": "Pick a label",
 			"addEntity": "Add",
@@ -1560,9 +1512,7 @@
 		"tabs": {
 			"close": "Close",
 			"closeOthers": "Close others",
-			"closeToRight": "Close to the right",
 			"closeAll": "Close all",
-			"loading": "Loading…",
 			"openCount": "{n} open",
 			"closeNamed": "Close {name}"
 		},
