@@ -15,30 +15,30 @@ function useCreatePolicyMutation() {
 
 /** The query key of one policy, for its editor. */
 function policyKey(workspaceId: string | null, id: string) {
-	return ["policies", workspaceId, "one", id];
+	return workspaceKey("policies", workspaceId, "one", id);
 }
 
 function useUpdatePolicyMutation() {
-	const { currentWorkspaceId } = useWorkspaceContext();
 	const queryCache = useQueryCache();
 	return repositoryMutation(
-		(
+		async (
 			{ repository, workspaceId },
 			{
 				policyId,
 				updates,
 			}: { policyId: string; updates: UpdateWorkspacePolicy },
-		) => repository.policies.updatePolicy(workspaceId, policyId, updates),
-		{
-			invalidates: "policies",
-			// The saved policy, so its editor holds it whether or not the refetch
-			// that follows succeeds.
-			onSuccess: (saved) =>
-				queryCache.setQueryData(
-					policyKey(currentWorkspaceId.value, saved.id),
-					saved,
-				),
+		) => {
+			const saved = await repository.policies.updatePolicy(
+				workspaceId,
+				policyId,
+				updates,
+			);
+			// The saved policy, under the workspace it was saved in, so its editor
+			// holds it whether or not the refetch that follows succeeds.
+			queryCache.setQueryData(policyKey(workspaceId, saved.id), saved);
+			return saved;
 		},
+		{ invalidates: "policies" },
 	);
 }
 
