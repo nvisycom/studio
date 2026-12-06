@@ -80,8 +80,7 @@ const assignedIds = computed(() => props.review.assignees.map((a) => a.id));
           class="group flex items-center gap-2"
         >
           <EntityAvatar
-            size="sm"
-            class="!size-5 !text-[9px]"
+            size="xs"
             :name="personLabel(reviewer)"
             :src="resolveAvatarUrl(reviewer.avatarUrl)"
           />
@@ -110,8 +109,7 @@ const assignedIds = computed(() => props.review.assignees.map((a) => a.id));
       </h3>
       <div class="flex items-center gap-2">
         <EntityAvatar
-          size="sm"
-          class="!size-5 !text-[9px]"
+          size="xs"
           :name="personLabel(review.author)"
           :src="resolveAvatarUrl(review.author.avatarUrl)"
         />

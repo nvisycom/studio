@@ -8,13 +8,17 @@ import type {
 	WorkspaceRole,
 } from "@nvisy/sdk/datatypes";
 import type { Selection } from "#console/composables/useSelection";
-import { Mail, UserPlus, Users } from "@lucide/vue";
-import { HeaderSocket } from "#console/components/layout/header";
+import { UserPlus } from "@lucide/vue";
+import { HeaderSocket, HeaderTabs } from "#console/components/layout/header";
 import { Button } from "#console/components/ui/button";
 import { TableSearch } from "#console/components/ui/virtual-table";
-import TeamTableFilters from "./TeamTableFilters.vue";
+import { FilterOptions } from "#console/components/ui/virtual-table";
+import {
+	DropdownMenuLabel,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+} from "#console/components/ui/dropdown-menu";
 import { MembersTable, InvitesTable } from "#console/components/pages/team";
-import { Tabs, TabsList, TabsTrigger } from "#console/components/ui/tabs";
 
 defineProps<{
 	members: WorkspaceMember[];
@@ -42,7 +46,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-const activeTab = ref("members");
+const activeTab = ref<"members" | "invites">("members");
 const searchQuery = ref("");
 const selectedRoleFilter = ref<WorkspaceRole | null>(null);
 const selectedSortField = ref<MemberSortField | InviteSortField>("date");
@@ -96,18 +100,14 @@ watch(selectedRoleFilter, (role) => emit("update:roleFilter", role));
   <!-- The Members / Pending invites tabs sit in the app header like other
        sections' tabs; the invite action sits in the table toolbar, next to View. -->
   <HeaderSocket>
-    <Tabs v-model="activeTab">
-      <TabsList>
-        <TabsTrigger value="members" class="flex items-center gap-2">
-          <Users :size="16" />
-          {{ t("members.page.tabs.teamMembers") }}
-        </TabsTrigger>
-        <TabsTrigger value="invites" class="flex items-center gap-2">
-          <Mail :size="16" />
-          {{ t("members.page.tabs.pendingInvites") }}
-        </TabsTrigger>
-      </TabsList>
-    </Tabs>
+    <HeaderTabs
+      v-model="activeTab"
+      :label="t('header.category.team')"
+      :tabs="[
+        { value: 'members', label: t('members.page.tabs.teamMembers') },
+        { value: 'invites', label: t('members.page.tabs.pendingInvites') },
+      ]"
+    />
   </HeaderSocket>
 
   <div class="relative min-h-0 flex-1">
@@ -124,7 +124,17 @@ watch(selectedRoleFilter, (role) => emit("update:roleFilter", role));
         @delete-selected="emit('deleteSelectedMembers')"
       >
         <template #toolbar-search><TableSearch v-model="searchQuery" :placeholder="t('members.forms.search.placeholder')" /></template>
-        <template #toolbar-filters><TeamTableFilters v-model:role="roleFilterValue" v-model:sorting="sortingValue" :role-filters="roleFilters" :sorting-options="sortingOptions" /></template>
+        <template #toolbar-filters>
+          <FilterOptions v-model="roleFilterValue" :label="t('members.filters.role')" :options="roleFilters" />
+        </template>
+        <template #display-options>
+          <DropdownMenuLabel>{{ t("members.filters.sortBy") }}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup v-model="sortingValue">
+            <DropdownMenuRadioItem v-for="option in sortingOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </template>
         <template #toolbar-actions>
           <Button size="sm" @click="emit('invite')">
             <UserPlus :size="16" />
@@ -146,7 +156,17 @@ watch(selectedRoleFilter, (role) => emit("update:roleFilter", role));
         @cancel-selected="emit('cancelSelectedInvites')"
       >
         <template #toolbar-search><TableSearch v-model="searchQuery" :placeholder="t('members.forms.search.placeholder')" /></template>
-        <template #toolbar-filters><TeamTableFilters v-model:role="roleFilterValue" v-model:sorting="sortingValue" :role-filters="roleFilters" :sorting-options="sortingOptions" /></template>
+        <template #toolbar-filters>
+          <FilterOptions v-model="roleFilterValue" :label="t('members.filters.role')" :options="roleFilters" />
+        </template>
+        <template #display-options>
+          <DropdownMenuLabel>{{ t("members.filters.sortBy") }}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup v-model="sortingValue">
+            <DropdownMenuRadioItem v-for="option in sortingOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </template>
         <template #toolbar-actions>
           <Button size="sm" @click="emit('invite')">
             <UserPlus :size="16" />

@@ -18,7 +18,7 @@ withDefaults(defineProps<{ label: string; tone?: CertificateTone }>(), {
     <span
       class="flex size-4 shrink-0 items-center justify-center rounded-full"
       :class="{
-        'bg-indigo-500 text-white dark:bg-indigo-400 dark:text-background':
+        'bg-signal text-white dark:text-background':
           tone === 'done',
         'bg-amber-500 text-white dark:bg-amber-400 dark:text-background':
           tone === 'pending',

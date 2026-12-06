@@ -29,6 +29,7 @@ export function useNotificationSettings() {
 		// Query state
 		settings: settingsQuery.data,
 		isLoading: settingsQuery.isLoading,
+		isPending: settingsQuery.isPending,
 		error: settingsQuery.error,
 		refresh: settingsQuery.refresh,
 

@@ -8,7 +8,9 @@ import { pillTabClass } from "./pillTab";
  *
  * The active tab is derived from the current path against each tab's `to`
  * (longest-match wins, so `/settings/data` beats the `/settings` root). An
- * optional `#actions` slot sits on the right for section-level controls.
+ * optional `#actions` slot sits on the right for section-level controls. Both
+ * sides shrink when the header narrows, and a row of tabs on either side
+ * scrolls, so every tab stays reachable.
  */
 export interface SectionTab {
 	/** Stable value, the tab's key. */
@@ -16,8 +18,6 @@ export interface SectionTab {
 	label: string;
 	/** Workspace-relative path this tab links to, e.g. "/settings/data". */
 	to: string;
-	/** `to` is a path outside any workspace (the account pages). */
-	absolute?: boolean;
 }
 
 const props = defineProps<{
@@ -51,7 +51,7 @@ const activeValue = computed(() => {
       <NuxtLink
         v-for="tab in tabs"
         :key="tab.value"
-        :to="tab.absolute ? tab.to : wLink(tab.to)"
+        :to="wLink(tab.to)"
         :aria-current="tab.value === activeValue ? 'page' : undefined"
         :class="pillTabClass(tab.value === activeValue)"
       >
@@ -59,7 +59,7 @@ const activeValue = computed(() => {
       </NuxtLink>
     </nav>
 
-    <div class="flex shrink-0 items-center gap-2">
+    <div class="flex min-w-0 items-center gap-2">
       <slot name="actions" />
     </div>
   </div>

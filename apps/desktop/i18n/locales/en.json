@@ -31,38 +31,6 @@
 			}
 		}
 	},
-	"error": {
-		"unreachable": {
-			"title": "Can't reach your server",
-			"description": "The app couldn't connect to your Nvisy server. It may be offline, still starting, or reachable at a different address."
-		},
-		"notFound": {
-			"title": "Page not found",
-			"description": "This page doesn't exist or has been moved."
-		},
-		"forbidden": {
-			"title": "Access denied",
-			"description": "You don't have permission to access this page."
-		},
-		"unauthorized": {
-			"title": "Unauthorized",
-			"description": "Please sign in to access this page."
-		},
-		"server": {
-			"title": "Something went wrong",
-			"description": "We're having trouble loading this. Please try again."
-		},
-		"generic": {
-			"title": "An error occurred",
-			"description": "Something unexpected happened."
-		},
-		"actions": {
-			"goBack": "Go back",
-			"retry": "Try again",
-			"home": "Home",
-			"serverSettings": "Server settings"
-		}
-	},
 	"tray": {
 		"openStudio": "Open studio",
 		"minimizeToTray": "Minimize to tray",
@@ -94,5 +62,10 @@
 			"description": "Chat and quick file actions land here soon. For now, open the app to get started."
 		},
 		"openApp": "Open the app"
+	},
+	"serverUnreachable": {
+		"title": "Can't reach your server",
+		"description": "The app couldn't connect to your Nvisy server. It may be offline, still starting, or reachable at a different address.",
+		"serverSettings": "Server settings"
 	}
 }

@@ -163,8 +163,6 @@
 			"leave": {
 				"title": "Arbeitsbereich verlassen",
 				"description": "Entfernen Sie sich aus diesem Arbeitsbereich. Für eine Rückkehr brauchen Sie eine neue Einladung.",
-				"content": "Diese Aktion entfernt Sie sofort aus dem Arbeitsbereich.",
-				"warning": "Diese Aktion kann nicht rückgängig gemacht werden. Sie müssen erneut eingeladen werden, um auf diesen Arbeitsbereich zuzugreifen.",
 				"button": "Verlassen",
 				"dialog": {
 					"title": "Arbeitsbereich verlassen?",
@@ -175,8 +173,6 @@
 			"delete": {
 				"title": "Arbeitsbereich löschen",
 				"description": "Diesen Arbeitsbereich mit allem Inhalt dauerhaft löschen: Dokumente, Integrationen und Einstellungen.",
-				"content": "Dies löscht alles dauerhaft, einschließlich Dokumente, Integrationen und Konfigurationen.",
-				"warning": "Dies löscht alles dauerhaft. Diese Aktion ist unwiderruflich.",
 				"button": "Löschen",
 				"dialog": {
 					"title": "Arbeitsbereich löschen?",
@@ -2416,8 +2412,7 @@
 			"custom": "Individuelle Preise"
 		},
 		"cta": {
-			"currentPlan": "Aktueller Tarif",
-			"contactSales": "Vertrieb kontaktieren"
+			"currentPlan": "Aktueller Tarif"
 		},
 		"plans": {
 			"free": {
@@ -2493,7 +2488,6 @@
 		"title": "Prüfungen",
 		"assign": "Zuweisen",
 		"detail": {
-			"back": "Alle Prüfungen",
 			"title": "Prüfung",
 			"comment": "Kommentieren",
 			"commentPlaceholder": "Kommentar hinterlassen…",
@@ -2643,8 +2637,6 @@
 			"detectionLoading": "Erkennungen werden geladen.",
 			"detectionUnavailable": "Erkennungen nicht verfügbar.",
 			"detections": "Keine Befunde | {count} Befund | {count} Befunde",
-			"input": "Eingabe",
-			"detectionId": "Erkennungs-ID",
 			"copy": "Erkennungs-ID kopieren",
 			"downloadJson": "JSON herunterladen",
 			"downloadCsv": "CSV herunterladen",

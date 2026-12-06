@@ -2,7 +2,6 @@
 import type { AccountIdentity, IdentityProvider } from "@nvisy/sdk/datatypes";
 import { KeyRound, Loader2, Plus, Unlink } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
-import { Card, CardContent, CardHeader } from "#console/components/ui/card";
 import { Badge } from "#console/components/ui/badge";
 
 const { t } = useI18n();
@@ -47,19 +46,17 @@ const canUnlink = computed(() => props.identities.length > 1);
 </script>
 
 <template>
-  <Card class="rounded-xl border-border/50 py-0 pt-6">
-    <CardHeader class="px-6 pb-0">
-      <div class="space-y-1">
-        <h3 class="text-sm font-medium text-foreground">
-          {{ t("account.identities.title") }}
-        </h3>
-        <p class="text-sm text-muted-foreground">
-          {{ t("account.identities.description") }}
-        </p>
-      </div>
-    </CardHeader>
+  <section>
+    <h2 class="text-[13px] font-medium text-foreground">
+      {{ t("account.identities.title") }}
+    </h2>
+    <p class="mt-0.5 mb-2.5 text-[13px] text-muted-foreground">
+      {{ t("account.identities.description") }}
+    </p>
 
-    <CardContent class="space-y-2 px-6 pb-6">
+    <div
+      class="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60 text-[13px]"
+    >
       <div v-if="isLoading" class="flex justify-center py-6">
         <Loader2 :size="20" class="animate-spin text-muted-foreground" />
       </div>
@@ -69,22 +66,22 @@ const canUnlink = computed(() => props.identities.length > 1);
         <div
           v-for="identity in identities"
           :key="identity.provider"
-          class="flex items-center gap-3 rounded-lg border border-border/60 p-3"
+          class="flex items-center gap-3 px-4 py-3"
         >
           <div
-            class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/40"
+            class="flex size-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-muted/40"
           >
             <img
               v-if="providerIcon(identity.provider)"
               :src="providerIcon(identity.provider)!"
               :alt="providerLabel(identity.provider)"
-              class="size-5 object-contain"
+              class="size-4 object-contain"
             />
             <KeyRound v-else :size="16" class="text-muted-foreground" />
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
-              <p class="text-sm font-medium text-foreground">
+              <p class="font-medium text-foreground">
                 {{ providerLabel(identity.provider) }}
               </p>
               <Badge variant="secondary" class="h-4 px-1.5 text-[10px]">
@@ -107,7 +104,7 @@ const canUnlink = computed(() => props.identities.length > 1);
             v-if="identity.provider !== 'password'"
             variant="ghost"
             size="sm"
-            class="shrink-0 text-muted-foreground hover:text-destructive"
+            class="h-7 shrink-0 px-2 text-xs text-muted-foreground hover:text-destructive"
             :disabled="!canUnlink || busyProvider === identity.provider"
             :title="
               canUnlink ? undefined : t('account.identities.lastMethodHint')
@@ -128,18 +125,18 @@ const canUnlink = computed(() => props.identities.length > 1);
         <div
           v-for="provider in availableProviders"
           :key="provider"
-          class="flex items-center gap-3 rounded-lg border border-dashed border-border/60 p-3"
+          class="flex items-center gap-3 px-4 py-3"
         >
           <div
-            class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/40"
+            class="flex size-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-muted/40"
           >
             <img
               :src="providerIcon(provider)!"
               :alt="providerLabel(provider)"
-              class="size-5 object-contain opacity-70"
+              class="size-4 object-contain opacity-70"
             />
           </div>
-          <p class="min-w-0 flex-1 text-sm text-muted-foreground">
+          <p class="min-w-0 flex-1 text-muted-foreground">
             {{ providerLabel(provider) }}
           </p>
           <Button
@@ -160,6 +157,6 @@ const canUnlink = computed(() => props.identities.length > 1);
           </Button>
         </div>
       </template>
-    </CardContent>
-  </Card>
+    </div>
+  </section>
 </template>

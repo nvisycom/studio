@@ -65,7 +65,7 @@ function closeModal() {
       </div>
 
       <DialogFooter>
-        <Button @click="closeModal">{{
+        <Button size="sm" @click="closeModal">{{
           t("tokens.modals.created.doneButton")
         }}</Button>
       </DialogFooter>

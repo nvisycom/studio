@@ -121,11 +121,11 @@ function cancel(): void {
       </div>
 
       <DialogFooter>
-        <Button variant="outline" @click="cancel" :disabled="isLoading">
+        <Button size="sm" variant="ghost" @click="cancel" :disabled="isLoading">
           {{ t("common.cancel") }}
         </Button>
-        <Button @click="confirm" :disabled="!hasChanges || isLoading">
-          <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+        <Button size="sm" @click="confirm" :disabled="!hasChanges || isLoading">
+          <Loader2 v-if="isLoading" :size="14" class="animate-spin" />
           {{ t("common.save") }}
         </Button>
       </DialogFooter>

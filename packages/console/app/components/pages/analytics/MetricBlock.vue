@@ -70,12 +70,10 @@ const tag = computed(() =>
     :to="to"
     :type="selectable && !to ? 'button' : undefined"
     :aria-pressed="selectable && !to ? active : undefined"
-    class="group relative flex min-w-0 flex-col gap-1 rounded-xl border bg-card px-4 py-3.5 text-left transition-colors"
+    class="group relative flex min-w-0 flex-col gap-1 px-5 py-4 text-left"
     :class="[
-      active
-        ? 'border-foreground/25 bg-muted/40'
-        : 'border-border/60',
-      (selectable || to) && !active && 'hover:border-border hover:bg-muted/20',
+      active && 'bg-muted/40 shadow-[inset_0_-2px_0_var(--foreground)]',
+      (selectable || to) && !active && 'hover:bg-muted/30',
     ]"
     @click="selectable && !to ? $emit('select') : undefined"
   >

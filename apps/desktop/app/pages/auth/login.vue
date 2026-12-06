@@ -254,17 +254,18 @@ onBeforeUnmount(() => window.removeEventListener("focus", onWindowFocus));
     </header>
 
     <main class="flex flex-1 items-center justify-center px-4">
-      <div class="w-full max-w-sm space-y-6">
-        <div class="flex flex-col items-center space-y-3 text-center">
-          <NvisyLogo :size="34" class="text-foreground" />
-          <div class="space-y-1.5">
-            <h1 class="text-2xl font-semibold tracking-tight">
-              {{ t("auth.login.connect.heading") }}
-            </h1>
-            <p class="text-sm text-muted-foreground">
-              {{ t("auth.login.connect.subtitle") }}
-            </p>
-          </div>
+      <div class="w-full max-w-[22rem] space-y-6">
+        <!-- The same mark and heading as the web sign-in. -->
+        <div class="flex flex-col items-center text-center">
+          <NvisyLogo :size="56" class="mb-5 text-foreground" />
+          <h1 class="text-xl font-medium tracking-tight text-foreground">
+            {{ t("auth.login.connect.heading") }}
+          </h1>
+          <p
+            class="mx-auto mt-2 max-w-[19rem] text-sm leading-relaxed text-muted-foreground"
+          >
+            {{ t("auth.login.connect.subtitle") }}
+          </p>
         </div>
 
         <!-- Server connection. Status-forward: the always-visible row leads with a
@@ -326,7 +327,7 @@ onBeforeUnmount(() => window.removeEventListener("focus", onWindowFocus));
                   type="url"
                   inputmode="url"
                   :placeholder="defaultUrl || t('auth.server.placeholder')"
-                  class="h-10 flex-1 bg-background font-mono text-sm"
+                  class="h-9 flex-1 bg-background font-mono text-[13px]"
                   autocomplete="off"
                   @input="onServerInput"
                   @change="applyServer"
@@ -338,7 +339,7 @@ onBeforeUnmount(() => window.removeEventListener("focus", onWindowFocus));
                   type="button"
                   variant="outline"
                   size="icon"
-                  class="size-10 shrink-0 bg-background"
+                  class="size-9 shrink-0 bg-background"
                   :disabled="probe.kind === 'checking'"
                   :aria-label="t('auth.server.check')"
                   :title="t('auth.server.check')"
@@ -381,19 +382,19 @@ onBeforeUnmount(() => window.removeEventListener("focus", onWindowFocus));
         <div class="space-y-4">
           <div
             v-if="signInError"
-            class="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
+            class="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-[13px] text-destructive"
           >
             {{ signInError }}
           </div>
 
           <Button
             type="button"
-            class="h-10 w-full"
+            class="h-11 w-full"
             :disabled="awaitingBrowser"
             @click="beginBrowserSignIn"
           >
-            <Loader2 v-if="awaitingBrowser" :size="16" class="mr-2 animate-spin" />
-            <ExternalLink v-else :size="16" class="mr-2" />
+            <Loader2 v-if="awaitingBrowser" :size="16" class="animate-spin" />
+            <ExternalLink v-else :size="16" />
             {{
               awaitingBrowser
                 ? t("auth.login.browser.waiting")
