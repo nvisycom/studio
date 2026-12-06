@@ -46,20 +46,23 @@ const targets = computed(() =>
 	),
 );
 
-// The target picked, while it's still one; otherwise the first, so the choice
-// follows the connections as they load or change. Each opening starts afresh.
+// While open with nothing picked, the first target is picked once there is one;
+// after that only a click changes the pick, so a target that goes away
+// (removed, paused) leaves nothing picked rather than sending the export
+// somewhere else. Closing forgets the pick.
 const picked = ref<string | null>(null);
-const selectedId = computed(
-	() =>
-		targets.value.find((c) => c.id === picked.value)?.id ??
-		targets.value[0]?.id ??
-		null,
-);
+watchEffect(() => {
+	if (props.open && picked.value === null && targets.value[0])
+		picked.value = targets.value[0].id;
+});
 watch(
 	() => props.open,
 	(isOpen) => {
-		if (isOpen) picked.value = null;
+		if (!isOpen) picked.value = null;
 	},
+);
+const selectedId = computed(() =>
+	targets.value.some((c) => c.id === picked.value) ? picked.value : null,
 );
 
 function handleOpenChange(open: boolean) {

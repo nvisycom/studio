@@ -136,9 +136,12 @@ function pathSegments(path: string): string[] {
 	return path.split(/[/\\]/).filter(Boolean);
 }
 
-/** A folder's name: its path's last segment ("/Users/a/Contracts" → "Contracts"). */
-export function folderName(path: string): string {
-	return pathSegments(path).pop() ?? path;
+/**
+ * A folder's name: its path's last segment ("/Users/a/Contracts" →
+ * "Contracts"), or undefined for a path with none (a filesystem root).
+ */
+export function folderName(path: string): string | undefined {
+	return pathSegments(path).pop();
 }
 
 /** A folder path shortened to its last two segments ("…/a/Contracts"). */

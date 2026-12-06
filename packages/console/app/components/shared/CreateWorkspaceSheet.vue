@@ -132,7 +132,9 @@ async function chooseFolder() {
 		const picked = await pickFolder();
 		if (!picked) return; // Cancelled.
 		folder.value = picked;
-		if (!displayName.value.trim()) displayName.value = folderName(picked);
+		if (!displayName.value.trim())
+			displayName.value =
+				folderName(picked) ?? t("workspace.create.defaultName");
 	} catch (error) {
 		toast.error(t("workspace.create.folderError"), {
 			description: getErrorMessage(error, t("common.errors.tryAgain")),

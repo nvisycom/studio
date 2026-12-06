@@ -338,7 +338,8 @@
 			"reason": {
 				"approve": "Wartet auf Ihre Genehmigung",
 				"changes": "Änderungen angefordert"
-			}
+			},
+			"loadMoreFailed": "Nicht alle Ihre zurückgesendeten Prüfungen konnten geladen werden."
 		},
 		"recentDetections": {
 			"title": "Letzte Erkennungen",
@@ -384,7 +385,8 @@
 			"cancelButton": "Abbrechen",
 			"submitButton": "Arbeitsbereich erstellen",
 			"submitLocalButton": "Lokalen Arbeitsbereich erstellen",
-			"typeLabel": "Art des Arbeitsbereichs"
+			"typeLabel": "Art des Arbeitsbereichs",
+			"defaultName": "Arbeitsbereich"
 		}
 	},
 	"documents": {
@@ -1632,7 +1634,8 @@
 				"values": "Geben Sie mindestens einen Wert ein.",
 				"entryLabel": "Wählen Sie ein Label für diesen Eintrag.",
 				"noEntries": "Fügen Sie mindestens ein Label hinzu.",
-				"hiddenScope": "Eine Bedingung, die dieser Editor nicht anzeigen kann, nennt einen Bereich, den diese Richtlinie nicht mehr definiert."
+				"hiddenScope": "Eine Bedingung, die dieser Editor nicht anzeigen kann, nennt einen Bereich, den diese Richtlinie nicht mehr definiert.",
+				"settings": "Die Einstellungen einer Aktion liegen außerhalb des zulässigen Bereichs."
 			}
 		},
 		"delete": {
