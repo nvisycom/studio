@@ -15,14 +15,13 @@ import { ConfirmDialog } from "#console/components/shared";
 import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
 
 const { t } = useI18n();
+useHead({ title: () => t("header.tabs.connections.providers") });
 
 // Server-only: hidden from the nav for a local workspace; redirect out if its
 // route is reached directly (bookmark / command menu) while local.
 useServerOnlyPage();
 const sectionTabs = useSectionTabs();
 const { wLink } = useWorkspaceLink();
-
-useHead({ title: "Providers" });
 
 definePageMeta({
 	pageCategory: "header.category.integrations",
@@ -73,9 +72,9 @@ async function handleUpdateProvider(updates: UpdateWorkspaceProvider) {
 		});
 		isConfigureDialogOpen.value = false;
 		toast.success(t("providers.toast.updated"));
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("providers.toast.updateFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -85,9 +84,9 @@ async function handleDeleteProvider(providerId: string) {
 		await deleteProviderAsync(providerId);
 		isDeleteDialogOpen.value = false;
 		toast.success(t("providers.toast.deleted"));
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("providers.toast.deleteFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -103,9 +102,9 @@ async function handleToggleActive(provider: WorkspaceProvider) {
 				? t("providers.toast.disabled")
 				: t("providers.toast.enabled"),
 		);
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("providers.toast.updateFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -120,9 +119,9 @@ async function handleTestProvider(providerId: string) {
 				description: result.error,
 			});
 		}
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("providers.toast.testFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -131,107 +130,90 @@ async function handleTestProvider(providerId: string) {
 <template>
   <!-- Edge to edge in the content panel; the table fills and scrolls. -->
   <div class="flex min-h-0 flex-1 flex-col">
-    <div class="flex min-h-0 w-full flex-1 flex-col">
-      <!-- Section tabs in the app-header socket. -->
-      <HeaderSocket>
-        <SectionTabs :tabs="sectionTabs.integrations.value" />
-      </HeaderSocket>
+    <!-- Section tabs in the app-header socket. -->
+    <HeaderSocket>
+      <SectionTabs :tabs="sectionTabs.integrations.value" />
+    </HeaderSocket>
 
-      <!-- Error: surface the failure with a retry, not an empty state. -->
-      <div
-        v-if="error"
-        class="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-center"
+    <!-- Bare full-width table, filling the remaining height. Its toolbar row
+         carries the count and the explore action, next to View. -->
+    <div class="relative min-h-0 flex-1">
+      <ProvidersTable
+        :providers="providers ?? []"
+        :loading="isLoading"
+        :empty="{ icon: Bot, title: t('providers.empty.title') }"
+        :error="error"
+        @retry="refresh()"
+        @configure="openConfigureDialog"
+        @delete="openDeleteDialog"
+        @test="handleTestProvider"
+        @toggle-active="handleToggleActive"
       >
-        <p class="text-sm text-destructive">
-          {{ error.message || t("providers.errors.loadFailed") }}
-        </p>
-        <Button variant="outline" size="sm" @click="refresh()">
-          {{ t("common.errors.tryAgain") }}
-        </Button>
-      </div>
-
-      <!-- Bare full-width table, filling the remaining height. Its toolbar row
-           carries the count and the explore action, next to View. -->
-      <div v-else class="relative min-h-0 flex-1">
-        <ProvidersTable
-          :providers="providers ?? []"
-          :loading="isLoading"
-          :empty="{
-            icon: Bot,
-            title: t('providers.empty.title'),
-            description: t('providers.empty.description'),
-          }"
-          @configure="openConfigureDialog"
-          @delete="openDeleteDialog"
-          @test="handleTestProvider"
-          @toggle-active="handleToggleActive"
-        >
-          <template #empty-action>
-            <Button as-child size="sm" variant="outline">
-              <NuxtLink :to="wLink('/integrations/explore')">
-                {{ t("connections.actions.explore") }}
-              </NuxtLink>
-            </Button>
-          </template>
-          <template #toolbar-actions>
-            <Button as-child size="sm">
-              <NuxtLink
-                :to="wLink('/integrations/explore')"
-                class="flex items-center gap-2"
-              >
-                <Compass :size="16" />
-                {{ t("connections.actions.explore") }}
-              </NuxtLink>
-            </Button>
-          </template>
-        </ProvidersTable>
-      </div>
-
-      <!-- Dialogs -->
-      <ConfigureProviderDialog
-        v-model:open="isConfigureDialogOpen"
-        :provider="selectedProvider"
-        :is-loading="isUpdating"
-        @update="handleUpdateProvider"
-      />
-
-      <ConfirmDialog
-        v-model:open="isDeleteDialogOpen"
-        :title="
-          t('providers.dialogs.delete.title', {
-            name: selectedProvider?.displayName,
-          })
-        "
-        :description="t('providers.dialogs.delete.description')"
-        :confirm-label="t('providers.dialogs.delete.confirm')"
-        :cancel-label="t('providers.dialogs.delete.cancel')"
-        :is-loading="isDeleting"
-        @confirm="selectedProvider && handleDeleteProvider(selectedProvider.id)"
-      >
-        <template v-if="selectedProvider" #details>
-          <div class="flex items-center gap-3">
-            <div
-              class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/40"
-            >
-              <img
-                v-if="providerIcon(selectedProvider.provider)"
-                :src="providerIcon(selectedProvider.provider)!"
-                :alt="selectedProvider.provider"
-                class="size-5 object-contain"
-              />
-              <Bot v-else :size="18" class="text-muted-foreground" />
-            </div>
-            <div class="min-w-0">
-              <p class="truncate text-sm font-medium text-foreground">
-                {{ selectedProvider.displayName }}
-              </p>
-              <p class="truncate text-xs text-muted-foreground">
-                {{ providerLabel(selectedProvider.provider) }}
-              </p>
-            </div>
-          </div>
+        <template #empty-action>
+          <Button as-child size="sm">
+            <NuxtLink :to="wLink('/integrations/explore')">
+              {{ t("connections.actions.explore") }}
+            </NuxtLink>
+          </Button>
         </template>
-      </ConfirmDialog>
+        <template #toolbar-actions>
+          <Button as-child size="sm">
+            <NuxtLink
+              :to="wLink('/integrations/explore')"
+              class="flex items-center gap-2"
+            >
+              <Compass :size="16" />
+              {{ t("connections.actions.explore") }}
+            </NuxtLink>
+          </Button>
+        </template>
+      </ProvidersTable>
     </div>
+
+    <!-- Dialogs -->
+    <ConfigureProviderDialog
+      v-model:open="isConfigureDialogOpen"
+      :provider="selectedProvider"
+      :is-loading="isUpdating"
+      @update="handleUpdateProvider"
+    />
+
+    <ConfirmDialog
+      v-model:open="isDeleteDialogOpen"
+      :title="
+        t('providers.dialogs.delete.title', {
+          name: selectedProvider?.displayName,
+        })
+      "
+      :description="t('providers.dialogs.delete.description')"
+      :confirm-label="t('providers.dialogs.delete.confirm')"
+      :cancel-label="t('providers.dialogs.delete.cancel')"
+      :is-loading="isDeleting"
+      @confirm="selectedProvider && handleDeleteProvider(selectedProvider.id)"
+    >
+      <template v-if="selectedProvider" #details>
+        <div class="flex items-center gap-3">
+          <div
+            class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/40"
+          >
+            <img
+              v-if="providerIcon(selectedProvider.provider)"
+              :src="providerIcon(selectedProvider.provider)!"
+              :alt="selectedProvider.provider"
+              class="size-5 object-contain"
+            />
+            <Bot v-else :size="18" class="text-muted-foreground" />
+          </div>
+          <div class="min-w-0">
+            <p class="truncate text-sm font-medium text-foreground">
+              {{ selectedProvider.displayName }}
+            </p>
+            <p class="truncate text-xs text-muted-foreground">
+              {{ providerLabel(selectedProvider.provider) }}
+            </p>
+          </div>
+        </div>
+      </template>
+    </ConfirmDialog>
   </div>
 </template>

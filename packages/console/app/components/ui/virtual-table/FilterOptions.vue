@@ -23,7 +23,7 @@ const props = defineProps<{
 }>();
 
 const model = defineModel<T>({ required: true });
-const inMenu = useInFilterMenu(true);
+const inMenu = useInFilterMenu();
 
 const chosen = computed(
 	() =>

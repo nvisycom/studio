@@ -1,25 +1,17 @@
 <script setup lang="ts" generic="TRow extends { id: string }">
 import { HeaderSocket } from "#console/components/layout/header";
 import EmptyState from "#console/components/shared/EmptyState.vue";
+import LoadingState from "#console/components/shared/LoadingState.vue";
 import { ref, computed, nextTick, onScopeDispose, watch } from "vue";
 import type { VNodeChild, ComponentPublicInstance } from "vue";
-import { ArrowUp, ArrowDown, ArrowUpDown, Loader2 } from "@lucide/vue";
 import { FlexRender, useTable } from "@tanstack/vue-table";
 import { useResizeObserver } from "@vueuse/core";
 import { useVirtualizer } from "@tanstack/vue-virtual";
+import { AlertTriangle, SearchX } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
-import {
-	Sheet,
-	SheetContent,
-	SheetHeader,
-	SheetTitle,
-	SheetDescription,
-} from "#console/components/ui/sheet";
-import TableFilter from "./TableFilter.vue";
 import TableToolbar from "./TableToolbar.vue";
 import { createReusableTemplate } from "@vueuse/core";
 import TableViewOptions from "./TableViewOptions.vue";
-import type { TableFilterField, VirtualTableSort } from "./filters";
 import { tableFeatureSet } from "./features";
 import {
 	Table,
@@ -42,27 +34,21 @@ import { useColumns } from "./useColumns";
 import type { VirtualColumn, VirtualTableEmpty } from "./columns";
 
 // A virtualized table (TanStack Table v9 core + vue-virtual) driven by the
-// declarative VirtualColumn descriptor. Only the features we use are enabled —
-// The enabled TanStack feature set lives in features.ts (shared with
-// useColumns). Everything not enabled there — sorting, filtering, expanding —
-// is out; selection, actions, and paging are handled here, not by TanStack.
+// declarative VirtualColumn descriptor. TanStack only sizes and shows columns
+// (features.ts); selection, row actions, filters and paging are handled here
+// and by the caller.
 
 const props = withDefaults(
 	defineProps<{
 		rows: TRow[];
-		/** Cursor pagination state; omit to retain event-only paging. */
-		hasMore?: boolean;
-		loadingMore?: boolean;
 		loading?: boolean;
-		/** Additional caller-owned filters included in the toolbar reset affordance. */
+		/** How many of the caller's filters (and search) are set, for the Filter
+		 * button's count and its reset; with any set, an empty result says
+		 * nothing matches and offers the reset. */
 		activeFilterCount?: number;
+		/** Why the rows couldn't load; shown in their place, with a retry. */
+		error?: unknown;
 		columns: VirtualColumn<TRow>[];
-		/** Optional schema-driven filters; values are emitted, never applied to a loaded page. */
-		filterFields?: TableFilterField[];
-		showToolbar?: boolean;
-		showFooter?: boolean;
-		/** The title shown by the optional row-details slot. */
-		detailsTitle?: (row: TRow) => string;
 		/** Multi-select state (adds the leading checkbox column when present). */
 		selection?: Selection;
 		/** Guards which rows are selectable (mirrors useSelection's isSelectable). */
@@ -78,8 +64,6 @@ const props = withDefaults(
 		menuLabel?: string;
 		/** Row pixel height for the virtualizer. */
 		rowHeight?: number;
-		/** Overscan rows rendered beyond the viewport. */
-		overscan?: number;
 		/**
 		 * Caps the scroll viewport so the table virtualizes inside a growing layout
 		 * (e.g. a Card). Any CSS length, e.g. "60vh". Omit when the table already
@@ -95,35 +79,31 @@ const props = withDefaults(
 		variant?: "page" | "inset";
 	}>(),
 	{
-		hasMore: undefined,
 		variant: "page",
-		filterFields: () => [],
-		showToolbar: true,
-		showFooter: true,
 	},
 );
 
 const emit = defineEmits<{
+	/** The viewport neared the end: the caller loads its next page, if any. */
 	"load-more": [];
 	/** Fired on row click; default behavior toggles selection when present. */
 	"row-click": [row: TRow];
 	"reset-filters": [];
-	/** Fired on row double-click, for a primary "open" action (no default). */
+	/** Fired by the error state's retry. */
+	retry: [];
+	/** Fired on row double-click or Enter, for a primary "open" action. */
 	"row-dblclick": [row: TRow];
 }>();
 
 const slots = defineSlots<
 	Record<`cell-${string}`, (props: { row: TRow }) => unknown> & {
-		/** Optional CTA shown under the empty-state text (e.g. "Clear filters"). */
+		/** The action under the empty state, e.g. creating the first item. */
 		"empty-action"?: () => unknown;
 		/** Options the table adds to the top of its Display menu, e.g. ordering. */
 		"display-options"?: () => unknown;
-		toolbar?: () => unknown;
 		"toolbar-search"?: () => unknown;
 		"toolbar-filters"?: () => unknown;
 		"toolbar-actions"?: () => unknown;
-		"row-details"?: (props: { row: TRow; close: () => void }) => unknown;
-		footer?: (props: { loaded: number; selected: number }) => unknown;
 	}
 >();
 
@@ -137,13 +117,6 @@ const columnWidths = defineModel<Record<string, number>>("columnWidths", {
 });
 const density = defineModel<"comfortable" | "compact">("density", {
 	default: "comfortable",
-});
-const filters = defineModel<Record<string, string>>("filters", {
-	default: () => ({}),
-});
-const sort = defineModel<VirtualTableSort | null>("sort", { default: null });
-const activeRowId = defineModel<string | null>("activeRowId", {
-	default: null,
 });
 const visibleColumns = computed(() => {
 	const visible = props.columns.filter(
@@ -170,41 +143,6 @@ function toggleColumn(key: string) {
 	hiddenColumns.value = column.visible
 		? [...hiddenColumns.value, key]
 		: hiddenColumns.value.filter((value) => value !== key);
-}
-function filterProps({ key: _key, ...attributes }: TableFilterField) {
-	return attributes;
-}
-function filterValue(field: TableFilterField) {
-	return filters.value[field.key] ?? field.defaultValue ?? "all";
-}
-function updateFilter(field: TableFilterField, value: string) {
-	const next = { ...filters.value };
-	if (value === (field.defaultValue ?? "all")) delete next[field.key];
-	else next[field.key] = value;
-	filters.value = next;
-}
-const activeFilters = computed(
-	() =>
-		props.filterFields.filter(
-			(field) => filterValue(field) !== (field.defaultValue ?? "all"),
-		).length,
-);
-// One model write: with v-model, `filters` only reflects a write after the
-// parent re-renders, so per-field writes in a loop would each start from the
-// stale model and only the last reset would stick.
-function resetFilters() {
-	emit("reset-filters");
-	const next = { ...filters.value };
-	for (const field of props.filterFields) delete next[field.key];
-	filters.value = next;
-}
-function toggleSort(key: string) {
-	sort.value =
-		sort.value?.key !== key
-			? { key, direction: "asc" }
-			: sort.value.direction === "asc"
-				? { key, direction: "desc" }
-				: null;
 }
 const effectiveRowHeight = computed(
 	() => props.rowHeight ?? (density.value === "compact" ? 34 : 42),
@@ -280,34 +218,6 @@ function columnStyle(key: string) {
 function columnDescriptor(key: string) {
 	return visibleColumns.value.find((column) => column.key === key);
 }
-const lastDetailRowId = ref<string | null>(null);
-watch(activeRowId, (id) => {
-	if (id) lastDetailRowId.value = id;
-});
-function restoreDetailFocus() {
-	const index = props.rows.findIndex((row) => row.id === lastDetailRowId.value);
-	if (index >= 0) void focusRow(index);
-}
-const activeRow = computed(
-	() => props.rows.find((row) => row.id === activeRowId.value) ?? null,
-);
-const detailOpen = computed({
-	get: () => !!activeRow.value && !!slots["row-details"],
-	set: (open: boolean) => {
-		if (!open) activeRowId.value = null;
-	},
-});
-const activeRowIndex = computed(() =>
-	props.rows.findIndex((row) => row.id === activeRowId.value),
-);
-function moveDetail(delta: number) {
-	const row = props.rows[activeRowIndex.value + delta];
-	if (row) activeRowId.value = row.id;
-}
-function openRow(row: TRow) {
-	if (slots["row-details"]) activeRowId.value = row.id;
-	emit("row-dblclick", row);
-}
 
 const canSelect = (row: TRow) => props.isSelectable?.(row) ?? true;
 
@@ -381,6 +291,7 @@ onScopeDispose(() => {
 // can fill and center in the available height (instead of a short cell clinging
 // to the top). Only when an `empty` descriptor was provided.
 const isEmpty = computed(() => props.rows.length === 0 && !!props.empty);
+const isFiltered = computed(() => (props.activeFilterCount ?? 0) > 0);
 
 const rowVirtualizer = useVirtualizer(
 	computed(() => ({
@@ -391,7 +302,7 @@ const rowVirtualizer = useVirtualizer(
 		getItemKey: (index: number) => table.getRowModel().rows[index]?.id ?? index,
 		getScrollElement: () => containerRef.value,
 		estimateSize: () => effectiveRowHeight.value,
-		overscan: props.overscan ?? 5,
+		overscan: 5,
 	})),
 );
 
@@ -429,7 +340,6 @@ const paddingBottom = computed(() => {
 
 function onScroll(event: Event) {
 	const el = event.target as HTMLElement;
-	if (props.hasMore === false || props.loadingMore) return;
 	if (el.scrollHeight <= el.clientHeight) return;
 	if (el.scrollHeight - el.scrollTop - el.clientHeight < 100) emit("load-more");
 }
@@ -484,7 +394,7 @@ function onRowKeydown(event: KeyboardEvent, index: number) {
 			break;
 		case "Enter":
 			event.preventDefault();
-			openRow(row);
+			emit("row-dblclick", row);
 			break;
 		case " ":
 			if (props.selection && canSelect(row)) {
@@ -528,10 +438,9 @@ const menuActions = computed<RowAction[]>(() => {
 	const row = menuRow.value;
 	if (!row) return [];
 	const selected = props.selection?.selected.value;
-	// The `bulkAction` prop path is a separate mechanism from `rowActions`; guard
-	// it on the prop being present as before.
-	const isBulk = menuIsMultiSelection.value && !!props.bulkAction;
-	if (isBulk && props.bulkAction && selected) {
+	// A multi-row selection takes the `bulkAction`, when there is one; otherwise
+	// `rowActions` decides (it may return selection-aware actions itself).
+	if (menuIsMultiSelection.value && props.bulkAction && selected) {
 		const bulk = props.bulkAction(selected);
 		return [
 			{
@@ -579,16 +488,11 @@ const [DefineToolbar, ReuseToolbar] = createReusableTemplate<{
       <TableToolbar
         :in-header="inHeader"
         :class="!inHeader && 'shrink-0 border-b border-border/60 px-4 py-2'"
-        :active-filters="activeFilters + (activeFilterCount ?? 0)"
-        @reset="resetFilters"
+        :active-filters="activeFilterCount"
+        @reset="emit('reset-filters')"
       >
         <template v-if="$slots['toolbar-search']" #search><slot name="toolbar-search" /></template>
-        <template v-if="$slots.toolbar" #default><slot name="toolbar" /></template>
-        <template v-if="filterFields.length || $slots['toolbar-filters']" #filters>
-          <slot name="toolbar-filters">
-            <TableFilter v-for="field in filterFields" :key="field.key" v-bind="filterProps(field)" :model-value="filterValue(field)" @update:model-value="updateFilter(field, $event)" />
-          </slot>
-        </template>
+        <template v-if="$slots['toolbar-filters']" #filters><slot name="toolbar-filters" /></template>
         <template #actions>
           <TableViewOptions v-model:density="density" :columns="viewColumns" @toggle-column="toggleColumn">
             <template v-if="$slots['display-options']" #default>
@@ -599,10 +503,10 @@ const [DefineToolbar, ReuseToolbar] = createReusableTemplate<{
         </template>
       </TableToolbar>
     </DefineToolbar>
-    <HeaderSocket v-if="showToolbar && variant === 'page'" end>
+    <HeaderSocket v-if="variant === 'page'" end>
       <ReuseToolbar :in-header="true" />
     </HeaderSocket>
-    <ReuseToolbar v-else-if="showToolbar" :in-header="false" />
+    <ReuseToolbar v-else :in-header="false" />
     <div
       ref="containerRef"
       class="relative min-h-0 w-full flex-1 overflow-auto [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4"
@@ -610,14 +514,32 @@ const [DefineToolbar, ReuseToolbar] = createReusableTemplate<{
       :style="maxHeight ? { maxHeight } : undefined"
       @scroll="onScroll"
     >
-      <!-- Empty state: rendered instead of the table so it fills and centers in
-           the available height. -->
-      <div v-if="loading" role="status" class="flex min-h-40 items-center justify-center py-12 text-muted-foreground"><Loader2 :size="22" class="animate-spin" /><span class="sr-only">{{ t("table.loadingMore") }}</span></div>
+      <!-- Loading and empty states: rendered instead of the table, both in the
+           same centred box so the one gives way to the other in place. -->
+      <LoadingState v-if="loading" />
+      <EmptyState
+        v-else-if="error && !rows.length"
+        :icon="AlertTriangle"
+        :title="t('common.errors.loadFailed')"
+        :description="getErrorMessage(error, t('common.errors.tryAgain'))"
+      >
+        <Button variant="outline" size="sm" @click="emit('retry')">
+          {{ t("error.actions.retry") }}
+        </Button>
+      </EmptyState>
+      <EmptyState
+        v-else-if="isEmpty && empty && isFiltered"
+        :icon="SearchX"
+        :title="t('table.empty.filtered')"
+      >
+        <Button variant="outline" size="sm" @click="emit('reset-filters')">
+          {{ t("table.filters.reset") }}
+        </Button>
+      </EmptyState>
       <EmptyState
         v-else-if="isEmpty && empty"
         :icon="empty.icon"
         :title="empty.title"
-        :description="empty.description"
       >
         <template v-if="$slots['empty-action']" #default>
           <slot name="empty-action" />
@@ -628,7 +550,7 @@ const [DefineToolbar, ReuseToolbar] = createReusableTemplate<{
         v-else
         class="table-fixed"
         container-class="overflow-visible"
-        :aria-rowcount="hasMore ? -1 : rows.length + 1"
+        :aria-rowcount="rows.length + 1"
         :style="{ minWidth: `${minTableWidth}px` }"
       >
         <TableHeader
@@ -645,13 +567,8 @@ const [DefineToolbar, ReuseToolbar] = createReusableTemplate<{
               class="relative h-9 text-muted-foreground"
               :class="columnDescriptor(header.column.id)?.width?.startsWith('w-') ? columnDescriptor(header.column.id)?.width : undefined"
               :style="columnStyle(header.column.id)"
-              :aria-sort="columnDescriptor(header.column.id)?.sortable ? (sort?.key === header.column.id ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none') : undefined"
             >
-              <button v-if="columnDescriptor(header.column.id)?.sortable" type="button" class="inline-flex max-w-full items-center gap-1.5 pr-3 text-left hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring" @click="toggleSort(header.column.id)">
-                <FlexRender :render="header.column.columnDef.header" :props="header.getContext()" />
-                <component :is="sort?.key === header.column.id ? (sort.direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown" :size="13" class="shrink-0 text-muted-foreground" />
-              </button>
-              <FlexRender v-else-if="!header.isPlaceholder" :render="header.column.columnDef.header" :props="header.getContext()" />
+              <FlexRender v-if="!header.isPlaceholder" :render="header.column.columnDef.header" :props="header.getContext()" />
               <button v-if="columnDescriptor(header.column.id)?.resizable !== false && columnDescriptor(header.column.id)" type="button" role="separator" aria-orientation="vertical" :aria-label="t('table.resize', { column: columnDescriptor(header.column.id)?.header ?? header.column.id })" :aria-valuemin="columnDescriptor(header.column.id)?.minWidth ?? 80" :aria-valuemax="columnDescriptor(header.column.id)?.maxWidth ?? 1200" :aria-valuenow="columnWidths[header.column.id] ?? (Number.parseInt(columnDescriptor(header.column.id)?.width ?? '', 10) || 200)" class="absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none border-r border-transparent hover:border-primary focus-visible:border-primary focus-visible:outline-none" @pointerdown="startResize($event, header.column.id)" @pointermove="moveResize" @pointerup="resize = null" @pointercancel="resize = null" @lostpointercapture="resize = null" @dblclick.stop="resetColumnWidth(header.column.id)" @click.stop @keydown="keyboardResize($event, header.column.id)" />
             </TableHead>
           </TableRow>
@@ -687,7 +604,7 @@ const [DefineToolbar, ReuseToolbar] = createReusableTemplate<{
               @click="
                 onRowClick(table.getRowModel().rows[virtualRow.index]!.original)
               "
-              @dblclick="openRow(table.getRowModel().rows[virtualRow.index]!.original)"
+              @dblclick="emit('row-dblclick', table.getRowModel().rows[virtualRow.index]!.original)"
               @contextmenu="
                 onRowContextMenu(
                   $event,
@@ -714,33 +631,14 @@ const [DefineToolbar, ReuseToolbar] = createReusableTemplate<{
           </template>
         </TableBody>
       </Table>
-      <div v-if="loadingMore" role="status" class="flex items-center justify-center gap-2 py-3 text-xs text-muted-foreground">
-        <Loader2 :size="14" class="animate-spin" />
-        {{ t("table.loadingMore") }}
-      </div>
     </div>
 
     <!-- Nothing to count while the table is empty (its empty state says so). -->
-    <div v-if="showFooter && rows.length > 0" class="flex h-9 shrink-0 items-center justify-between gap-3 border-t border-border/60 px-4 text-xs tabular-nums text-muted-foreground">
-      <slot name="footer" :loaded="rows.length" :selected="selectedCount">
-        <span>{{ t("table.loaded", { count: rows.length }) }}</span>
-        <Button v-if="selectedCount" variant="ghost" size="sm" class="h-7 text-xs" @click="clearSelection">{{ t("table.clearSelection", { count: selectedCount }) }}</Button>
-      </slot>
+    <div v-if="rows.length > 0" class="flex h-9 shrink-0 items-center justify-between gap-3 border-t border-border/60 px-4 text-xs tabular-nums text-muted-foreground">
+      <span>{{ t("table.loaded", { count: rows.length }) }}</span>
+      <Button v-if="selectedCount" variant="ghost" size="sm" class="h-7 text-xs" @click="clearSelection">{{ t("table.clearSelection", { count: selectedCount }) }}</Button>
     </div>
   </div>
-  <Sheet v-if="$slots['row-details']" v-model:open="detailOpen">
-    <SheetContent @close-auto-focus.prevent="restoreDetailFocus" class="flex flex-col sm:max-w-xl" @keydown.alt.up.prevent="moveDetail(-1)" @keydown.alt.down.prevent="moveDetail(1)">
-      <SheetHeader>
-        <SheetTitle>{{ activeRow && detailsTitle ? detailsTitle(activeRow) : t("table.details.title") }}</SheetTitle>
-        <SheetDescription>{{ t("table.details.description") }}</SheetDescription>
-      </SheetHeader>
-      <div class="flex items-center gap-2 px-4">
-        <Button variant="outline" size="icon" :disabled="activeRowIndex <= 0" :aria-label="t('table.details.previous')" @click="moveDetail(-1)"><ArrowUp :size="14" /></Button>
-        <Button variant="outline" size="icon" :disabled="activeRowIndex >= rows.length - 1" :aria-label="t('table.details.next')" @click="moveDetail(1)"><ArrowDown :size="14" /></Button>
-      </div>
-      <div v-if="activeRow" class="min-h-0 flex-1 overflow-auto px-4 pb-4"><slot name="row-details" :row="activeRow" :close="() => { activeRowId = null; }" /></div>
-    </SheetContent>
-  </Sheet>
 
   <!-- Right-click menu: a dropdown anchored to an invisible element placed at
        the cursor, opened programmatically from the row's contextmenu event. -->

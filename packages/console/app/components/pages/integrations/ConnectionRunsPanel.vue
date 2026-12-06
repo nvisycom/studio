@@ -85,8 +85,9 @@ async function cancelSync(sync: WorkspaceConnectionSync) {
 const isCancellable = (sync: WorkspaceConnectionSync) =>
 	sync.status === "running" || sync.status === "pending";
 
+// A page that fails loads again on the next scroll to the end.
 function handleLoadMore() {
-	if (hasMore.value && !isLoadingMore.value) loadMore();
+	if (hasMore.value && !isLoadingMore.value) loadMore().catch(() => {});
 }
 
 // Per-status presentation: icon + tint.
@@ -185,11 +186,7 @@ const columns = computed<VirtualColumn<WorkspaceConnectionSync>[]>(() => [
         :active-filter-count="Number(statusFilter !== 'all')"
         @reset-filters="statusFilter = 'all'"
         :columns="columns"
-        :empty="{
-          icon: History,
-          title: t('connections.runs.noRunsFound'),
-          description: t('connections.runs.noRunsDescription'),
-        }"
+        :empty="{ icon: History, title: t('connections.runs.noRunsFound') }"
         @load-more="handleLoadMore"
       >
         <template #toolbar-filters>

@@ -568,9 +568,7 @@
 			},
 			"empty": {
 				"noMembers": "Keine Mitglieder gefunden",
-				"noPendingInvites": "Keine ausstehenden Einladungen",
-				"noMembersDescription": "Keine Mitglieder entsprechen Ihren aktuellen Filtern. Versuchen Sie, Ihre Suchkriterien anzupassen.",
-				"noPendingInvitesDescription": "Keine ausstehenden Einladungen entsprechen Ihren aktuellen Filtern."
+				"noPendingInvites": "Keine ausstehenden Einladungen"
 			}
 		},
 		"messages": {
@@ -707,8 +705,7 @@
 			}
 		},
 		"empty": {
-			"title": "Noch keine API-Token",
-			"description": "Erstellen Sie Ihren ersten API-Token, um mit dem programmatischen Zugriff zu beginnen."
+			"title": "Noch keine API-Token"
 		},
 		"modals": {
 			"created": {
@@ -749,8 +746,7 @@
 			"createFailed": "Token konnte nicht erstellt werden",
 			"revokeFailed": "Token konnte nicht widerrufen werden",
 			"someRevokeFailed": "{count} Token konnte nicht widerrufen werden | {count} Tokens konnten nicht widerrufen werden",
-			"renameFailed": "Token konnte nicht umbenannt werden",
-			"loadFailed": "Ihre Tokens konnten nicht geladen werden. Bitte versuchen Sie es erneut."
+			"renameFailed": "Token konnte nicht umbenannt werden"
 		}
 	},
 	"invite": {
@@ -775,12 +771,10 @@
 	"connections": {
 		"sections": {
 			"connectedServices": {
-				"noIntegrationsTitle": "Noch keine Verbindungen",
-				"noIntegrationsDescription": "Durchsuchen Sie verfügbare Anbieter, um zu beginnen"
+				"noIntegrationsTitle": "Noch keine Verbindungen"
 			},
 			"webhooks": {
-				"noWebhooksTitle": "Noch keine Webhooks",
-				"noWebhooksDescription": "Erstellen Sie Ihren ersten Webhook, um Echtzeit-Benachrichtigungen zu erhalten"
+				"noWebhooksTitle": "Noch keine Webhooks"
 			}
 		},
 		"actions": {
@@ -1139,15 +1133,11 @@
 				"completed": "Abgeschlossen",
 				"failed": "Fehlgeschlagen",
 				"cancelled": "Abgebrochen"
-			},
-			"noRunsDescription": "Ausführungen erscheinen hier, sobald Ihre Verbindungen synchronisieren."
+			}
 		},
 		"oauth": {
 			"connected": "{name} verbunden",
 			"failed": "Verbindung konnte nicht abgeschlossen werden. Bitte erneut versuchen."
-		},
-		"errors": {
-			"loadFailed": "Verbindungen konnten nicht geladen werden."
 		}
 	},
 	"providers": {
@@ -1156,8 +1146,7 @@
 			"ner": "Named-Entity-Erkennung"
 		},
 		"empty": {
-			"title": "Noch keine Anbieter",
-			"description": "Verbinden Sie ein Sprachmodell für Erkennung und Schwärzung."
+			"title": "Noch keine Anbieter"
 		},
 		"table": {
 			"headers": {
@@ -1201,9 +1190,6 @@
 			"testReachable": "Anbieter ist erreichbar",
 			"testUnreachable": "Anbieter ist nicht erreichbar",
 			"testFailed": "Anbieter konnte nicht getestet werden"
-		},
-		"errors": {
-			"loadFailed": "Anbieter konnten nicht geladen werden"
 		}
 	},
 	"sidebar": {
@@ -1803,8 +1789,7 @@
 			"filters": {
 				"anyDate": "Beliebiges Datum"
 			},
-			"date": "Datum",
-			"emptyDescription": "Aktionen in diesem Arbeitsbereich erscheinen hier."
+			"date": "Datum"
 		},
 		"overview": {
 			"title": "Analysen"
@@ -2371,8 +2356,7 @@
 		"empty": {
 			"title": "Noch keine Prüfungen",
 			"mine": "Ihnen sind keine Prüfungen zugewiesen",
-			"action": "Dokumente öffnen",
-			"hint": "Prüfungen dieses Arbeitsbereichs, die Ihren Filtern entsprechen, erscheinen hier."
+			"action": "Dokumente öffnen"
 		},
 		"picker": {
 			"search": "Mitglieder suchen…",
@@ -2396,8 +2380,7 @@
 			"updateFailed": "Prüfung konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
 			"createFailed": "Prüfung konnte nicht eröffnet werden. Bitte erneut versuchen.",
 			"deleteFailed": "Prüfung konnte nicht gelöscht werden. Bitte erneut versuchen.",
-			"noRedaction": "Schwärzen Sie das Dokument, bevor Sie die Prüfung genehmigen.",
-			"accountFailed": "Ihr Konto konnte nicht geladen werden, um Ihre Prüfungen zu finden"
+			"noRedaction": "Schwärzen Sie das Dokument, bevor Sie die Prüfung genehmigen."
 		},
 		"scope": {
 			"all": "Alle",
@@ -2446,11 +2429,7 @@
 			"label": "Tabellenfilter",
 			"reset": "Filter zurücksetzen",
 			"button": "Filter",
-			"any": "Alle",
-			"clear": "Filter {filter} zurücksetzen",
-			"empty": "Keine passenden Optionen",
-			"loading": "Optionen werden geladen…",
-			"search": "{filter} suchen…"
+			"any": "Alle"
 		},
 		"view": {
 			"title": "Anzeige",
@@ -2464,14 +2443,7 @@
 		"clearSelection": "Auswahl aufheben ({count})",
 		"empty": {
 			"filtered": "Keine Ergebnisse für diese Filter"
-		},
-		"details": {
-			"description": "Details zur ausgewählten Zeile.",
-			"next": "Nächste Zeile",
-			"previous": "Vorherige Zeile",
-			"title": "Zeilendetails"
-		},
-		"loadingMore": "Weitere Zeilen werden geladen…"
+		}
 	},
 	"certificates": {
 		"title": "Schwärzungszertifikat",
