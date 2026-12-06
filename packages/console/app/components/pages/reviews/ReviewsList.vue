@@ -32,11 +32,42 @@ const statusOpen = ref(false);
 const statusFilter = ref<"all" | ReviewStatus>("all");
 const assignee = ref("all");
 
-const query = computed(() => ({
-	...(assignee.value !== "all" ? { assignee: assignee.value } : {}),
-	...(statusFilter.value !== "all" ? { reviewStatus: statusFilter.value } : {}),
-	limit: 50,
-}));
+// `?assignee=me` (the sidebar's "My reviews") and the assignee filter follow
+// each other: the query filters the list to you once your account id is known,
+// and choosing another assignee drops it, so the sidebar marks "My reviews"
+// only while the list shows yours.
+const route = useRoute();
+const router = useRouter();
+const { accountId } = useAccount();
+watch(
+	[() => route.query.assignee, accountId],
+	([wanted, me]) => {
+		if (wanted === "me" && me) assignee.value = me;
+		else if (wanted !== "me" && assignee.value === me) assignee.value = "all";
+	},
+	{ immediate: true },
+);
+watch(assignee, (chosen) => {
+	const mine = !!accountId.value && chosen === accountId.value;
+	if (mine === (route.query.assignee === "me")) return;
+	router.replace({
+		query: { ...route.query, assignee: mine ? "me" : undefined },
+	});
+});
+
+// `null` while "My reviews" waits on your account id, so the list doesn't
+// show every assignee's reviews first.
+const query = computed(() => {
+	if (route.query.assignee === "me" && assignee.value !== accountId.value)
+		return null;
+	return {
+		...(assignee.value !== "all" ? { assignee: assignee.value } : {}),
+		...(statusFilter.value !== "all"
+			? { reviewStatus: statusFilter.value }
+			: {}),
+		limit: 50,
+	};
+});
 
 const { reviews, hasMore, loadMore, isLoadingMore, isLoading } =
 	useReviews(query);
@@ -108,7 +139,7 @@ function openReview(review: WorkspaceReview) {
   <div class="relative min-h-0 flex-1">
     <VirtualTable
       :rows="rows"
-      :loading="isLoading"
+      :loading="isLoading || query === null"
       :active-filter-count="Number(statusFilter !== 'all') + Number(assignee !== 'all')"
       @reset-filters="statusFilter = 'all'; assignee = 'all'"
       :columns="columns"

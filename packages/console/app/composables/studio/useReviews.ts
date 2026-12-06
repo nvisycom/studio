@@ -72,10 +72,12 @@ export function useReviews(
 			client.reviews.listReviews(workspaceId, toValue(query) ?? undefined),
 		{
 			enabled: () => enabled() && toValue(query) !== null,
+			// A `null` query keys apart from the unfiltered one, so it never
+			// shows that list's cached pages.
 			key: () => [
 				"reviews",
 				currentWorkspaceId.value,
-				JSON.stringify(toValue(query) ?? null),
+				toValue(query) === null ? null : JSON.stringify(toValue(query) ?? {}),
 			],
 			staleTime: 0,
 		},
