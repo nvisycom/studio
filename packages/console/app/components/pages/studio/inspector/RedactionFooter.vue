@@ -4,7 +4,6 @@ import {
 	CircleCheck,
 	Download,
 	Loader2,
-	Scissors,
 	ShieldCheck,
 	TriangleAlert,
 } from "@lucide/vue";
@@ -33,7 +32,7 @@ const props = defineProps<{
 	redactError?: string;
 	/** The redacted output produced by redaction, once done. */
 	output?: RedactionOutput | null;
-	/** Total entity count. */
+	/** How many findings there are, detected and added by the reviewer. */
 	count: number;
 	/** How many entities the redaction will actually redact (total minus kept). */
 	effectiveRedactCount?: number;
@@ -78,7 +77,7 @@ const idleLabel = computed(() =>
 </script>
 
 <template>
-  <div class="border-t border-border/50 bg-muted/30 p-3">
+  <div class="border-t border-border/60 px-3 py-2.5">
     <!-- Redaction failed: show why, keep the button available to retry. -->
     <p
       v-if="redactPhase === 'failed' && redactError"
@@ -132,33 +131,37 @@ const idleLabel = computed(() =>
       </p>
     </template>
 
-    <!-- Idle / redacting / failed: apply (or retry) redaction. Styled like the
-         "Run detection" primary button so the two steps read as a pair, and kept
-         present-but-disabled until a detection has completed. The count reflects
-         reviewer edits — kept (suppressed) entities are excluded. -->
-    <Button
-      v-else
-      class="w-full gap-2"
-      :disabled="!hasRedactable || !canRedact"
-      @click="emit('redact')"
-    >
-      <Loader2
-        v-if="redactPhase === 'redacting'"
-        :size="16"
-        class="animate-spin"
-      />
-      <Scissors v-else :size="16" />
-      {{
-        !hasRedactable
-          ? idleLabel
-          : redactPhase === "redacting"
+    <!-- Idle / redacting / failed: how many findings will be redacted, then
+         apply (or retry). Present but disabled until a detection has completed
+         with something to redact. Kept (suppressed) findings are excluded. -->
+    <div v-else class="flex items-center gap-3">
+      <span class="min-w-0 truncate text-xs text-muted-foreground">
+        {{
+          hasRedactable
+            ? t("studio.audit.selectedOf", { n: applyCount, total: count })
+            : idleLabel
+        }}
+      </span>
+      <Button
+        size="sm"
+        class="ml-auto h-8 shrink-0 gap-1.5 px-3 text-xs"
+        :disabled="!hasRedactable || !canRedact"
+        @click="emit('redact')"
+      >
+        <Loader2
+          v-if="redactPhase === 'redacting'"
+          :size="14"
+          class="animate-spin"
+        />
+        <ShieldCheck v-else :size="14" />
+        {{
+          redactPhase === "redacting"
             ? t("studio.audit.redacting")
             : redactPhase === "failed"
               ? t("studio.audit.retryRedaction")
-              : applyCount < count
-                ? t("studio.audit.applyCount", { n: applyCount, total: count })
-                : t("studio.audit.apply")
-      }}
-    </Button>
+              : t("studio.audit.redactCount", applyCount)
+        }}
+      </Button>
+    </div>
   </div>
 </template>

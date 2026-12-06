@@ -41,6 +41,14 @@ export interface EditablePredicate {
 
 export type Modality = "text" | "image" | "audio" | "tabular";
 
+/** Every kind of content a policy can act on, in the order the editor lists them. */
+export const MODALITIES: readonly Modality[] = [
+	"text",
+	"image",
+	"audio",
+	"tabular",
+];
+
 /** Compile-time assertion that `T` only names kinds the SDK union `U` defines. */
 type SubsetOf<T extends U, U> = T;
 
@@ -120,6 +128,21 @@ export interface EditableOperator {
  */
 export interface EditableAction {
 	modalities: Partial<Record<Modality, EditableOperator>>;
+}
+
+/** Whether an operator leaves its matches as they are. A kind left unset
+ *  defaults to one that redacts. */
+export function keepsMatches(
+	op: EditableOperator,
+	modality: Modality,
+): boolean {
+	const kind = {
+		text: op.textKind,
+		tabular: op.tabularKind,
+		image: op.imageKind,
+		audio: op.audioKind,
+	}[modality];
+	return kind === "keep";
 }
 
 /** A predicated (When → Then) rule: a condition applies one action. */

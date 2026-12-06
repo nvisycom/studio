@@ -1,85 +1,56 @@
 <script setup lang="ts">
-import {
-	ArrowDownToLine,
-	FileType,
-	LayoutGrid,
-	List,
-	Search,
-	Upload,
-} from "@lucide/vue";
+import { ArrowDownToLine, FileType, Upload } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
-import { Input } from "#console/components/ui/input";
+import {
+	TableSearch,
+	TableToolbar,
+} from "#console/components/ui/virtual-table";
 import { MultiSelect } from "#console/components/ui/multi-select";
+import HeaderTabs from "./HeaderTabs.vue";
+import { DOCUMENTS_TABS } from "#console/composables/documents/useDocumentsView";
 
 /**
- * Documents page controls rendered in the app header (upload, search, format filter,
- * list/grid toggle). It reads the shared `useDocumentsView` state, so the header and
- * the page body stay in sync — the header-content variant for the /files route,
- * alongside the studio's file tabs.
+ * The Documents page's header: its title and views, then search, the format
+ * filter, import and upload. It reads the shared
+ * `useDocumentsView` state, so the header and the page body stay in sync.
  */
 const { t } = useI18n();
+
 const {
 	searchQuery,
 	selectedFormats,
-	viewMode,
+	tab,
 	formatOptions,
 	openUpload,
 	openImport,
 } = useDocumentsView();
+const { currentWorkspaceIsLocal } = useWorkspaces();
 </script>
 
 <template>
-  <!-- Two groups: upload + search + filter on the left, the view toggle on the
-       right. `justify-between` pushes them apart; the search has a capped width
-       so it doesn't sprawl across the whole header. The whole bar is a container
-       so the action labels collapse to icon-only when the header itself gets
-       narrow (chat rail open, smaller window) — not just at a viewport width. -->
-  <div class="@container flex w-full min-w-0 items-center justify-between gap-2">
-    <!-- Left group: primary action, search, and filter. -->
-    <div class="flex min-w-0 flex-1 items-center gap-2">
-      <!-- Primary action: the single solid accent in the header. Its label drops
-           to an icon-only button once the bar is too narrow to fit it. -->
-      <Button
-        variant="default"
-        size="sm"
-        class="h-8 shrink-0"
-        data-testid="files-upload"
-        :aria-label="t('documents.actions.upload')"
-        @click="openUpload"
-      >
-        <Upload :size="16" class="@2xl:mr-2" />
-        <span class="hidden @2xl:inline">{{ t("documents.actions.upload") }}</span>
-      </Button>
+  <!-- The page's title and its views on the left; search, the format filter,
+       and import and upload on the right. The bar is a
+       container, so the action labels drop to icons when the header narrows. -->
+  <div class="@container flex w-full min-w-0 items-center gap-2">
+    <span class="shrink-0 text-sm font-medium text-foreground">
+      {{ t("sidebar.documents") }}
+    </span>
+    <!-- Stages are the server's; a local workspace's documents have none. -->
+    <HeaderTabs
+      v-if="!currentWorkspaceIsLocal"
+      v-model="tab"
+      class="ml-2"
+      :label="t('documents.tabs.label')"
+      :tabs="DOCUMENTS_TABS.map((key) => ({ value: key, label: t(`documents.tabs.${key}`) }))"
+    />
 
-      <!-- Import from a connected file service (OneDrive, Dropbox, ...). A quiet
-           secondary next to the solid Upload; opens the source-picker dialog. -->
-      <Button
-        variant="outline"
-        size="sm"
-        class="h-8 shrink-0"
-        data-testid="files-import"
-        :aria-label="t('documents.actions.import')"
-        @click="openImport"
-      >
-        <ArrowDownToLine :size="16" class="@2xl:mr-2" />
-        <span class="hidden @2xl:inline">{{ t("documents.actions.import") }}</span>
-      </Button>
-
-      <!-- Search: quiet filled field (no hard border), capped so it doesn't take
-           the full header width. -->
-      <div class="relative min-w-0 max-w-xs flex-1">
-        <Search
-          :size="16"
-          class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
+    <TableToolbar in-header class="ml-auto">
+      <template #search>
+        <TableSearch
           v-model="searchQuery"
           :placeholder="t('documents.filters.search')"
-          class="h-8 border-transparent bg-muted/60 pl-10 shadow-none dark:bg-muted/40"
         />
-      </div>
-
-      <!-- Filter: compact icon control. -->
+      </template>
       <MultiSelect
         v-model="selectedFormats"
         :options="formatOptions"
@@ -91,30 +62,28 @@ const {
         compact
         :icon="FileType"
       />
-    </div>
-
-    <!-- Right group: view toggle (light icon buttons, no surrounding border). -->
-    <div class="flex shrink-0 items-center gap-0.5">
       <Button
         variant="ghost"
-        size="icon-sm"
-        class="size-8"
-        :class="{ 'bg-muted text-foreground': viewMode === 'list' }"
-        :aria-label="t('documents.view.list')"
-        @click="viewMode = 'list'"
+        size="sm"
+        class="shrink-0 text-muted-foreground"
+        data-testid="files-import"
+        :aria-label="t('documents.actions.import')"
+        @click="openImport"
       >
-        <List :size="16" />
+        <ArrowDownToLine :size="14" />
+        <span class="hidden @4xl:inline">{{ t("documents.actions.import") }}</span>
       </Button>
       <Button
-        variant="ghost"
-        size="icon-sm"
-        class="size-8"
-        :class="{ 'bg-muted text-foreground': viewMode === 'grid' }"
-        :aria-label="t('documents.view.grid')"
-        @click="viewMode = 'grid'"
+        variant="outline"
+        size="sm"
+        class="shrink-0"
+        data-testid="files-upload"
+        :aria-label="t('documents.actions.upload')"
+        @click="openUpload"
       >
-        <LayoutGrid :size="16" />
+        <Upload :size="14" />
+        <span class="hidden @2xl:inline">{{ t("documents.actions.upload") }}</span>
       </Button>
-    </div>
+    </TableToolbar>
   </div>
 </template>

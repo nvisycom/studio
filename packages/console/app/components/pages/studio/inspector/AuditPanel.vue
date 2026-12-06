@@ -124,18 +124,6 @@ function cellLabel(cell: NonNullable<TextEntityView["cell"]>): string {
 	return t("studio.audit.cell", { column, row });
 }
 
-/**
- * Localized display name for a catalog category, falling back to the raw id for
- * a custom/unknown category the locale map doesn't cover, and to "Uncategorized"
- * when the label has no category.
- */
-function categoryName(category: string | null): string {
-	if (!category) return t("studio.audit.uncategorized");
-	const key = `studio.audit.categories.${category}`;
-	const name = t(key);
-	return name === key ? category : name;
-}
-
 const confidencePct = useConfidenceFormat();
 
 /**
@@ -171,19 +159,6 @@ function locationLabel(entity: StudioEntityView): string {
 	return t("studio.audit.bytes", { start: entity.start, end: entity.end });
 }
 
-/** The primary label for an added-entity row: its matched text when it has one
- * (text spans), else a modality descriptor (a drawn image region / an audio span
- * carry no text value). */
-function addedValueLabel(entity: StudioEntityView): string {
-	if (entity.text) return entity.text;
-	if (entity.modality === "audio")
-		return t("studio.audit.timeSpan", {
-			start: formatTimecode(entity.span.start),
-			end: formatTimecode(entity.span.end),
-		});
-	return t("studio.audit.imageRegion");
-}
-
 // Whether an entity can be located in the document/image/audio (highlighted +
 // focused). Text entities detected only in metadata (e.g. a DOCX hyperlink target)
 // can't; their value still shows but the row isn't clickable. Image and audio
@@ -199,6 +174,24 @@ const clusterLocatable = (cluster: EntityCluster<StudioEntityView>) =>
 // one with no position at all (a DOCX metadata target) is just metadata.
 const hasPage = (e: StudioEntityView) =>
 	e.modality === "text" && e.page != null;
+
+/**
+ * The list's groups: one per label, in category order, each carrying its
+ * category for the dot's colour. A group is shaped like a one-label category,
+ * so the category's bulk redact/keep helpers act on it.
+ */
+const labelGroups = computed(() =>
+	props.categorizedGroups.flatMap((section) =>
+		section.labels.map((group) => ({
+			key: `${section.category ?? ""}:${group.label}`,
+			category: section.category,
+			name: group.name,
+			count: group.clusters.reduce((n, c) => n + c.items.length, 0),
+			clusters: group.clusters,
+			section: { ...section, labels: [group] } as StudioCategorizedGroup,
+		})),
+	),
+);
 
 // A collapsed cluster reads as active when any of its occurrences is focused.
 function clusterActiveClass(cluster: EntityCluster<StudioEntityView>): string {
@@ -258,39 +251,33 @@ function clusterActiveClass(cluster: EntityCluster<StudioEntityView>): string {
         <!-- Added by the reviewer — mirrors a category section so it reads as one
              of the tiers, with a "+" marker instead of a category dot. -->
         <section v-if="added?.length">
-          <div
-            class="section-label sticky top-0 z-10 flex w-full items-center gap-1.5 bg-muted/50 px-3 py-1.5 backdrop-blur-sm"
-          >
-            <Plus :size="12" class="shrink-0 text-emerald-600 dark:text-emerald-500" />
-            <span>{{ t("studio.audit.addedByYou") }}</span>
-            <span
-              class="ml-auto rounded-full bg-foreground/10 px-1.5 text-[10px] font-semibold leading-4 text-foreground/70"
-            >
-              {{ added.length }}
-            </span>
+          <div class="mx-1 mt-1 flex h-[1.875rem] items-center gap-2 px-2 text-[13px]">
+            <Plus :size="13" class="shrink-0 text-emerald-600 dark:text-emerald-500" />
+            <span class="font-medium text-foreground">{{ t("studio.audit.addedByYou") }}</span>
+            <span class="text-muted-foreground tabular-nums">{{ added.length }}</span>
           </div>
-          <div class="px-2 py-1">
+          <div class="px-1 pb-1">
             <div
               v-for="item in added"
               :key="item.id"
-              class="group/row flex items-center gap-2 rounded-md px-1 py-1.5 transition-colors"
+              class="group/row flex h-7 items-center gap-2 rounded-md pr-2 pl-8"
               :class="
                 activeEntityId === item.id ? 'bg-muted' : 'hover:bg-muted/40'
               "
             >
               <button
                 type="button"
-                class="min-w-0 flex-1 truncate text-left font-mono text-xs text-foreground"
+                class="min-w-0 flex-1 truncate text-left text-[13px] text-foreground"
                 @click="emit('focus-entity', item.id)"
               >
-                {{ addedValueLabel(item) }}
-                <span class="ml-1 font-sans text-[11px] text-muted-foreground">
+                {{ findingValue(item) }}
+                <span class="ml-1 text-xs text-muted-foreground">
                   {{ labelName(item.label) }}
                 </span>
               </button>
               <button
                 type="button"
-                class="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover/row:opacity-100"
+                class="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:bg-muted-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover/row:opacity-100"
                 :title="t('studio.audit.removeAdded')"
                 :aria-label="t('studio.audit.removeAdded')"
                 @click.stop="emit('remove-added', item.id)"
@@ -301,217 +288,194 @@ function clusterActiveClass(cluster: EntityCluster<StudioEntityView>): string {
           </div>
         </section>
 
-        <Collapsible
-          v-for="section in categorizedGroups"
-          :key="section.category ?? '__uncategorized__'"
-          as="section"
-          default-open
-          class="group/category"
-        >
-          <!-- Category header: a bulk redact/keep checkbox + a collapse trigger. -->
-          <div
-            class="sticky top-0 z-10 flex w-full items-center gap-2 bg-muted/50 px-3 py-1.5 backdrop-blur-sm"
+        <!-- One group per label: a bulk redact/keep checkbox, the category's
+             dot, the label and its count; then a row per distinct value. -->
+        <div class="px-1 py-1">
+          <Collapsible
+            v-for="group in labelGroups"
+            :key="group.key"
+            as="section"
+            default-open
+            class="group/label py-0.5"
           >
-            <Checkbox
-              :model-value="categoryChecked(section)"
-              :aria-label="
-                t('studio.audit.redactCategory', { name: categoryName(section.category) })
-              "
-              @update:model-value="toggleCategory(section)"
-            />
-            <CollapsibleTrigger
-              class="section-label flex min-w-0 flex-1 items-center gap-1.5 transition-colors hover:text-foreground"
+            <div
+              class="flex h-[1.875rem] items-center gap-2 rounded-md px-2 hover:bg-muted/50"
             >
-              <ChevronRight
-                :size="11"
-                class="shrink-0 transition-transform duration-200 group-data-[state=open]/category:rotate-90"
+              <Checkbox
+                :model-value="categoryChecked(group.section)"
+                :aria-label="t('studio.audit.redactCategory', { name: group.name })"
+                @update:model-value="toggleCategory(group.section)"
               />
-              <span
-                class="category-dot shrink-0"
-                :data-category="section.category ?? undefined"
-                aria-hidden="true"
-              />
-              <span class="truncate">{{ categoryName(section.category) }}</span>
-              <span
-                class="ml-auto rounded-full bg-foreground/10 px-1.5 text-[10px] font-semibold leading-4 text-foreground/70"
+              <CollapsibleTrigger
+                class="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px]"
               >
-                {{ section.count }}
-              </span>
-            </CollapsibleTrigger>
-          </div>
+                <span
+                  class="category-dot size-1.5! shrink-0"
+                  :data-category="group.category ?? undefined"
+                  aria-hidden="true"
+                />
+                <span class="truncate font-medium text-foreground">
+                  {{ group.name }}
+                </span>
+                <span class="text-muted-foreground tabular-nums">
+                  {{ group.count }}
+                </span>
+                <ChevronRight
+                  :size="12"
+                  class="ml-auto shrink-0 text-muted-foreground opacity-0 transition-transform group-hover/label:opacity-100 group-data-[state=open]/label:rotate-90"
+                />
+              </CollapsibleTrigger>
+            </div>
 
-          <CollapsibleContent>
-            <div class="px-2 py-1">
-              <template v-for="group in section.labels" :key="group.label">
-                <template v-for="cluster in group.clusters" :key="cluster.key">
-                  <!-- Cluster row: checkbox (will-redact) · label + value · info /
-                       reveal actions · confidence or ×N. -->
+            <CollapsibleContent>
+              <template v-for="cluster in group.clusters" :key="cluster.key">
+                <!-- Cluster row: the value, hover actions, then the confidence or
+                     ×N. Its group's checkbox redacts or keeps them all; a row's
+                     own checkbox shows on hover. -->
+                <div
+                  class="group/row flex h-7 items-center gap-2 rounded-md pr-2 pl-6"
+                  :class="[
+                    clusterActiveClass(cluster),
+                    clusterAllRedact(cluster) ? '' : 'opacity-60',
+                  ]"
+                >
+                  <Checkbox
+                    :model-value="clusterChecked(cluster)"
+                    :aria-label="
+                      clusterAllRedact(cluster)
+                        ? t('studio.audit.keep')
+                        : t('studio.audit.redactThis')
+                    "
+                    @update:model-value="toggleCluster(cluster)"
+                  />
+                  <button
+                    type="button"
+                    class="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[13px] text-foreground"
+                    :class="clusterLocatable(cluster) ? '' : 'cursor-default'"
+                    :disabled="!clusterLocatable(cluster)"
+                    @click="clusterLocatable(cluster) && emit('focus-entity', cluster.lead.id)"
+                  >
+                    <span
+                      class="truncate"
+                      :class="clusterAllRedact(cluster) ? '' : 'line-through'"
+                    >
+                      {{ findingValue(cluster.lead) || locationLabel(cluster.lead) }}
+                    </span>
+                    <!-- Metadata-only (no position by design): a quiet tag. -->
+                    <span
+                      v-if="!clusterLocatable(cluster) && !hasPage(cluster.lead)"
+                      class="shrink-0 rounded bg-muted-foreground/15 px-1 text-[11px] text-muted-foreground"
+                    >
+                      {{ t("studio.audit.metadata") }}
+                    </span>
+                  </button>
+
+                  <!-- Details + reveal, hover-revealed. -->
                   <div
-                    class="group/row flex items-center gap-2 rounded-md px-1 py-1.5 transition-colors"
+                    class="flex shrink-0 items-center opacity-0 focus-within:opacity-100 group-hover/row:opacity-100"
+                  >
+                    <button
+                      type="button"
+                      class="rounded p-1 text-muted-foreground hover:bg-muted-foreground/10 hover:text-foreground"
+                      :title="t('studio.audit.viewDetails')"
+                      :aria-label="t('studio.audit.viewDetails')"
+                      @click.stop="emit('view-details', cluster.lead)"
+                    >
+                      <Info :size="13" />
+                    </button>
+                    <button
+                      v-if="clusterLocatable(cluster)"
+                      type="button"
+                      class="rounded p-1 text-muted-foreground hover:bg-muted-foreground/10 hover:text-foreground"
+                      :title="t('studio.audit.revealInDocument')"
+                      :aria-label="t('studio.audit.revealInDocument')"
+                      @click.stop="emit('focus-entity', cluster.lead.id)"
+                    >
+                      <CornerUpRight :size="13" />
+                    </button>
+                  </div>
+
+                  <!-- Location unavailable (invalid geometry): a persistent
+                       warning explaining why the row can't be revealed. -->
+                  <TriangleAlert
+                    v-if="!clusterLocatable(cluster) && hasPage(cluster.lead)"
+                    :size="13"
+                    class="shrink-0 text-amber-600 dark:text-amber-500"
+                    :aria-label="t('studio.audit.locationUnavailable')"
+                    :title="t('studio.audit.locationUnavailableHint')"
+                  />
+
+                  <button
+                    v-if="cluster.items.length > 1"
+                    type="button"
+                    class="flex shrink-0 items-center gap-0.5 rounded px-1 text-xs tabular-nums text-muted-foreground hover:bg-muted-foreground/10 hover:text-foreground"
+                    :aria-expanded="isExpanded(cluster.key)"
+                    :aria-label="t('studio.audit.occurrences', { n: cluster.items.length })"
+                    @click.stop="toggleExpand(cluster.key)"
+                  >
+                    <ChevronRight
+                      :size="11"
+                      class="transition-transform"
+                      :class="isExpanded(cluster.key) ? 'rotate-90' : ''"
+                    />
+                    ×{{ cluster.items.length }}
+                  </button>
+                  <span
+                    v-else
+                    class="shrink-0 text-xs tabular-nums text-muted-foreground"
+                  >
+                    {{ confidencePct(cluster.lead.confidence) }}
+                  </span>
+                </div>
+
+                <!-- Expanded occurrences of this cluster. -->
+                <template v-if="isExpanded(cluster.key)">
+                  <div
+                    v-for="item in cluster.items"
+                    :key="item.id"
+                    class="group/occ flex h-7 items-center gap-2 rounded-md pr-2 pl-12"
                     :class="[
-                      clusterActiveClass(cluster),
-                      clusterAllRedact(cluster) ? '' : 'opacity-60',
+                      activeEntityId === item.id ? 'bg-muted' : '',
+                      willRedact(item.id) ? '' : 'opacity-60',
                     ]"
                   >
                     <Checkbox
-                      :model-value="clusterChecked(cluster)"
+                      :model-value="willRedact(item.id)"
                       :aria-label="
-                        clusterAllRedact(cluster)
+                        willRedact(item.id)
                           ? t('studio.audit.keep')
                           : t('studio.audit.redactThis')
                       "
-                      @update:model-value="toggleCluster(cluster)"
+                      @update:model-value="setRedact([item], !willRedact(item.id))"
                     />
-
-                    <!-- Label + value, stacked for the narrow rail. Clicking the
-                         value focuses it in the document (when locatable). -->
                     <button
                       type="button"
-                      class="min-w-0 flex-1 text-left"
-                      :class="clusterLocatable(cluster) ? '' : 'cursor-default'"
-                      :disabled="!clusterLocatable(cluster)"
-                      @click="clusterLocatable(cluster) && emit('focus-entity', cluster.lead.id)"
-                    >
-                      <span
-                        class="block truncate font-mono text-[10px] uppercase tracking-wide text-muted-foreground"
-                      >
-                        {{ group.name }}
-                        <!-- Metadata-only (no position by design): a quiet inline
-                             tag. The geometry-invalid case is a persistent warning
-                             icon outside this truncating span instead. -->
-                        <span
-                          v-if="!clusterLocatable(cluster) && !hasPage(cluster.lead)"
-                          class="ml-1 rounded bg-muted-foreground/15 px-1 py-px font-medium normal-case"
-                        >
-                          {{ t("studio.audit.metadata") }}
-                        </span>
-                      </span>
-                      <span
-                        v-if="cluster.lead.text"
-                        class="block truncate text-xs text-foreground"
-                        :class="clusterAllRedact(cluster) ? '' : 'line-through'"
-                      >
-                        {{ cluster.lead.text }}
-                      </span>
-                      <span
-                        v-else
-                        class="block truncate text-xs text-foreground"
-                        :class="clusterAllRedact(cluster) ? '' : 'line-through'"
-                      >
-                        {{ locationLabel(cluster.lead) }}
-                      </span>
-                    </button>
-
-                    <!-- Details + reveal, hover-revealed. -->
-                    <div
-                      class="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/row:opacity-100"
-                    >
-                      <button
-                        type="button"
-                        class="rounded p-1 text-muted-foreground hover:bg-muted-foreground/10 hover:text-foreground"
-                        :title="t('studio.audit.viewDetails')"
-                        :aria-label="t('studio.audit.viewDetails')"
-                        @click.stop="emit('view-details', cluster.lead)"
-                      >
-                        <Info :size="13" />
-                      </button>
-                      <button
-                        v-if="clusterLocatable(cluster)"
-                        type="button"
-                        class="rounded p-1 text-muted-foreground hover:bg-muted-foreground/10 hover:text-foreground"
-                        :title="t('studio.audit.revealInDocument')"
-                        :aria-label="t('studio.audit.revealInDocument')"
-                        @click.stop="emit('focus-entity', cluster.lead.id)"
-                      >
-                        <CornerUpRight :size="13" />
-                      </button>
-                    </div>
-
-                    <!-- Location-unavailable (invalid geometry): a persistent
-                         warning icon after the details action, always visible
-                         (never truncated like an inline tag), explaining why the
-                         row can't be revealed. -->
-                    <TriangleAlert
-                      v-if="!clusterLocatable(cluster) && hasPage(cluster.lead)"
-                      :size="13"
-                      class="shrink-0 text-amber-600 dark:text-amber-500"
-                      :aria-label="t('studio.audit.locationUnavailable')"
-                      :title="t('studio.audit.locationUnavailableHint')"
-                    />
-
-                    <!-- ×N (expands) for a repeated value, else the confidence. -->
-                    <button
-                      v-if="cluster.items.length > 1"
-                      type="button"
-                      class="flex shrink-0 items-center gap-0.5 rounded px-1 text-[11px] tabular-nums text-muted-foreground transition-colors hover:bg-muted-foreground/10 hover:text-foreground"
-                      :aria-expanded="isExpanded(cluster.key)"
-                      :aria-label="t('studio.audit.occurrences', { n: cluster.items.length })"
-                      @click.stop="toggleExpand(cluster.key)"
-                    >
-                      <ChevronRight
-                        :size="11"
-                        class="transition-transform"
-                        :class="isExpanded(cluster.key) ? 'rotate-90' : ''"
-                      />
-                      ×{{ cluster.items.length }}
-                    </button>
-                    <span
-                      v-else
-                      class="shrink-0 text-[11px] tabular-nums text-muted-foreground/70"
-                    >
-                      {{ confidencePct(cluster.lead.confidence) }}
-                    </span>
-                  </div>
-
-                  <!-- Expanded occurrences of this cluster. -->
-                  <template v-if="isExpanded(cluster.key)">
-                    <div
-                      v-for="item in cluster.items"
-                      :key="item.id"
-                      class="group/occ flex items-center gap-2 rounded-md py-1 pl-6 pr-1 transition-colors"
+                      class="min-w-0 flex-1 truncate text-left text-xs text-muted-foreground"
                       :class="[
-                        activeEntityId === item.id ? 'bg-muted' : '',
-                        willRedact(item.id) ? '' : 'opacity-60',
+                        willRedact(item.id) ? '' : 'line-through',
+                        isLocatable(item) ? '' : 'cursor-default',
                       ]"
+                      :disabled="!isLocatable(item)"
+                      @click="isLocatable(item) && emit('focus-entity', item.id)"
                     >
-                      <Checkbox
-                        :model-value="willRedact(item.id)"
-                        :aria-label="
-                          willRedact(item.id)
-                            ? t('studio.audit.keep')
-                            : t('studio.audit.redactThis')
-                        "
-                        @update:model-value="setRedact([item], !willRedact(item.id))"
-                      />
-                      <button
-                        type="button"
-                        class="min-w-0 flex-1 truncate text-left text-[11px] text-muted-foreground"
-                        :class="[
-                          willRedact(item.id) ? '' : 'line-through',
-                          isLocatable(item) ? '' : 'cursor-default',
-                        ]"
-                        :disabled="!isLocatable(item)"
-                        @click="isLocatable(item) && emit('focus-entity', item.id)"
-                      >
-                        {{ locationLabel(item) || findingValue(item) }}
-                      </button>
-                      <button
-                        v-if="isLocatable(item)"
-                        type="button"
-                        class="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover/occ:opacity-100"
-                        :title="t('studio.audit.revealInDocument')"
-                        :aria-label="t('studio.audit.revealInDocument')"
-                        @click.stop="emit('focus-entity', item.id)"
-                      >
-                        <CornerUpRight :size="12" />
-                      </button>
-                    </div>
-                  </template>
+                      {{ locationLabel(item) || findingValue(item) }}
+                    </button>
+                    <button
+                      v-if="isLocatable(item)"
+                      type="button"
+                      class="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:bg-muted-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover/occ:opacity-100"
+                      :title="t('studio.audit.revealInDocument')"
+                      :aria-label="t('studio.audit.revealInDocument')"
+                      @click.stop="emit('focus-entity', item.id)"
+                    >
+                      <CornerUpRight :size="12" />
+                    </button>
+                  </div>
                 </template>
               </template>
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
+            </CollapsibleContent>
+          </Collapsible>
+        </div>
       </template>
     </div>
 
@@ -525,7 +489,7 @@ function clusterActiveClass(cluster: EntityCluster<StudioEntityView>): string {
       :can-redact="canRedact"
       :redact-error="redactError"
       :output="output"
-      :count="count"
+      :count="count + (added?.length ?? 0)"
       :effective-redact-count="effectiveRedactCount"
       @redact="emit('redact')"
       @download-output="emit('download-output')"

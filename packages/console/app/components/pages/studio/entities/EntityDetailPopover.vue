@@ -43,6 +43,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { labelName } = useLabels();
 
 const open = computed(() => !!props.entity && !!props.reference);
 
@@ -155,8 +156,8 @@ const location = computed(() => {
             <Eye v-if="entity.suppressed" :size="15" />
             <EyeOff v-else :size="15" />
           </button>
-          <p class="min-w-0 flex-1 truncate font-mono text-sm font-medium text-foreground">
-            {{ entity.label }}
+          <p class="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
+            {{ labelName(entity.label) }}
           </p>
         </div>
         <dl class="mt-2 space-y-1.5 text-xs">

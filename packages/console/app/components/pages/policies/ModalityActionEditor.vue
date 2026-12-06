@@ -10,8 +10,13 @@ import type {
 	AudioRedactionKind,
 	HashAlgorithm,
 } from "#console/utils/policies";
-import { TABULAR_DROP_KINDS, isTabularDropKind } from "#console/utils/policies";
-import { ChevronRight, Plus, X } from "@lucide/vue";
+import {
+	DEFAULT_TEXT_TEMPLATE,
+	MODALITIES,
+	TABULAR_DROP_KINDS,
+	isTabularDropKind,
+} from "#console/utils/policies";
+import { ChevronRight, X } from "@lucide/vue";
 import { Input } from "#console/components/ui/input";
 import { Button } from "#console/components/ui/button";
 import {
@@ -22,36 +27,23 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#console/components/ui/select";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from "#console/components/ui/dropdown-menu";
 
 const { t } = useI18n();
 
 // The action being edited (a rule action or the policy fallback). Mutated in
 // place — both are plain reactive `EditableAction` objects.
-const props = withDefaults(
-	defineProps<{
-		action: EditableAction;
-		/**
-		 * Frame each modality block with a border. On when the editor stands
-		 * alone (the fallback); off inside a rule/table entry, where the rail and
-		 * surrounding card already provide the structure.
-		 */
-		bordered?: boolean;
-		/**
-		 * Hide the built-in "Add modality" control — used by the fallback, where a
-		 * section-level "Add fallback" menu adds modalities instead.
-		 */
-		hideAddModality?: boolean;
-	}>(),
-	{ bordered: false, hideAddModality: false },
+const props = defineProps<{
+	action: EditableAction;
+	/** A rule's action, which must do something: its last operator stays. */
+	required?: boolean;
+}>();
+
+// Whether an operator can be removed: not the last one of a required action.
+const canRemove = computed(
+	() =>
+		!props.required || Object.keys(props.action.modalities ?? {}).length > 1,
 );
 
-const MODALITIES: Modality[] = ["text", "image", "audio", "tabular"];
 // The text vocabulary (shared by tabular cells), split so the picker leads with
 // the everyday operators and tucks the rest behind "More". Kinds carrying no
 // params render no fields; the ones with params reveal only what they need.
@@ -145,12 +137,6 @@ function moreKinds(m: Modality): TextRedactionKind[] {
 	return ADVANCED_TEXT_KINDS.filter((k) => k !== current);
 }
 
-function activeModalities(): Modality[] {
-	return MODALITIES.filter((m) => props.action.modalities?.[m]);
-}
-function availableModalities(): Modality[] {
-	return MODALITIES.filter((m) => !props.action.modalities?.[m]);
-}
 function addModality(modality: Modality) {
 	if (!props.action.modalities) props.action.modalities = {};
 	props.action.modalities[modality] = defaultOperator(modality);
@@ -161,21 +147,20 @@ function removeModality(modality: Modality) {
 </script>
 
 <template>
-  <div class="space-y-2.5">
-    <div class="space-y-2">
-      <div
-        v-for="m in activeModalities()"
-        :key="m"
-        class="space-y-1.5"
-        :class="bordered ? 'rounded-md border border-border/60 p-2.5' : ''"
-      >
-        <!-- Modality name -->
-        <p class="text-xs font-medium text-muted-foreground">
-          {{ t(`policies.editor.modality.${m}`) }}
-        </p>
+  <!-- A row per kind of content: what happens to a match in it, or "left as
+       is" with the way to set something. The caller frames the rows. -->
+  <div class="divide-y divide-border/60 text-[13px]">
+    <div
+      v-for="m in MODALITIES"
+      :key="m"
+      class="flex min-h-11 items-center gap-2 py-1.5 pr-1.5 pl-3"
+    >
+      <span class="w-16 shrink-0 text-muted-foreground">
+        {{ t(`policies.editor.modality.${m}`) }}
+      </span>
 
-        <!-- Operator select + its params, inline, then remove -->
-        <div class="flex items-center gap-2">
+      <!-- Operator select + its params, inline, then remove -->
+      <div v-if="action.modalities?.[m]" class="flex min-w-0 flex-1 items-center gap-2">
           <!-- Text / Tabular share the text vocabulary -->
           <Select
             v-if="m === 'text' || m === 'tabular'"
@@ -186,7 +171,7 @@ function removeModality(modality: Modality) {
             @update:open="(open: boolean) => { if (!open) showAdvanced[m] = false; }"
           >
             <SelectTrigger
-              class="h-9 shrink-0"
+              class="shrink-0"
               :class="
                 isDrop(action.modalities![m]!, m) ||
                 PARAMLESS_TEXT_KINDS.has(
@@ -232,7 +217,7 @@ function removeModality(modality: Modality) {
             v-model="action.modalities![m]!.imageKind"
           >
             <SelectTrigger
-              class="h-9 shrink-0"
+              class="shrink-0"
               :class="
                 action.modalities![m]!.imageKind === 'blur' ||
                 action.modalities![m]!.imageKind === 'pixelate'
@@ -254,7 +239,7 @@ function removeModality(modality: Modality) {
             v-model="action.modalities![m]!.audioKind"
           >
             <SelectTrigger
-              class="h-9 shrink-0"
+              class="shrink-0"
               :class="action.modalities![m]!.audioKind === 'beep' ? 'w-40' : 'flex-1'"
             >
               <SelectValue />
@@ -272,8 +257,8 @@ function removeModality(modality: Modality) {
             <Input
               v-if="textyKind(action.modalities![m]!, m) === 'replace'"
               v-model="action.modalities![m]!.template"
-              class="h-9 flex-1 font-mono text-sm"
-              placeholder="[{label}]"
+              class="flex-1 font-mono"
+              :placeholder="DEFAULT_TEXT_TEMPLATE"
             />
 
             <!-- mask: char + keep start/end -->
@@ -282,7 +267,7 @@ function removeModality(modality: Modality) {
             >
               <Input
                 v-model="action.modalities![m]!.maskChar"
-                class="h-9 w-14 text-center font-mono"
+                class="w-14 text-center font-mono"
                 maxlength="1"
                 placeholder="*"
               />
@@ -290,14 +275,14 @@ function removeModality(modality: Modality) {
                 v-model.number="action.modalities![m]!.keepPrefix"
                 type="number"
                 min="0"
-                class="h-9 flex-1"
+                class="flex-1"
                 :placeholder="t('policies.editor.param.keepPrefix')"
               />
               <Input
                 v-model.number="action.modalities![m]!.keepSuffix"
                 type="number"
                 min="0"
-                class="h-9 flex-1"
+                class="flex-1"
                 :placeholder="t('policies.editor.param.keepSuffix')"
               />
             </template>
@@ -310,14 +295,14 @@ function removeModality(modality: Modality) {
                 v-model.number="action.modalities![m]!.keepPrefix"
                 type="number"
                 min="0"
-                class="h-9 flex-1"
+                class="flex-1"
                 :placeholder="t('policies.editor.param.keepPrefix')"
               />
               <Input
                 v-model.number="action.modalities![m]!.keepSuffix"
                 type="number"
                 min="0"
-                class="h-9 flex-1"
+                class="flex-1"
                 :placeholder="t('policies.editor.param.keepSuffix')"
               />
             </template>
@@ -331,7 +316,7 @@ function removeModality(modality: Modality) {
             >
               <Select v-model="action.modalities![m]!.algorithm">
                 <SelectTrigger
-                  class="h-9"
+                  
                   :class="
                     textyKind(action.modalities![m]!, m) === 'hash'
                       ? 'w-32'
@@ -351,7 +336,7 @@ function removeModality(modality: Modality) {
               <Input
                 v-if="textyKind(action.modalities![m]!, m) === 'hash'"
                 v-model="action.modalities![m]!.salt"
-                class="h-9 flex-1 font-mono text-sm"
+                class="flex-1 font-mono"
                 :placeholder="t('policies.editor.param.saltPlaceholder')"
               />
             </template>
@@ -364,7 +349,7 @@ function removeModality(modality: Modality) {
               v-model.number="action.modalities![m]!.sigma"
               type="number"
               min="1"
-              class="h-9 flex-1"
+              class="flex-1"
               :placeholder="t('policies.editor.sigma')"
             />
             <Input
@@ -372,7 +357,7 @@ function removeModality(modality: Modality) {
               v-model.number="action.modalities![m]!.blockSize"
               type="number"
               min="2"
-              class="h-9 flex-1"
+              class="flex-1"
               :placeholder="t('policies.editor.blockSize')"
             />
           </template>
@@ -384,44 +369,35 @@ function removeModality(modality: Modality) {
               v-model.number="action.modalities![m]!.hz"
               type="number"
               min="1"
-              class="h-9 flex-1"
+              class="flex-1"
               :placeholder="t('policies.editor.hz')"
             />
           </template>
 
           <Button
+            v-if="canRemove"
             variant="ghost"
             size="icon"
-            class="size-9 shrink-0 text-muted-foreground hover:text-destructive"
+            class="shrink-0 text-muted-foreground hover:text-destructive"
             :aria-label="t('policies.editor.removeModality')"
             @click="removeModality(m)"
           >
-            <X :size="15" />
+            <X :size="14" />
           </Button>
-        </div>
       </div>
-    </div>
-
-    <DropdownMenu v-if="!hideAddModality && availableModalities().length">
-      <DropdownMenuTrigger as-child>
+      <template v-else>
+        <span class="flex-1 text-muted-foreground">
+          {{ t("policies.editor.leftAsIs") }}
+        </span>
         <Button
           variant="ghost"
           size="sm"
-          class="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <Plus :size="13" class="mr-1" />
-          {{ t("policies.editor.addModality") }}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuItem
-          v-for="m in availableModalities()"
-          :key="m"
+          class="text-muted-foreground"
           @click="addModality(m)"
         >
-          {{ t(`policies.editor.modality.${m}`) }}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          {{ t("policies.editor.setAction") }}
+        </Button>
+      </template>
+    </div>
   </div>
 </template>

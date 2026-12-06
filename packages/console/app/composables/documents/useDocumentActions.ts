@@ -7,7 +7,7 @@ import {
 	Download,
 	FileCheck2,
 	Eye,
-	Pencil,
+	PenLine,
 	Trash2,
 	UserPlus,
 } from "@lucide/vue";
@@ -57,6 +57,7 @@ export function useDocumentActions(
 				},
 				{
 					key: "bulk-download",
+					separatorBefore: true,
 					label: `${t("documents.actions.download")} (${n})`,
 					icon: Download,
 					select: handlers.bulkDownload,
@@ -87,11 +88,18 @@ export function useDocumentActions(
 			{
 				key: "edit",
 				label: t("documents.actions.edit"),
-				icon: Pencil,
+				icon: PenLine,
 				select: () => handlers.edit(document),
 			},
 			{
+				key: "assign",
+				label: t("documents.actions.assign"),
+				icon: UserPlus,
+				select: () => handlers.assign(document),
+			},
+			{
 				key: "download",
+				separatorBefore: true,
 				label: t("documents.actions.download"),
 				icon: Download,
 				select: () => handlers.download(document),
@@ -111,12 +119,6 @@ export function useDocumentActions(
 				label: t("documents.actions.export"),
 				icon: ArrowUpFromLine,
 				select: () => handlers.exportDocument(document),
-			},
-			{
-				key: "assign",
-				label: t("documents.actions.assign"),
-				icon: UserPlus,
-				select: () => handlers.assign(document),
 			},
 			{
 				key: "delete",

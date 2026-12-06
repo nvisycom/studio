@@ -455,15 +455,6 @@
 			"delete": "Löschen"
 		},
 		"table": {
-			"headers": {
-				"name": "Name",
-				"stage": "Status",
-				"findings": "Befunde",
-				"size": "Größe",
-				"created": "Erstellt",
-				"updated": "Aktualisiert",
-				"uploadedBy": "Hochgeladen von"
-			},
 			"empty": {
 				"title": "Keine Dokumente gefunden",
 				"description": "Laden Sie Ihr erstes Dokument hoch, um zu beginnen",
@@ -542,7 +533,6 @@
 			"deleteFailed": "Dokument konnte nicht gelöscht werden",
 			"updateFailed": "Dokument konnte nicht aktualisiert werden",
 			"downloadFailed": "Dokument konnte nicht heruntergeladen werden",
-			"loadFailed": "Dokumente konnten nicht geladen werden",
 			"exportFailed": "Dateien konnten nicht exportiert werden",
 			"importFailed": "Import der Dateien fehlgeschlagen",
 			"importUnavailable": "Import ist für diese Verbindung nicht verfügbar.",
@@ -557,10 +547,6 @@
 			"audit": "Audit-Trail",
 			"review": "Prüfung",
 			"intermediate": "Zwischenergebnis"
-		},
-		"view": {
-			"list": "Listenansicht",
-			"grid": "Rasteransicht"
 		},
 		"stage": {
 			"uploaded": "Hochgeladen",
@@ -582,8 +568,10 @@
 		"list": {
 			"findings": "Keine Befunde | 1 Befund | {count} Befunde",
 			"select": "{name} auswählen",
+			"selectGroup": "Alle in {name} auswählen",
 			"actions": "Aktionen für {name}",
-			"showMore": "Mehr anzeigen · {n} übrig"
+			"showMore": "Mehr anzeigen · {n} übrig",
+			"groupFailed": "Diese Dokumente konnten nicht geladen werden."
 		},
 		"tabs": {
 			"all": "Alle",
@@ -866,12 +854,10 @@
 		},
 		"sections": {
 			"connectedServices": {
-				"description": "{count} Verbindung konfiguriert | {count} Verbindungen konfiguriert",
 				"noIntegrationsTitle": "Noch keine aktiven Verbindungen",
 				"noIntegrationsDescription": "Durchsuchen Sie verfügbare Anbieter, um zu beginnen"
 			},
 			"webhooks": {
-				"description": "{count} Webhook konfiguriert | {count} Webhooks konfiguriert",
 				"noWebhooksTitle": "Keine Webhooks konfiguriert",
 				"noWebhooksDescription": "Erstellen Sie Ihren ersten Webhook, um Echtzeit-Benachrichtigungen zu erhalten"
 			}
@@ -879,17 +865,14 @@
 		"actions": {
 			"explore": "Anbieter erkunden",
 			"connect": "Verbinden",
-			"visitName": "{name} Besuchen",
 			"comingSoon": "Demnächst",
 			"createWebhook": "Webhook erstellen",
 			"back": "Zurück",
-			"backToConnections": "Zurück zu Verbindungen",
 			"viewRuns": "Ausführungen anzeigen",
 			"notConfigured": "Nicht eingerichtet",
 			"connected": "Verbunden"
 		},
 		"explore": {
-			"allCategories": "Alle",
 			"noResults": "Keine Integrationen gefunden",
 			"noResultsHint": "Versuchen Sie, Ihre Suche oder Filter anzupassen",
 			"clearFilters": "Filter zurücksetzen",
@@ -907,93 +890,75 @@
 			"items": {
 				"googleDrive": {
 					"name": "Google Drive",
-					"description": "Dateien aus Google Drive synchronisieren und schwärzen",
-					"shortDescription": "Drive-Dateien synchronisieren und redigieren"
+					"description": "Dateien aus Google Drive synchronisieren und schwärzen"
 				},
 				"oneDrive": {
 					"name": "OneDrive",
-					"description": "Dateien aus OneDrive synchronisieren und schwärzen",
-					"shortDescription": "OneDrive-Dateien synchronisieren und redigieren"
+					"description": "Dateien aus OneDrive synchronisieren und schwärzen"
 				},
 				"dropbox": {
 					"name": "Dropbox",
-					"description": "Dateien aus Dropbox synchronisieren und schwärzen",
-					"shortDescription": "Dropbox-Dateien synchronisieren und redigieren"
+					"description": "Dateien aus Dropbox synchronisieren und schwärzen"
 				},
 				"box": {
 					"name": "Box",
-					"description": "Dateien aus Box synchronisieren und schwärzen",
-					"shortDescription": "Box-Dateien synchronisieren und redigieren"
+					"description": "Dateien aus Box synchronisieren und schwärzen"
 				},
 				"awsS3": {
 					"name": "Amazon S3",
-					"shortDescription": "Aus einem S3-Bucket synchronisieren",
 					"description": "Dateien aus S3-Buckets synchronisieren und schwärzen"
 				},
 				"azure": {
 					"name": "Azure Blob Storage",
-					"shortDescription": "Aus einem Blob-Container synchronisieren",
 					"description": "Dateien aus Blob-Containern synchronisieren und schwärzen"
 				},
 				"gcs": {
 					"name": "Google Cloud Storage",
-					"shortDescription": "Aus einem Cloud-Storage-Bucket synchronisieren",
 					"description": "Dateien aus Cloud-Storage-Buckets synchronisieren und schwärzen"
 				},
 				"slack": {
 					"name": "Slack",
-					"description": "In Slack geteilte Dateien schwärzen",
-					"shortDescription": "In Slack geteilte Dateien redigieren"
+					"description": "In Slack geteilte Dateien schwärzen"
 				},
 				"teams": {
 					"name": "Microsoft Teams",
-					"description": "In Microsoft Teams geteilte Dateien schwärzen",
-					"shortDescription": "In Teams geteilte Dateien redigieren"
+					"description": "In Microsoft Teams geteilte Dateien schwärzen"
 				},
 				"zapier": {
 					"name": "Zapier",
-					"description": "Dateien in Zapier-Workflows schwärzen",
-					"shortDescription": "Über Zapier verbinden"
+					"description": "Dateien in Zapier-Workflows schwärzen"
 				},
 				"make": {
 					"name": "Make",
-					"description": "Dateien in Make-Szenarien schwärzen",
-					"shortDescription": "Über Make verbinden"
+					"description": "Dateien in Make-Szenarien schwärzen"
 				},
 				"n8n": {
 					"name": "n8n",
-					"description": "Dateien in n8n-Workflows schwärzen",
-					"shortDescription": "Über n8n verbinden"
+					"description": "Dateien in n8n-Workflows schwärzen"
 				},
 				"chatgpt": {
 					"name": "ChatGPT",
-					"description": "Sensible Daten mit OpenAI-Modellen erkennen",
-					"shortDescription": "OpenAI-Modelle"
+					"description": "Sensible Daten mit OpenAI-Modellen erkennen"
 				},
 				"claude": {
 					"name": "Claude",
-					"description": "Sensible Daten mit Anthropic-Modellen erkennen",
-					"shortDescription": "Anthropic-Modelle"
+					"description": "Sensible Daten mit Anthropic-Modellen erkennen"
 				},
 				"javascriptSdk": {
 					"name": "JavaScript SDK",
-					"shortDescription": "{'@'}nvisy/sdk",
 					"description": "Nvisy aus JavaScript und TypeScript nutzen"
 				},
 				"pythonSdk": {
 					"name": "Python SDK",
-					"shortDescription": "nvisy-sdk",
 					"description": "Nvisy aus Python nutzen"
 				},
 				"rustSdk": {
 					"name": "Rust SDK",
-					"shortDescription": "nvisy-sdk",
 					"description": "Nvisy aus Rust nutzen"
 				},
 				"ollama": {
 					"name": "Ollama",
-					"description": "Sensible Daten mit selbst gehosteten Modellen erkennen",
-					"shortDescription": "Selbst gehostete Modelle"
+					"description": "Sensible Daten mit selbst gehosteten Modellen erkennen"
 				}
 			},
 			"filters": {
@@ -1001,10 +966,6 @@
 				"availableOnly": "Nur Verfügbar",
 				"unavailableOnly": "Nur Nicht Verfügbar",
 				"label": "Status"
-			},
-			"sorting": {
-				"nameAsc": "Name (A-Z)",
-				"nameDesc": "Name (Z-A)"
 			},
 			"badges": {
 				"new": "Neu"
@@ -1027,13 +988,8 @@
 				"sdk": "SDK"
 			},
 			"sections": {
-				"connect": {
-					"title": "Dienst verbinden",
-					"description": "Aktivieren Sie eine Quelle, mit der Nvisy synchronisiert: Objektspeicher, Cloud-Laufwerke, Bots und KI-Modelle."
-				},
 				"build": {
-					"title": "Selbst integrieren",
-					"description": "Binden Sie Nvisy aus Ihrem eigenen Stack ein. Diese leben außerhalb der Konsole."
+					"title": "Selbst integrieren"
 				},
 				"automation": {
 					"title": "Automatisierung"
@@ -1291,7 +1247,6 @@
 		}
 	},
 	"providers": {
-		"description": "{count} Anbieter konfiguriert | {count} Anbieter konfiguriert",
 		"types": {
 			"llm": "Sprachmodell",
 			"ner": "Named-Entity-Erkennung"
@@ -1416,8 +1371,6 @@
 			"noFileHint": "Öffnen Sie ein Dokument, um die Erkennung auszuführen.",
 			"emptyTitle": "Keine Befunde",
 			"emptyHint": "Diese Erkennung hat im Dokument nichts gefunden.",
-			"apply": "Schwärzung anwenden",
-			"applyCount": "Schwärzung anwenden ({n} von {total})",
 			"keep": "Behalten (von Schwärzung ausschließen)",
 			"pickLabel": "Label auswählen",
 			"addEntity": "Hinzufügen",
@@ -1559,11 +1512,10 @@
 		"tabs": {
 			"close": "Schließen",
 			"closeOthers": "Andere schließen",
-			"closeToRight": "Rechts schließen",
 			"closeAll": "Alle schließen",
-			"loading": "Wird geladen…",
 			"openCount": "{n} offen",
-			"closeNamed": "{name} schließen"
+			"closeNamed": "{name} schließen",
+			"loading": "Wird geladen…"
 		},
 		"detections": {
 			"none": "Noch keine Erkennungen",
@@ -1696,7 +1648,7 @@
 				"confidence": "Konfidenz mindestens {min} ist",
 				"label": "Label {values} ist",
 				"tag": "Tag {values} ist",
-				"redact": "schwärzen",
+				"keep": "unverändert lassen",
 				"redactModalities": "{list} schwärzen",
 				"coref": "in Cluster {values}",
 				"scope": "im Bereich {values}",

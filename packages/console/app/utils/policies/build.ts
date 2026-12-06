@@ -154,14 +154,11 @@ function buildModalities(
 
 /**
  * Build the SDK `ModalityRedactions` (a rule action or fallback) from an
- * editable action. Defaults to a text replace when nothing is configured so
- * the action is never empty.
+ * editable action. The editor never leaves a rule's action empty (the engine
+ * rejects one), and an empty fallback is saved as none.
  */
 function buildAction(action: EditableAction): ModalityRedactions {
-	const mods = action.modalities;
-	return Object.keys(mods).length > 0
-		? buildModalities(mods)
-		: { text: { kind: "replace", template: DEFAULT_TEXT_TEMPLATE } };
+	return buildModalities(action.modalities);
 }
 
 /** Build a single SDK rule (predicated or table) from an editable rule. */

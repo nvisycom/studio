@@ -1,23 +1,21 @@
 <script setup lang="ts">
-import type {
-	WorkspacePolicy,
-	WorkspacePolicySummary,
-	UpdateWorkspacePolicy,
-} from "@nvisy/sdk/datatypes";
+import type { WorkspacePolicySummary } from "@nvisy/sdk/datatypes";
 import type { RowAction } from "#console/components/pages/RowActions.vue";
 import type { VirtualColumn } from "#console/components/ui/virtual-table";
-import { EditPolicySheet } from "#console/components/pages/policies";
 import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
 import {
 	ArrowUpCircle,
-	LayoutTemplate,
 	Loader2,
 	Pencil,
+	Plus,
 	ShieldCheck,
 	Trash2,
 } from "@lucide/vue";
 import { personLabel } from "#console/utils/naming";
-import { VirtualTable } from "#console/components/ui/virtual-table";
+import {
+	FilterOptions,
+	VirtualTable,
+} from "#console/components/ui/virtual-table";
 import { Button } from "#console/components/ui/button";
 import {
 	Dialog,
@@ -42,17 +40,11 @@ useHead({ title: "Policies" });
 
 definePageMeta({
 	pageCategory: "header.category.policies",
-	// The socket renders the section tabs, so hide the breadcrumb category to
-	// avoid showing "Policies" twice.
-	hideCategory: true,
 });
 
 const {
 	policies,
 	isLoading,
-	getPolicy,
-	updatePolicyAsync,
-	isUpdating,
 	deletePolicyAsync,
 	isDeleting,
 	promotePolicyAsync,
@@ -83,45 +75,10 @@ async function confirmPromote() {
 	}
 }
 
-// Creating a policy is a shell-wide capability (the dialog is mounted in the
-// layout), so the "New policy" button just raises the shared open state.
+// A policy opens in its own editor page; "New policy" goes there too.
 const { open: openCreate } = useCreatePolicy();
-
-// Edit is page-local: this slide-over loads the full policy for its row.
-// `editingPolicy` holds the loaded policy; `isLoadingPolicy` gates the sheet
-// while it's fetched.
-const isEditSheetOpen = ref(false);
-const editingPolicy = ref<WorkspacePolicy | null>(null);
-const isLoadingPolicy = ref(false);
-
-async function openEdit(policy: WorkspacePolicySummary) {
-	// The list only holds summaries; fetch the full policy (with its definition)
-	// before opening the editor.
-	editingPolicy.value = null;
-	isLoadingPolicy.value = true;
-	isEditSheetOpen.value = true;
-	try {
-		editingPolicy.value = await getPolicy(policy.id);
-	} catch (error) {
-		isEditSheetOpen.value = false;
-		toast.error(t("policies.toast.loadFailed"), {
-			description: error instanceof Error ? error.message : undefined,
-		});
-	} finally {
-		isLoadingPolicy.value = false;
-	}
-}
-
-async function handleUpdate(policyId: string, updates: UpdateWorkspacePolicy) {
-	try {
-		await updatePolicyAsync({ policyId, updates });
-		toast.success(t("policies.toast.updated"));
-		isEditSheetOpen.value = false;
-	} catch (error) {
-		toast.error(t("policies.toast.updateFailed"), {
-			description: error instanceof Error ? error.message : undefined,
-		});
-	}
+function openEdit(policy: WorkspacePolicySummary) {
+	navigateTo(wLink(`/policies/${policy.id}`));
 }
 
 // Filter by kind. The page already fetches the whole list, so this is a cheap
@@ -129,12 +86,11 @@ async function handleUpdate(policyId: string, updates: UpdateWorkspacePolicy) {
 const kindFilter = ref<"all" | "authored" | "derived">("all");
 const KIND_FILTERS = ["all", "authored", "derived"] as const;
 
-// VirtualTable keys rows by id; policies are keyed by slug, so expose it as id.
-type PolicyRow = WorkspacePolicySummary & { id: string };
+type PolicyRow = WorkspacePolicySummary;
 const policyRows = computed<PolicyRow[]>(() =>
-	(policies.value ?? [])
-		.filter((p) => kindFilter.value === "all" || p.kind === kindFilter.value)
-		.map((p) => ({ ...p, id: p.id })),
+	(policies.value ?? []).filter(
+		(p) => kindFilter.value === "all" || p.kind === kindFilter.value,
+	),
 );
 
 const columns = computed<VirtualColumn<PolicyRow>[]>(() => [
@@ -241,9 +197,9 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <!-- Fixed-height page so the table fills and scrolls (like /files). -->
-  <div class="flex flex-1 flex-col gap-4 p-4 pt-4 pb-6 h-[calc(100vh-5.5rem)]">
-    <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 min-h-0">
+  <!-- Edge to edge in the content panel; the table fills and scrolls. -->
+  <div class="flex min-h-0 flex-1 flex-col">
+    <div class="flex min-h-0 w-full flex-1 flex-col">
       <!-- Section tabs live in the app header via the socket. -->
       <HeaderSocket>
         <SectionTabs :tabs="sectionTabs.policies.value" />
@@ -259,6 +215,7 @@ async function confirmDelete() {
           @reset-filters="kindFilter = 'all'"
           :columns="columns"
           :row-actions="rowActions"
+          @row-click="openEdit"
           :menu-label="t('policies.table.menu')"
           :empty="{
             icon: ShieldCheck,
@@ -268,37 +225,25 @@ async function confirmDelete() {
         >
           <template #toolbar-filters>
             <!-- Kind filter: narrow to authored / derived (client-side). -->
-            <div
-              class="flex shrink-0 items-center gap-0.5 rounded-md border border-input p-0.5"
-            >
-              <button
-                v-for="k in KIND_FILTERS"
-                :key="k"
-                type="button"
-                class="rounded-sm px-2.5 py-1 text-sm transition-colors"
-                :class="
-                  kindFilter === k
-                    ? 'bg-secondary font-medium text-secondary-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                "
-                @click="kindFilter = k"
-              >
-                {{ t(`policies.filter.${k}`) }}
-              </button>
-            </div>
+            <FilterOptions
+              v-model="kindFilter"
+              :label="t('policies.filter.label')"
+              :options="KIND_FILTERS.map((k) => ({ value: k, label: t(`policies.filter.${k}`) }))"
+            />
           </template>
-          <template #toolbar-actions>
-            <Button as-child variant="outline" size="sm" class="font-normal">
-              <NuxtLink
-                :to="wLink('/policies/templates')"
-                class="flex items-center gap-1.5"
-              >
-                <LayoutTemplate :size="16" />
-                {{ t("policies.viewTemplates") }}
+          <template #empty-action>
+            <Button size="sm" variant="outline" @click="openCreate">
+              {{ t("policies.create") }}
+            </Button>
+            <Button as-child size="sm" variant="ghost">
+              <NuxtLink :to="wLink('/policies/templates')">
+                {{ t("header.tabs.policies.templates") }}
               </NuxtLink>
             </Button>
+          </template>
+          <template #toolbar-actions>
             <Button size="sm" @click="openCreate">
-              <ShieldCheck :size="16" class="mr-1.5" />
+              <Plus :size="14" />
               {{ t("policies.create") }}
             </Button>
           </template>
@@ -317,15 +262,6 @@ async function confirmDelete() {
         :is-loading="isDeleting"
         @update:open="(v) => !v && (policyToDelete = null)"
         @confirm="confirmDelete"
-      />
-
-      <!-- Edit only: creating a policy is handled by the shell-wide dialog. -->
-      <EditPolicySheet
-        v-model:open="isEditSheetOpen"
-        :policy="editingPolicy"
-        :is-loading="isUpdating"
-        :loading-policy="isLoadingPolicy"
-        @update="handleUpdate"
       />
 
       <!-- Promote a derived policy to an authored one: it needs a real name. -->
@@ -351,17 +287,17 @@ async function confirmDelete() {
             />
           </form>
           <DialogFooter>
-            <Button variant="outline" @click="policyToPromote = null">
+            <Button size="sm" variant="ghost" @click="policyToPromote = null">
               {{ t("common.cancel") }}
             </Button>
             <Button
+              size="sm"
               :disabled="!promoteName.trim() || isPromoting"
               @click="confirmPromote"
             >
               <Loader2
                 v-if="isPromoting"
-                :size="16"
-                class="mr-2 animate-spin"
+                :size="14" class="animate-spin"
               />
               {{ t("policies.promote.confirm") }}
             </Button>

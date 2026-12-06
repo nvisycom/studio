@@ -5,13 +5,13 @@ import type {
 	UpdateWorkspaceDocument,
 } from "@nvisy/sdk/datatypes";
 import { FileText, Loader2, Upload } from "@lucide/vue";
+import { EmptyState } from "#console/components/shared";
 import { toast } from "vue-sonner";
 import {
 	AssignDocumentDialog,
 	DeleteDocumentDialog,
 	EditDocumentDialog,
-	DocumentsGridView,
-	DocumentsTableView,
+	DocumentsListView,
 	UploadDocumentsDialog,
 } from "#console/components/pages/documents";
 import {
@@ -39,7 +39,6 @@ definePageMeta({
 
 // Search/filter/view state is shared with the header controls via useDocumentsView.
 const {
-	viewMode,
 	uploadOpen: uploadDialogOpen,
 	importOpen: importDialogOpen,
 	documentsQuery,
@@ -48,10 +47,11 @@ const {
 	takeImportStarted,
 } = useDocumentsView();
 
+// The documents, grouped by where each stands (a local folder's are one
+// group). `documents` is every document loaded: what selection, opening and
+// the export warning work from.
+const { groups, documents, isLoading } = useDocumentGroups(documentsQuery);
 const {
-	documents,
-	isLoading,
-	error,
 	deleteDocumentAsync,
 	deleteDocumentsAsync,
 	isDeleting,
@@ -61,11 +61,8 @@ const {
 	downloadDocument,
 	downloadRedacted,
 	downloadMultiple,
-	loadMore,
-	hasMore,
-	isLoadingMore,
 	refresh: refreshDocuments,
-} = useDocuments({ query: documentsQuery });
+} = useDocumentOperations();
 
 const isDraggingOver = ref(false);
 
@@ -88,26 +85,26 @@ const { selected: selectedDocuments, clear: clearSelection } =
 	documentsSelection;
 
 const selectedDocumentsCount = computed(() => selectedDocuments.value.size);
+// The selected documents themselves; selection only ever holds loaded ones.
+const selectedRows = computed(() =>
+	documents.value.filter((d) => selectedDocuments.value.has(d.id)),
+);
 const hasSelection = computed(() => selectedDocumentsCount.value > 0);
 
 // Get studio files store
 const { openDocument: openDocumentInStudio } = useStudioDocuments();
 
 function viewFile(fileId: string) {
-	// Find the file to pass metadata
-	const file = documents.value?.find((f) => f.id === fileId);
-	openDocumentInStudio(fileId, file);
+	openDocumentInStudio(
+		fileId,
+		documents.value.find((f) => f.id === fileId),
+	);
 	navigateTo(wLink("/studio"));
 }
 
 function handleBulkOpen() {
 	if (!hasSelection.value) return;
-	const fileIds = Array.from(selectedDocuments.value);
-	// Open each selected file in the studio
-	for (const fileId of fileIds) {
-		const file = documents.value?.find((f) => f.id === fileId);
-		openDocumentInStudio(fileId, file);
-	}
+	for (const file of selectedRows.value) openDocumentInStudio(file.id, file);
 	navigateTo(wLink("/studio"));
 }
 
@@ -134,9 +131,7 @@ async function handleDownloadRedacted(file: NvisyDocument) {
 
 async function handleBulkDownload() {
 	if (!hasSelection.value) return;
-	const { saved, failed } = await downloadMultiple(
-		Array.from(selectedDocuments.value),
-	);
+	const { saved, failed } = await downloadMultiple(selectedRows.value);
 	// downloadMultiple never throws (per-file errors are tallied). Report by
 	// outcome: any failures -> error, otherwise success if anything saved. A
 	// pure cancel (nothing saved, nothing failed) stays silent.
@@ -158,9 +153,8 @@ const filesToExport = ref<string[]>([]);
 // before sending them to an external service.
 const unredactedExportCount = computed(() => {
 	const ids = new Set(filesToExport.value);
-	return (documents.value ?? []).filter(
-		(f) => ids.has(f.id) && f.kind === "original",
-	).length;
+	return documents.value.filter((f) => ids.has(f.id) && f.kind === "original")
+		.length;
 });
 
 function openExportDialog(fileIds: string[]) {
@@ -359,24 +353,18 @@ const { currentWorkspace } = useWorkspaces();
 watchEffect(() => {
 	setDropSizeLimit(currentWorkspace.value?.settings.maxUploadBytes);
 });
-
-function handleLoadMore() {
-	if (hasMore.value && !isLoadingMore.value) {
-		loadMore();
-	}
-}
 </script>
 
 <template>
   <div
-    class="flex flex-col gap-4 p-4 pt-4 pb-6 relative h-[calc(100vh-5.5rem)]"
+    class="relative flex min-h-0 flex-1 flex-col"
     @dragenter="handleDragEnter"
     @dragover="handleDragOver"
     @dragleave="handleDragLeave"
     @drop="handleDrop"
   >
-    <div class="max-w-7xl mx-auto w-full flex flex-col flex-1 min-h-0">
-      <!-- Search, filters, view toggle, and upload live in the app header via
+    <div class="flex min-h-0 w-full flex-1 flex-col">
+      <!-- Search, filters, and upload live in the app header via
            the socket, sharing state with this page via useDocumentsView. -->
       <HeaderSocket>
         <DocumentsHeaderControls />
@@ -387,19 +375,9 @@ function handleLoadMore() {
         <Loader2 :size="24" class="animate-spin text-muted-foreground" />
       </div>
 
-      <!-- Error State -->
-      <div
-        v-else-if="error"
-        class="p-4 bg-destructive/10 border border-destructive/20 rounded-lg"
-      >
-        <p class="text-sm text-destructive">
-          {{ error.message || t("documents.errors.loadFailed") }}
-        </p>
-      </div>
-
       <template v-else>
         <!-- Files Content Area -->
-        <div v-if="documents.length > 0" class="relative flex-1 min-h-0">
+        <div v-if="groups.length > 0" class="relative flex-1 min-h-0">
           <!-- Drag overlay -->
           <Transition
             enter-active-class="transition-opacity duration-200"
@@ -409,30 +387,19 @@ function handleLoadMore() {
           >
             <div
               v-if="isDraggingOver"
-              class="absolute inset-0 z-50 flex items-center justify-center rounded-lg bg-background/70 backdrop-blur-sm"
+              class="absolute inset-2 z-50 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-background/85"
             >
-              <div
-                class="flex flex-col items-center gap-3 rounded-xl bg-muted/80 px-8 py-6 shadow-sm"
-              >
-                <div
-                  class="flex size-11 items-center justify-center rounded-full bg-background"
-                >
-                  <Upload :size="22" class="text-muted-foreground" />
-                </div>
-                <p class="text-sm font-medium text-foreground">
-                  {{ t("documents.dialogs.upload.dropHint") }}
-                </p>
-              </div>
+              <Upload :size="20" :stroke-width="1.5" class="text-muted-foreground" />
+              <p class="text-[13px] font-medium text-foreground">
+                {{ t("documents.dialogs.upload.dropHint") }}
+              </p>
             </div>
           </Transition>
 
-          <!-- List View (Data Table). The VirtualTable fills its parent's
-               height on its own (its scroll container is `h-full`), so no class
-               is passed here — VirtualTable is multi-root, so an inherited
-               `class` would be dropped with a Vue warning anyway. -->
-          <DocumentsTableView
-            v-if="viewMode === 'list'"
-            :documents="documents"
+          <!-- List view: the documents grouped by where each stands. -->
+          <DocumentsListView
+            class="h-full"
+            :groups="groups"
             :selection="documentsSelection"
             @view="viewFile"
             @edit="openEditDialog"
@@ -445,53 +412,21 @@ function handleLoadMore() {
             @bulk-download="handleBulkDownload"
             @bulk-export="handleBulkExport"
             @bulk-delete="openBulkDeleteDialog"
-            @load-more="handleLoadMore"
           />
 
-          <!-- Grid View -->
-          <DocumentsGridView
-            v-else
-            class="h-full"
-            :documents="documents"
-            :selection="documentsSelection"
-            @bulk-open="handleBulkOpen"
-            @bulk-download="handleBulkDownload"
-            @bulk-export="handleBulkExport"
-            @bulk-delete="openBulkDeleteDialog"
-            @view="viewFile"
-            @edit="openEditDialog"
-            @download="handleDownloadFile"
-            @download-redacted="handleDownloadRedacted"
-            @delete="openDeleteDialog"
-            @export="handleExportFile"
-            @assign="openAssignDialog"
-            @load-more="handleLoadMore"
-          />
         </div>
 
-        <!-- Empty State -->
-        <div
+        <EmptyState
           v-else
-          class="py-16 text-center flex-1 flex flex-col items-center justify-center"
+          class="flex-1"
+          :icon="FileText"
+          :title="t('documents.table.empty.title')"
+          :description="
+            hasFilters
+              ? t('documents.table.empty.filterDescription')
+              : t('documents.table.empty.description')
+          "
         >
-          <div
-            class="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-muted/50"
-          >
-            <FileText class="h-5 w-5 text-muted-foreground" />
-          </div>
-          <p class="text-sm font-medium text-foreground mb-1">
-            {{ t("documents.table.empty.title") }}
-          </p>
-          <p
-            class="text-sm text-muted-foreground max-w-sm"
-            :class="hasFilters ? 'mb-4' : ''"
-          >
-            {{
-              hasFilters
-                ? t("documents.table.empty.filterDescription")
-                : t("documents.table.empty.description")
-            }}
-          </p>
           <Button
             v-if="hasFilters"
             variant="outline"
@@ -500,7 +435,7 @@ function handleLoadMore() {
           >
             {{ t("documents.actions.clearFilters") }}
           </Button>
-        </div>
+        </EmptyState>
       </template>
     </div>
 

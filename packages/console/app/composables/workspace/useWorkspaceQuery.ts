@@ -38,6 +38,15 @@ export interface RepositoryContext {
 	workspaceId: string;
 }
 
+/** A query key scoped to a workspace: `[resource, workspaceId, ...extra]`. */
+export function workspaceKey(
+	resource: string,
+	workspaceId: string | null,
+	...extra: Array<string | number | null>
+) {
+	return [resource, workspaceId, ...extra];
+}
+
 /**
  * Resolve the SDK client / repository + active workspace id, or throw a single
  * canonical error. Use inside a query/mutation body where a workspace is
@@ -80,10 +89,11 @@ export function useWorkspaceContext() {
 	 */
 	const enabled = () => !!repository.value && !!currentWorkspaceId.value;
 
-	/** Query key scoped to the active workspace: `[resource, id, ...extra]`. */
+	/** {@link workspaceKey} for the active workspace, read when the key is. */
 	const key =
 		(resource: string, ...extra: Array<string | number | null>) =>
-		() => [resource, currentWorkspaceId.value, ...extra];
+		() =>
+			workspaceKey(resource, currentWorkspaceId.value, ...extra);
 
 	return {
 		requireContext,
@@ -122,13 +132,14 @@ interface WorkspaceMutationOptions<T, V> {
 	/**
 	 * Resource name(s) whose workspace-scoped query to invalidate on success.
 	 *
-	 * Invalidation goes through the query cache by key (`[resource, slug]`), not
-	 * by refreshing a specific query instance. This matters: the mutation may run
-	 * from a page that never subscribed to the list query (e.g. creating a policy
-	 * from the templates page), and a bare `instance.refresh()` there leaves the
-	 * cached entry the *destination* page reads still marked fresh — so the first
-	 * insert into an empty list never shows until a manual reload. Marking the
-	 * entry stale by key makes the next mount refetch regardless of who mutated.
+	 * Invalidation goes through the query cache by key ({@link workspaceKey}),
+	 * not by refreshing a specific query instance. This matters: the mutation
+	 * may run from a page that never subscribed to the list query (e.g.
+	 * creating a policy from the templates page), and a bare
+	 * `instance.refresh()` there leaves the cached entry the *destination* page
+	 * reads still marked fresh — so the first insert into an empty list never
+	 * shows until a manual reload. Marking the entry stale by key makes the next
+	 * mount refetch regardless of who mutated.
 	 */
 	invalidates?: string | string[];
 	onMutate?: UseMutationOptions<T, V>["onMutate"];
@@ -149,27 +160,8 @@ export function workspaceMutation<T, V = void>(
 	mutate: (ctx: WorkspaceContext, variables: V) => Promise<T>,
 	options: WorkspaceMutationOptions<T, V> = {},
 ) {
-	const { requireContext, key } = useWorkspaceContext();
-	const queryCache = useQueryCache();
-	const { invalidates, onSuccess, onSettled, ...rest } = options;
-	const resources =
-		invalidates == null
-			? []
-			: Array.isArray(invalidates)
-				? invalidates
-				: [invalidates];
-
-	return useMutation<T, V>({
-		mutation: (variables: V) => mutate(requireContext(), variables),
-		onSuccess(...args) {
-			for (const resource of resources) {
-				queryCache.invalidateQueries({ key: key(resource)() });
-			}
-			onSuccess?.(...args);
-		},
-		onSettled,
-		...rest,
-	});
+	const { requireContext } = useWorkspaceContext();
+	return scopedMutation(requireContext, mutate, options);
 }
 
 /**
@@ -200,9 +192,22 @@ export function repositoryMutation<T, V = void>(
 	mutate: (ctx: RepositoryContext, variables: V) => Promise<T>,
 	options: WorkspaceMutationOptions<T, V> = {},
 ) {
-	const { requireRepository, key } = useWorkspaceContext();
+	const { requireRepository } = useWorkspaceContext();
+	return scopedMutation(requireRepository, mutate, options);
+}
+
+/**
+ * The mutation both helpers build. The workspace is resolved when the mutation
+ * starts, and what it marks stale is that workspace's, even if another opens
+ * before it finishes.
+ */
+function scopedMutation<C extends { workspaceId: string }, T, V>(
+	resolve: () => C,
+	mutate: (ctx: C, variables: V) => Promise<T>,
+	options: WorkspaceMutationOptions<T, V>,
+) {
 	const queryCache = useQueryCache();
-	const { invalidates, onSuccess, onSettled, ...rest } = options;
+	const { invalidates, ...hooks } = options;
 	const resources =
 		invalidates == null
 			? []
@@ -211,14 +216,16 @@ export function repositoryMutation<T, V = void>(
 				: [invalidates];
 
 	return useMutation<T, V>({
-		mutation: (variables: V) => mutate(requireRepository(), variables),
-		onSuccess(...args) {
+		async mutation(variables: V) {
+			const ctx = resolve();
+			const result = await mutate(ctx, variables);
 			for (const resource of resources) {
-				queryCache.invalidateQueries({ key: key(resource)() });
+				queryCache.invalidateQueries({
+					key: workspaceKey(resource, ctx.workspaceId),
+				});
 			}
-			onSuccess?.(...args);
+			return result;
 		},
-		onSettled,
-		...rest,
+		...hooks,
 	});
 }

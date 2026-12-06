@@ -1,8 +1,13 @@
-import type { FormatToken, ListWorkspaceDocuments } from "@nvisy/sdk/datatypes";
+import type {
+	DocumentStage,
+	FormatToken,
+	ListWorkspaceDocuments,
+} from "@nvisy/sdk/datatypes";
+import { refDebounced } from "@vueuse/core";
 
 /**
- * Shared view state for the Documents page: search, filters, and the list/grid
- * toggle, plus the derived documents query. Held at module scope so the page
+ * Shared view state for the Documents page: search, filters and the tab, plus
+ * the derived documents query. Held at module scope so the page
  * body and the header controls (rendered separately, in the app header) read
  * and write the same state — the way the studio shares its open-files store.
  *
@@ -12,7 +17,21 @@ import type { FormatToken, ListWorkspaceDocuments } from "@nvisy/sdk/datatypes";
 
 const searchQuery = ref("");
 const selectedFormats = ref<FormatToken[]>([]);
-const viewMode = ref<"list" | "grid">("list");
+
+/** The Documents page's tabs: every original, or those at a few stages. */
+export type DocumentsTab = "all" | "review" | "redact" | "redacted";
+/** The stages each tab lists; `all` lists every stage. */
+const DOCUMENTS_TAB_STAGES: Record<DocumentsTab, DocumentStage[] | null> = {
+	all: null,
+	review: ["in_review"],
+	redact: ["detected"],
+	redacted: ["redacted", "approved"],
+};
+/** The tabs, in order. */
+export const DOCUMENTS_TABS = Object.keys(
+	DOCUMENTS_TAB_STAGES,
+) as DocumentsTab[];
+const tab = ref<DocumentsTab>("all");
 // Shared upload trigger: the header button flips this; the page binds the
 // upload dialog's open state to it.
 const uploadOpen = ref(false);
@@ -48,11 +67,20 @@ export const FORMAT_TOKENS: FormatToken[] = [
 export function useDocumentsView() {
 	const { t } = useI18n();
 
-	// Server-side filtering: fold search + filters into the list query.
-	const documentsQuery = computed<ListWorkspaceDocuments>(() => ({
-		...(searchQuery.value.trim() && { search: searchQuery.value.trim() }),
-		...(selectedFormats.value.length && { formats: selectedFormats.value }),
-	}));
+	// Server-side filtering: fold search + filters into the list query. Search
+	// waits for a pause in typing, so each keystroke isn't a round of requests.
+	const search = refDebounced(
+		computed(() => searchQuery.value.trim()),
+		250,
+	);
+	const documentsQuery = computed<ListWorkspaceDocuments>(() => {
+		const stage = DOCUMENTS_TAB_STAGES[tab.value];
+		return {
+			...(search.value && { search: search.value }),
+			...(selectedFormats.value.length && { formats: selectedFormats.value }),
+			...(stage && { stage }),
+		};
+	});
 
 	const formatOptions = FORMAT_TOKENS.map((value) => ({ value, label: value }));
 
@@ -91,7 +119,7 @@ export function useDocumentsView() {
 	return {
 		searchQuery,
 		selectedFormats,
-		viewMode,
+		tab,
 		uploadOpen,
 		importOpen,
 		documentsQuery,

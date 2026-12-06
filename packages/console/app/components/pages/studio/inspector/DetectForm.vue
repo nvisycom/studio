@@ -1,12 +1,26 @@
 <script setup lang="ts">
 import type { WorkspacePolicySummary } from "@nvisy/sdk/datatypes";
-import { Loader2, Play, ShieldCheck } from "@lucide/vue";
+import {
+	Check,
+	ChevronDown,
+	Globe,
+	Languages,
+	Loader2,
+	Play,
+	ShieldCheck,
+} from "@lucide/vue";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "#console/components/ui/dropdown-menu";
+import ScopeChip from "./ScopeChip.vue";
 import { EmptyState } from "#console/components/shared";
 import type { StudioDetectionPhase } from "#console/composables/studio/useStudioDetection";
 import LabelChecklist from "./LabelChecklist.vue";
 import { Button } from "#console/components/ui/button";
 import { Checkbox } from "#console/components/ui/checkbox";
-import { TagCombobox } from "#console/components/ui/tag-combobox";
 import {
 	COUNTRY_CODES,
 	LANGUAGE_TAGS,
@@ -17,8 +31,10 @@ import {
 /**
  * The "New detection" form: one source drives a run, chosen from two peers —
  * built-in **labels** (minting a derived policy, the no-setup path) or existing
- * **policies**. An optional per-run **scope** (jurisdictions + languages) applies
- * to whichever source is chosen. Running empties into the Audit tab with the
+ * **policies**. The optional per-run **scope** (jurisdictions + languages)
+ * applies to whichever source is chosen and sits on top as two chips. The
+ * list's header switches the source and counts what's picked; the footer sums
+ * up the run beside its button. Running empties into the Audit tab with the
  * fresh result.
  */
 const { t, locale } = useI18n();
@@ -69,87 +85,141 @@ function togglePolicy(id: string, checked: boolean | "indeterminate") {
 			? [...policyIds.value, id]
 			: policyIds.value.filter((v) => v !== id);
 }
+
+// Every catalogue label, for the "N of M" count and select-all.
+const { sections } = useLabelOptions(() => []);
+const allLabelIds = computed(() =>
+	sections.value.flatMap((section) => section.items.map((item) => item.id)),
+);
+const allLabelsChosen = computed(
+	() =>
+		allLabelIds.value.length > 0 &&
+		allLabelIds.value.every((id) => labels.value.includes(id)),
+);
+function toggleAllLabels() {
+	labels.value = allLabelsChosen.value ? [] : [...allLabelIds.value];
+}
+
+const listCount = computed(() =>
+	source.value === "labels"
+		? t("studio.detections.countOf", {
+				n: labels.value.length,
+				total: allLabelIds.value.length,
+			})
+		: t("studio.detections.countOf", {
+				n: policyIds.value.length,
+				total: props.policies?.length ?? 0,
+			}),
+);
+
+/** A scope's values as the summary words them, or "any …" when unset. */
+function scopeText(values: string[], anyLabel: string): string {
+	return listSummary(values) || anyLabel.toLowerCase();
+}
+
+// The run in one line: what it looks for, where, and in which languages.
+const summary = computed(() => {
+	const what =
+		source.value === "labels"
+			? t("studio.detections.summary.labels", labels.value.length)
+			: (() => {
+					const names = (props.policies ?? [])
+						.filter((p) => policyIds.value.includes(p.id))
+						.map((p) => p.displayName);
+					return (
+						listSummary(names, 1) || t("studio.detections.summary.noPolicy")
+					);
+				})();
+	return [
+		what,
+		scopeText(countries.value, t("studio.detections.scope.anyJurisdiction")),
+		scopeText(languages.value, t("studio.detections.scope.anyLanguage")),
+	].join(" · ");
+});
 </script>
 
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <!-- Fixed top: the source toggle + the shared scope. Kept out of the scroll
-         area so scope sits at the same place on every source (the source list
-         below is what varies in height). -->
-    <div class="@container shrink-0 space-y-3 p-3">
-      <!-- Source: the one choice that drives the run. -->
-      <div
-        v-if="sources.length > 1"
-        class="flex rounded-md border border-input p-0.5"
-      >
-        <button
-          v-for="option in sources"
-          :key="option"
-          type="button"
-          class="flex-1 rounded-sm px-2 py-1 text-sm transition-colors"
-          :class="
-            source === option
-              ? 'bg-secondary font-medium text-secondary-foreground'
-              : 'text-muted-foreground hover:text-foreground'
-          "
-          @click="source = option"
-        >
-          {{ t(`studio.detections.source.${option}`) }}
-        </button>
-      </div>
-
-      <!-- Scope: shared across both sources. Fixed above the source list so it
-           doesn't drift with the source content's height. Jurisdictions +
-           languages sit side by side on a wide panel to keep the block compact. -->
-      <div class="grid grid-cols-1 items-start gap-2.5 @md:grid-cols-2">
-        <div class="space-y-1">
-          <p class="text-xs text-muted-foreground">
-            {{ t("studio.detections.jurisdictions") }}
-          </p>
-          <TagCombobox
-            v-model="countries"
-            :options="countryOptions"
-            :normalize="toCountryCode"
-            :placeholder="t('studio.detections.scope.countriesPlaceholder')"
-            :add-label="t('studio.detections.scope.addValue')"
-            :remove-label="t('common.remove')"
-          />
-        </div>
-        <div class="space-y-1">
-          <p class="text-xs text-muted-foreground">
-            {{ t("studio.detections.languages") }}
-          </p>
-          <TagCombobox
-            v-model="languages"
-            :options="languageOptions"
-            :normalize="toLanguageTag"
-            :placeholder="t('studio.detections.scope.languagesPlaceholder')"
-            :add-label="t('studio.detections.scope.addValue')"
-            :remove-label="t('common.remove')"
-          />
-        </div>
-      </div>
+    <!-- Scope: two property chips, shared by both sources. -->
+    <div class="flex shrink-0 flex-wrap gap-1.5 border-b border-border/60 px-2.5 py-2.5">
+      <ScopeChip
+        v-model="countries"
+        :icon="Globe"
+        :any-label="t('studio.detections.scope.anyJurisdiction')"
+        :label="t('studio.detections.jurisdictions')"
+        :options="countryOptions"
+        :normalize="toCountryCode"
+        :placeholder="t('studio.detections.scope.countriesPlaceholder')"
+      />
+      <ScopeChip
+        v-model="languages"
+        :icon="Languages"
+        :any-label="t('studio.detections.scope.anyLanguage')"
+        :label="t('studio.detections.languages')"
+        :options="languageOptions"
+        :normalize="toLanguageTag"
+        :placeholder="t('studio.detections.scope.languagesPlaceholder')"
+      />
     </div>
 
-    <!-- Scrolling source list: the part whose height varies by source. A flex
-         column so an empty state can fill and center vertically. -->
-    <div class="flex min-h-0 flex-1 flex-col overflow-y-auto border-t p-3">
-      <!-- Labels: scan the catalogue by category and tick entity types. -->
-      <div v-if="source === 'labels'" class="space-y-1.5">
-        <LabelChecklist v-model="labels" />
-      </div>
+    <!-- The list's header: which source it lists (a menu when there's a
+         choice), how much is picked, and select-all for labels. -->
+    <div class="flex h-9 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-[13px]">
+      <DropdownMenu v-if="sources.length > 1">
+        <DropdownMenuTrigger as-child>
+          <button
+            type="button"
+            class="-ml-1.5 flex h-[1.625rem] items-center gap-1 rounded-md px-1.5 font-medium text-foreground hover:bg-muted/60 data-[state=open]:bg-muted/60"
+            :aria-label="t('studio.detections.source.label')"
+          >
+            {{ t(`studio.detections.source.${source}`) }}
+            <ChevronDown :size="12" class="text-muted-foreground" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" class="w-40">
+          <DropdownMenuItem
+            v-for="option in sources"
+            :key="option"
+            class="gap-2"
+            @select="source = option"
+          >
+            <span class="flex-1">{{ t(`studio.detections.source.${option}`) }}</span>
+            <Check v-if="source === option" :size="14" />
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <span v-else class="font-medium text-foreground">
+        {{ t(`studio.detections.source.${source}`) }}
+      </span>
+      <span class="ml-auto text-xs text-muted-foreground tabular-nums">{{ listCount }}</span>
+      <button
+        v-if="source === 'labels' && allLabelIds.length"
+        type="button"
+        class="h-6 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+        @click="toggleAllLabels"
+      >
+        {{
+          allLabelsChosen
+            ? t("studio.detections.selectNone")
+            : t("studio.detections.selectAll")
+        }}
+      </button>
+    </div>
 
-      <!-- Policies: pick existing workspace policies (multi-select). -->
+    <!-- The list: the part whose height varies by source. A flex column so an
+         empty state can fill and center vertically. -->
+    <div class="flex min-h-0 flex-1 flex-col overflow-y-auto p-1">
+      <LabelChecklist v-if="source === 'labels'" v-model="labels" />
       <div
         v-else
         class="flex flex-1 flex-col"
-        :class="props.policies?.length ? 'space-y-0.5' : ''"
+        :class="props.policies?.length ? 'gap-px' : ''"
       >
         <template v-if="props.policies?.length">
           <label
             v-for="p in props.policies"
             :key="p.id"
-            class="flex cursor-pointer items-start gap-2 rounded-sm px-1.5 py-1.5 transition-colors hover:bg-muted"
+            class="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-muted/50"
           >
             <Checkbox
               class="mt-0.5 shrink-0"
@@ -157,7 +227,7 @@ function togglePolicy(id: string, checked: boolean | "indeterminate") {
               @update:model-value="(v) => togglePolicy(p.id, v)"
             />
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-sm">{{ p.displayName }}</span>
+              <span class="block truncate text-[13px] font-medium">{{ p.displayName }}</span>
               <span
                 v-if="p.description"
                 class="mt-0.5 line-clamp-2 text-xs text-muted-foreground"
@@ -177,11 +247,19 @@ function togglePolicy(id: string, checked: boolean | "indeterminate") {
       </div>
     </div>
 
-    <!-- Run, pinned to the bottom of the form. -->
-    <div class="shrink-0 border-t p-3">
-      <Button class="w-full gap-2" :disabled="!canRun" @click="$emit('run')">
-        <Loader2 v-if="phase === 'running'" :size="16" class="animate-spin" />
-        <Play v-else :size="16" />
+    <!-- The run in one line, beside its button. -->
+    <div class="flex shrink-0 items-center gap-3 border-t border-border/60 px-3 py-2.5">
+      <span class="min-w-0 truncate text-xs text-muted-foreground" :title="summary">
+        {{ summary }}
+      </span>
+      <Button
+        size="sm"
+        class="ml-auto h-8 shrink-0 gap-1.5 px-3 text-xs"
+        :disabled="!canRun"
+        @click="$emit('run')"
+      >
+        <Loader2 v-if="phase === 'running'" :size="14" class="animate-spin" />
+        <Play v-else :size="14" />
         {{ t("studio.detections.runDetection") }}
       </Button>
     </div>
