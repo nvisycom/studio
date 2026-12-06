@@ -63,19 +63,18 @@ watch(isDeleteDialogOpen, (isOpen) => {
 	if (!isOpen) deleteConfirmName.value = "";
 });
 
-// The form follows the workspace: on load, on a switch, and on a refetch,
-// unless it holds edits to the same workspace that aren't saved yet.
+// Each field follows the workspace (on load, on a switch, and on a refetch)
+// unless it holds an edit to the same workspace that isn't saved yet, so an
+// edited name doesn't hold back a description someone else changed.
 watch(
 	currentWorkspace,
 	(workspace, previous) => {
 		if (!workspace) return;
-		const edited =
-			previous?.id === workspace.id &&
-			(workspaceName.value !== previous.displayName ||
-				workspaceDescription.value !== (previous.description ?? ""));
-		if (edited) return;
-		workspaceName.value = workspace.displayName;
-		workspaceDescription.value = workspace.description ?? "";
+		const same = previous?.id === workspace.id;
+		if (!same || workspaceName.value === previous.displayName)
+			workspaceName.value = workspace.displayName;
+		if (!same || workspaceDescription.value === (previous.description ?? ""))
+			workspaceDescription.value = workspace.description ?? "";
 	},
 	{ immediate: true },
 );
