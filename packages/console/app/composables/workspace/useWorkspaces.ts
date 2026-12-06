@@ -40,14 +40,6 @@ export function useWorkspaces() {
 		return typeof param === "string" && param.length > 0 ? param : null;
 	});
 
-	// The active workspace: the URL's, or on the account pages (which belong to
-	// no workspace) the last one visited, so the app stays in it there.
-	const currentWorkspaceSlug = computed<string | null>(
-		() =>
-			routeWorkspaceSlug.value ??
-			(route.path.startsWith("/account") ? lastWorkspaceSlug.value : null),
-	);
-
 	// Mirror the URL's slug into the cookie so it is available for redirects.
 	watch(
 		routeWorkspaceSlug,
@@ -71,6 +63,17 @@ export function useWorkspaces() {
 		// A data source is enough: the local store needs no session, so the
 		// desktop app lists its workspaces logged out.
 		enabled: () => !!list.value,
+	});
+
+	// The active workspace: the URL's, or on the account pages (which belong to
+	// no workspace) the last one visited while it is still one of yours, so the
+	// app stays in it there.
+	const currentWorkspaceSlug = computed<string | null>(() => {
+		if (routeWorkspaceSlug.value) return routeWorkspaceSlug.value;
+		if (!route.path.startsWith("/account")) return null;
+		const last = lastWorkspaceSlug.value;
+		const yours = workspacesQuery.data.value?.some((w) => w.handle === last);
+		return yours ? last : null;
 	});
 
 	const currentWorkspace = computed(() => {

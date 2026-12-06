@@ -71,17 +71,19 @@ export function useSectionTabs() {
 		},
 	]);
 
-	// Account tabs live outside a workspace (paths are absolute).
+	// Account tabs live outside a workspace.
 	const account = computed<SectionTab[]>(() => [
 		{
 			value: "general",
 			label: t("sidebar.profile"),
 			to: "/account/general",
+			absolute: true,
 		},
 		{
 			value: "tokens",
 			label: t("sidebar.apiTokens"),
 			to: "/account/tokens",
+			absolute: true,
 		},
 	]);
 
