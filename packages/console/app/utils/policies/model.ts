@@ -147,6 +147,37 @@ export interface EditableAction {
 	stored?: ModalityRedactions;
 }
 
+/** Whether a number field is empty: unset, or cleared (a cleared number input
+ *  binds as ""). */
+function isEmpty(value: number | undefined): boolean {
+	return value == null || (value as unknown) === "";
+}
+/** A number field that is empty, or a whole number of at least `min`. */
+function wholeAtLeast(value: number | undefined, min: number): boolean {
+	return isEmpty(value) || (Number.isInteger(value) && value! >= min);
+}
+/** A number field that is empty, or at least `min`. */
+function atLeast(value: number | undefined, min: number): boolean {
+	return isEmpty(value) || (Number.isFinite(value) && value! >= min);
+}
+
+/**
+ * Whether an action's operator settings are in range: the minimums their fields
+ * declare, which typed input can get around. Checked before saving, since the
+ * builder writes settings as entered.
+ */
+export function actionValid(action: EditableAction): boolean {
+	return Object.values(action.modalities).every(
+		(op) =>
+			!op ||
+			(wholeAtLeast(op.keepPrefix, 0) &&
+				wholeAtLeast(op.keepSuffix, 0) &&
+				wholeAtLeast(op.blockSize, 2) &&
+				atLeast(op.sigma, 1) &&
+				atLeast(op.hz, 1)),
+	);
+}
+
 /** Whether an operator leaves its matches as they are. A kind left unset
  *  defaults to one that redacts. */
 export function keepsMatches(

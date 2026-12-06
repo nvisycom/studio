@@ -21,6 +21,7 @@ import {
 	rulesFromDefinition,
 	fallbackFromDefinition,
 	scopesFromDefinition,
+	actionValid,
 	keepsMatches,
 	predicateComplete,
 	predicateScopes,
@@ -260,9 +261,12 @@ function ruleProblem(rule: EditableRule): string | null {
 			? t("policies.editor.invalid.noEntries")
 			: rule.entries.some((e) => !e.label.trim())
 				? t("policies.editor.invalid.entryLabel")
-				: null;
+				: rule.entries.some((e) => !actionValid(e.action))
+					? t("policies.editor.invalid.settings")
+					: null;
 	if (rule.predicates.some((p) => conditionProblem(p)))
 		return t("policies.editor.invalid.conditions");
+	if (!actionValid(rule.action)) return t("policies.editor.invalid.settings");
 	return rule.hidden
 		.flatMap(predicateScopes)
 		.some((scope) => !scopeNames.value.includes(scope))
@@ -274,6 +278,7 @@ const definitionValid = computed(() => {
 	// Rules are optional, but the policy has to do something: a rule or a
 	// fallback. A scope carrying labels needs a name, or the save would drop it.
 	const doesSomething = rules.value.length > 0 || hasFallback.value;
+	if (!actionValid(fallback.value)) return false;
 	const scopesNamed = scopes.value.every(
 		(s) => s.labels.length === 0 || s.name.trim().length > 0,
 	);
@@ -303,12 +308,14 @@ function metaSnapshot(): string {
 	});
 }
 function definitionSnapshot(): string {
-	// The editor state, with its local-only keys left out.
+	// The editor state, with its local-only keys left out. Rule ids are in, so
+	// reordering two rules with the same content is a change.
 	return JSON.stringify({
 		rules: rules.value.map((r) =>
 			r.kind === "table"
 				? {
 						kind: "table",
+						id: r.id,
 						name: r.name.trim(),
 						description: r.description?.trim() ?? "",
 						entries: r.entries.map((e) => ({
@@ -318,6 +325,7 @@ function definitionSnapshot(): string {
 					}
 				: {
 						kind: "predicated",
+						id: r.id,
 						name: r.name.trim(),
 						description: r.description?.trim() ?? "",
 						predicates: r.predicates,
@@ -439,6 +447,12 @@ async function saveEdit() {
 	if (!(await props.save(props.policy.id, updates))) return;
 	metaBaseline.value = sentMeta;
 	definitionBaseline.value = sentDefinition;
+	// The saved policy is the baseline now: an empty fallback is kept from here
+	// on only if one was just saved.
+	if (updates.definition) {
+		const saved = updates.definition.fallback;
+		keepsEmptyFallback.value = !!saved && Object.keys(saved).length === 0;
+	}
 }
 
 // Saving lives in the page's header; it drives the form through these.
@@ -607,7 +621,15 @@ function ruleSummary(rule: EditablePredicatedRule): string {
           @click="selected = 'fallback'"
         >
           <span />
-          <span class="font-medium text-foreground">{{ t("policies.editor.otherwise") }}</span>
+          <span class="flex min-w-0 items-center gap-1.5">
+            <span class="font-medium text-foreground">{{ t("policies.editor.otherwise") }}</span>
+            <CircleAlert
+              v-if="!readonly && !actionValid(fallback)"
+              :size="13"
+              class="shrink-0 text-destructive"
+              :aria-label="t('policies.editor.invalid.settings')"
+            />
+          </span>
           <span />
           <span class="line-clamp-2 text-xs text-muted-foreground">{{ fallbackSummary }}</span>
         </button>
@@ -789,6 +811,12 @@ function ruleSummary(rule: EditablePredicatedRule): string {
             :readonly="readonly"
             class="rounded-lg border border-border/60"
           />
+          <p
+            v-if="!readonly && !actionValid(selectedRule.action)"
+            class="mt-2 text-xs text-destructive"
+          >
+            {{ t("policies.editor.invalid.settings") }}
+          </p>
         </template>
 
         <!-- Label table: each label its own action. -->
@@ -830,6 +858,12 @@ function ruleSummary(rule: EditablePredicatedRule): string {
                 {{ t("policies.editor.invalid.entryLabel") }}
               </p>
               <ModalityActionEditor :action="entry.action" required :readonly="readonly" />
+              <p
+                v-if="!readonly && !actionValid(entry.action)"
+                class="mt-2 text-xs text-destructive"
+              >
+                {{ t("policies.editor.invalid.settings") }}
+              </p>
             </div>
           </div>
           <p
@@ -867,6 +901,12 @@ function ruleSummary(rule: EditablePredicatedRule): string {
           :readonly="readonly"
           class="rounded-lg border border-border/60"
         />
+        <p
+          v-if="!readonly && !actionValid(fallback)"
+          class="mt-2 text-xs text-destructive"
+        >
+          {{ t("policies.editor.invalid.settings") }}
+        </p>
 
         <EmptyState
           v-if="!rules.length && !readonly"
