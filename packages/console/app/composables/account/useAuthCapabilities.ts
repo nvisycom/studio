@@ -1,9 +1,10 @@
 import type { IdentityProvider } from "@nvisy/sdk/datatypes";
 
 /**
- * The server's advertised sign-in methods, from the pre-auth capabilities
- * endpoint (`getAuthCapabilities`). Drives the login/signup pages: which OIDC
- * providers to offer, in the order the server lists them.
+ * The server's advertised sign-in methods and console, from the pre-auth
+ * capabilities endpoint (`getAuthCapabilities`). Drives the login/signup pages
+ * (which OIDC providers to offer, in the order the server lists them) and the
+ * links that point at the console.
  *
  * Runs before the app client exists, so it goes through the guest client.
  * Deployment-scoped and effectively static, so it's fetched once and not
@@ -35,6 +36,8 @@ export function useAuthCapabilities() {
 	return {
 		methods,
 		oidcProviders,
+		/** The deployment's web console, when the server says where it is. */
+		consoleUrl: computed(() => capabilitiesQuery.data.value?.consoleUrl),
 		/** Whether the methods aren't known yet: no answer (or error) so far. */
 		isPending: capabilitiesQuery.isPending,
 		error: capabilitiesQuery.error,
