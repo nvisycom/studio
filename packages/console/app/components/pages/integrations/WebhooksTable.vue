@@ -16,6 +16,8 @@ const props = defineProps<{
 	webhooks: WorkspaceWebhook[];
 	empty?: VirtualTableEmpty;
 	loading?: boolean;
+	/** Why the webhooks couldn't load. */
+	error?: unknown;
 }>();
 
 const emit = defineEmits<{
@@ -23,6 +25,7 @@ const emit = defineEmits<{
 	(e: "delete", webhookId: string): void;
 	(e: "test", webhookId: string): void;
 	(e: "toggleStatus", webhookId: string, active: boolean): void;
+	(e: "retry"): void;
 }>();
 
 function formatUrl(url: string): string {
@@ -125,6 +128,8 @@ function rowActions(webhook: WorkspaceWebhook): RowAction[] {
     :row-actions="rowActions"
     :menu-label="t('connections.table.actions.menu')"
     :empty="empty"
+    :error="error"
+    @retry="emit('retry')"
   >
     <!-- Enabled toggle -->
     <template #cell-enabled="{ row }">
@@ -163,7 +168,6 @@ function rowActions(webhook: WorkspaceWebhook): RowAction[] {
       </span>
     </template>
     <template v-if="$slots['empty-action']" #empty-action><slot name="empty-action" /></template>
-    <template v-if="$slots.toolbar" #toolbar><slot name="toolbar" /></template>
     <template v-if="$slots['toolbar-search']" #toolbar-search><slot name="toolbar-search" /></template>
     <template v-if="$slots['toolbar-filters']" #toolbar-filters><slot name="toolbar-filters" /></template>
     <template v-if="$slots['toolbar-actions']" #toolbar-actions><slot name="toolbar-actions" /></template>

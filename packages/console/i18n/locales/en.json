@@ -570,9 +570,7 @@
 			},
 			"empty": {
 				"noMembers": "No members found",
-				"noPendingInvites": "No pending invites",
-				"noMembersDescription": "No members match your current filters. Try adjusting your search criteria.",
-				"noPendingInvitesDescription": "No pending invitations match your current filters."
+				"noPendingInvites": "No pending invites"
 			}
 		},
 		"messages": {
@@ -709,8 +707,7 @@
 			}
 		},
 		"empty": {
-			"title": "No API tokens yet",
-			"description": "Create your first API token to get started with programmatic access."
+			"title": "No API tokens yet"
 		},
 		"modals": {
 			"created": {
@@ -751,8 +748,7 @@
 			"createFailed": "Failed to create token",
 			"revokeFailed": "Failed to revoke token",
 			"someRevokeFailed": "{count} token failed to revoke | {count} tokens failed to revoke",
-			"renameFailed": "Failed to rename token",
-			"loadFailed": "Couldn't load your tokens. Please try again."
+			"renameFailed": "Failed to rename token"
 		}
 	},
 	"invite": {
@@ -777,12 +773,10 @@
 	"connections": {
 		"sections": {
 			"connectedServices": {
-				"noIntegrationsTitle": "No connections yet",
-				"noIntegrationsDescription": "Get started by browsing available providers"
+				"noIntegrationsTitle": "No connections yet"
 			},
 			"webhooks": {
-				"noWebhooksTitle": "No webhooks yet",
-				"noWebhooksDescription": "Create your first webhook to start receiving real-time notifications"
+				"noWebhooksTitle": "No webhooks yet"
 			}
 		},
 		"actions": {
@@ -1141,15 +1135,11 @@
 				"completed": "Completed",
 				"failed": "Failed",
 				"cancelled": "Cancelled"
-			},
-			"noRunsDescription": "Runs will appear here once your connections sync."
+			}
 		},
 		"oauth": {
 			"connected": "Connected {name}",
 			"failed": "Couldn't finish connecting. Please try again."
-		},
-		"errors": {
-			"loadFailed": "Couldn't load connections."
 		}
 	},
 	"providers": {
@@ -1158,8 +1148,7 @@
 			"ner": "Named-entity recognition"
 		},
 		"empty": {
-			"title": "No providers yet",
-			"description": "Connect a language model to power detection and redaction."
+			"title": "No providers yet"
 		},
 		"table": {
 			"headers": {
@@ -1203,9 +1192,6 @@
 			"testReachable": "Provider is reachable",
 			"testUnreachable": "Provider is not reachable",
 			"testFailed": "Failed to test provider"
-		},
-		"errors": {
-			"loadFailed": "Failed to load providers"
 		}
 	},
 	"sidebar": {
@@ -1805,8 +1791,7 @@
 			"filters": {
 				"anyDate": "Any date"
 			},
-			"date": "Date",
-			"emptyDescription": "Actions in this workspace will show up here."
+			"date": "Date"
 		},
 		"overview": {
 			"title": "Analytics"
@@ -2373,8 +2358,7 @@
 		"empty": {
 			"title": "No reviews yet",
 			"mine": "No reviews assigned to you",
-			"action": "Open documents",
-			"hint": "Workspace reviews matching your filters will show up here."
+			"action": "Open documents"
 		},
 		"picker": {
 			"search": "Search members…",
@@ -2398,8 +2382,7 @@
 			"updateFailed": "Couldn't update the review. Please try again.",
 			"createFailed": "Couldn't open the review. Please try again.",
 			"deleteFailed": "Couldn't delete the review. Please try again.",
-			"noRedaction": "Redact the document before approving the review.",
-			"accountFailed": "Couldn't load your account to find your reviews"
+			"noRedaction": "Redact the document before approving the review."
 		},
 		"scope": {
 			"all": "All",
@@ -2448,11 +2431,7 @@
 			"label": "Table filters",
 			"reset": "Reset filters",
 			"button": "Filter",
-			"any": "Any",
-			"clear": "Clear {filter} filter",
-			"empty": "No matching options",
-			"loading": "Loading options…",
-			"search": "Search {filter}…"
+			"any": "Any"
 		},
 		"view": {
 			"title": "Display",
@@ -2466,14 +2445,7 @@
 		"clearSelection": "Clear selection ({count})",
 		"empty": {
 			"filtered": "No results match your filters"
-		},
-		"details": {
-			"description": "Inspect the selected row.",
-			"next": "Next row",
-			"previous": "Previous row",
-			"title": "Row details"
-		},
-		"loadingMore": "Loading more rows…"
+		}
 	},
 	"certificates": {
 		"title": "Redaction certificate",

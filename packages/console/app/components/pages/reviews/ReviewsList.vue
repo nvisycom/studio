@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert, ClipboardCheck, FileText } from "@lucide/vue";
+import { ClipboardCheck, FileText } from "@lucide/vue";
 import type { ReviewStatus, WorkspaceReview } from "@nvisy/sdk/datatypes";
 import type { VirtualColumn } from "#console/components/ui/virtual-table";
 import {
@@ -8,6 +8,7 @@ import {
 	VirtualTable,
 } from "#console/components/ui/virtual-table";
 import { Button } from "#console/components/ui/button";
+import { HeaderSocket, HeaderTabs } from "#console/components/layout/header";
 import ReviewAssigneeFilter from "./ReviewAssigneeFilter.vue";
 import { personLabel } from "#console/utils/naming";
 import ReviewStatusControl from "./ReviewStatusControl.vue";
@@ -21,10 +22,9 @@ const { relativeTime } = useRelativeTime();
 
 const statusFilter = ref<"all" | ReviewStatus>("all");
 
-// The assignee filter lives in the URL (`?assignee=`), so a link, a reload or
-// the sidebar's "My reviews" (`?assignee=me`) opens the list filtered. Choosing
-// yourself writes "me", so the sidebar marks "My reviews" exactly while the
-// list shows yours.
+// The assignee filter lives in the URL (`?assignee=`), so a link or a reload
+// keeps it. Choosing yourself writes "me", so a link to your own reviews works
+// for whoever opens it.
 const route = useRoute();
 const router = useRouter();
 const {
@@ -47,7 +47,33 @@ const assignee = computed<string>({
 	},
 });
 
-// "My reviews" can't filter without your account id: the list waits for it
+// The header's tabs: every review, or the ones assigned to you, with how many
+// of yours wait on your approval. Assigned to you is the `?assignee=me` filter,
+// so the Filter menu counts only an assignee other than you.
+const scope = computed<"all" | "mine">({
+	get: () => (assigneeParam.value === "me" ? "mine" : "all"),
+	set: (chosen) => {
+		router.replace({
+			query: { ...route.query, assignee: chosen === "mine" ? "me" : undefined },
+		});
+	},
+});
+const { total: awaitingMe } = useReviews(
+	computed(() =>
+		accountId.value
+			? { awaitingApprovalBy: accountId.value, limit: 1, includeCount: true }
+			: null,
+	),
+);
+const otherAssignee = computed(
+	() => assignee.value !== "all" && scope.value !== "mine",
+);
+function resetFilters() {
+	statusFilter.value = "all";
+	if (otherAssignee.value) assignee.value = "all";
+}
+
+// Your reviews can't be filtered without your account id: the list waits for it
 // (rather than showing every assignee's reviews first), and says so with a
 // retry if it fails to load.
 const waitingOnAccount = computed(
@@ -68,8 +94,16 @@ const query = computed(() => {
 	};
 });
 
-const { reviews, hasMore, loadMore, isLoadingMore, isLoading } =
-	useReviews(query);
+const { reviews, loadMore, isLoading, error, refresh } = useReviews(query);
+
+// A failure to load your account (for your reviews) or the list itself.
+const loadError = computed(() =>
+	accountFailed.value ? accountError.value : error.value,
+);
+function retry() {
+	if (accountFailed.value) refreshAccount();
+	else refresh();
+}
 
 const rows = computed(() => reviews.value);
 
@@ -116,10 +150,10 @@ const columns = computed<VirtualColumn<WorkspaceReview>[]>(() => [
 	},
 ]);
 
-// The table emits `load-more` as the viewport nears the end; only fetch when
-// there's another page and one isn't already in flight.
+// The table emits `load-more` as the viewport nears the end. A page that fails
+// is tried again on the next one.
 function handleLoadMore() {
-	if (hasMore.value && !isLoadingMore.value) loadMore();
+	loadMore().catch(() => {});
 }
 
 // Open the review's detail page.
@@ -129,25 +163,30 @@ function openReview(review: WorkspaceReview) {
 </script>
 
 <template>
+  <HeaderSocket>
+    <HeaderTabs
+      v-model="scope"
+      :label="t('reviews.title')"
+      :tabs="[
+        { value: 'all', label: t('reviews.scope.all') },
+        { value: 'mine', label: t('reviews.scope.mine'), count: awaitingMe || undefined },
+      ]"
+    />
+  </HeaderSocket>
   <!-- Bare full-width table, filling the remaining height. -->
   <div class="relative min-h-0 flex-1">
     <VirtualTable
       :rows="rows"
       :loading="isLoading || (waitingOnAccount && !accountFailed)"
-      :active-filter-count="Number(statusFilter !== 'all') + Number(assignee !== 'all')"
-      @reset-filters="statusFilter = 'all'; assignee = 'all'"
+      :active-filter-count="Number(statusFilter !== 'all') + Number(otherAssignee)"
+      @reset-filters="resetFilters"
       :columns="columns"
-      :empty="accountFailed
-        ? {
-          icon: CircleAlert,
-          title: t('reviews.errors.accountFailed'),
-          description: getErrorMessage(accountError, t('common.errors.tryAgain')),
-        }
-        : {
-          icon: ClipboardCheck,
-          title: t('reviews.empty.title'),
-          description: t('reviews.empty.hint'),
-        }"
+      :empty="{
+        icon: ClipboardCheck,
+        title: scope === 'mine' ? t('reviews.empty.mine') : t('reviews.empty.title'),
+      }"
+      :error="loadError"
+      @retry="retry"
       @load-more="handleLoadMore"
       @row-dblclick="openReview"
     >
@@ -163,9 +202,9 @@ function openReview(review: WorkspaceReview) {
         <FilterSeparator />
         <ReviewAssigneeFilter v-model="assignee" />
       </template>
-      <template v-if="accountFailed" #empty-action>
-        <Button variant="outline" size="sm" @click="refreshAccount()">
-          {{ t("error.actions.retry") }}
+      <template v-if="scope === 'all'" #empty-action>
+        <Button as-child size="sm">
+          <NuxtLink :to="wLink('/documents')">{{ t("reviews.empty.action") }}</NuxtLink>
         </Button>
       </template>
       <!-- Document + review purpose, opening the document in the studio. -->
