@@ -2822,7 +2822,12 @@
 		"unread": "Unread",
 		"emptyTitle": "No notifications",
 		"emptyDescription": "Reviews assigned to you, mentions, and finished detections show up here.",
-		"markAllRead": "Mark all as read"
+		"markAllRead": "Mark all as read",
+		"loadFailed": "Couldn't load your notifications",
+		"retry": "Try again",
+		"markReadFailed": "Couldn't mark the notification as read",
+		"loadMoreFailed": "Couldn't load older notifications",
+		"markAllReadFailed": "Couldn't mark the notifications as read"
 	},
 	"error": {
 		"notFound": {

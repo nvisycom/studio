@@ -170,9 +170,9 @@ export function useNotifications() {
 		mutation: () => requireClient().notifications.markAllRead(),
 	});
 
-	/** Load the list without marking anything read (the inbox). */
+	/** Fetch the list afresh without marking anything read (the inbox). */
 	function load() {
-		return listQuery.refresh();
+		return listQuery.refetch();
 	}
 
 	/** Mark one notification read; the count stream updates the badge. */

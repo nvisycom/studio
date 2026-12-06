@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { CheckCheck, Inbox, Loader2 } from "@lucide/vue";
+import { CheckCheck, CircleAlert, Inbox, Loader2 } from "@lucide/vue";
+import { useElementSize } from "@vueuse/core";
+import { toast } from "vue-sonner";
 import { HeaderSocket } from "#console/components/layout/header";
 import { Button } from "#console/components/ui/button";
 import { EmptyState, SectionHeader } from "#console/components/shared";
@@ -20,6 +22,7 @@ definePageMeta({ pageCategory: "inbox.title" });
 const {
 	notifications,
 	isLoading,
+	error,
 	load,
 	hasMore,
 	loadMore,
@@ -30,23 +33,26 @@ const {
 	isMarkingAllRead,
 } = useNotifications();
 
-// Read here since the list was loaded, so a row loses its dot at once.
+// Read here since the list was loaded, so a row loses its dot at once. A
+// failed mark puts the dot back, so opening the row again retries it.
 const readHere = ref(new Set<string>());
 function onOpen(id: string, unread: boolean) {
 	if (!unread) return;
 	readHere.value = new Set(readHere.value).add(id);
-	markRead(id).catch(() => {});
+	markRead(id).catch(() => {
+		const next = new Set(readHere.value);
+		next.delete(id);
+		readHere.value = next;
+		toast.error(t("inbox.markReadFailed"));
+	});
 }
 async function readAll() {
-	await markAllRead();
-	readHere.value = new Set(notifications.value.map((n) => n.id));
-}
-
-// Older notifications load as the list nears its end.
-function onScroll(event: Event) {
-	const el = event.target as HTMLElement;
-	const nearEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 240;
-	if (nearEnd && hasMore.value && !isLoadingMore.value) loadMore();
+	try {
+		await markAllRead();
+		readHere.value = new Set(notifications.value.map((n) => n.id));
+	} catch {
+		toast.error(t("inbox.markAllReadFailed"));
+	}
 }
 onMounted(load);
 
@@ -111,6 +117,47 @@ const days = computed(() => {
 	return [...groups].map(([label, rows]) => ({ label, rows }));
 });
 
+// Older notifications load as the list nears its end, and while it doesn't
+// fill the view (a page can decode to few rows, or none). A failed page stops
+// that until the reader retries.
+const scroller = ref<HTMLElement | null>(null);
+const scrollTop = ref(0);
+const { height: viewHeight } = useElementSize(scroller);
+const advanceError = ref<unknown>(null);
+function nearEnd(): boolean {
+	const el = scroller.value;
+	if (!el) return true;
+	return el.scrollHeight - el.scrollTop - el.clientHeight < 240;
+}
+watchEffect(
+	() => {
+		void scrollTop.value;
+		void viewHeight.value;
+		void days.value;
+		if (
+			notifications.value.length > 0 &&
+			hasMore.value &&
+			!isLoadingMore.value &&
+			!advanceError.value &&
+			nearEnd()
+		)
+			loadMore().catch((err) => {
+				advanceError.value = err;
+			});
+	},
+	{ flush: "post" },
+);
+
+// Why there's nothing to show: the first page failed, or the pages after it.
+const loadError = computed(() => {
+	if (!notifications.value.length) return error.value;
+	return days.value.length ? null : advanceError.value;
+});
+function retry() {
+	if (advanceError.value) advanceError.value = null;
+	else load();
+}
+
 const NuxtLink = resolveComponent("NuxtLink");
 </script>
 
@@ -137,14 +184,31 @@ const NuxtLink = resolveComponent("NuxtLink");
     </div>
 
     <EmptyState
-      v-else-if="!days.length"
+      v-else-if="loadError"
+      class="flex-1"
+      :icon="CircleAlert"
+      :title="t('inbox.loadFailed')"
+      :description="getErrorMessage(loadError, t('common.errors.tryAgain'))"
+    >
+      <Button variant="outline" size="sm" class="mt-4" @click="retry">
+        {{ t("inbox.retry") }}
+      </Button>
+    </EmptyState>
+
+    <EmptyState
+      v-else-if="!days.length && !hasMore"
       class="flex-1"
       :icon="Inbox"
       :title="t('inbox.emptyTitle')"
       :description="t('inbox.emptyDescription')"
     />
 
-    <div v-else class="min-h-0 flex-1 overflow-y-auto" @scroll="onScroll">
+    <div
+      v-else
+      ref="scroller"
+      class="min-h-0 flex-1 overflow-y-auto"
+      @scroll="scrollTop = scroller?.scrollTop ?? 0"
+    >
       <section v-for="day in days" :key="day.label" :aria-label="day.label">
         <SectionHeader
           :title="day.label"
@@ -182,6 +246,15 @@ const NuxtLink = resolveComponent("NuxtLink");
       </section>
       <div v-if="isLoadingMore" class="flex justify-center py-4 text-muted-foreground">
         <Loader2 :size="16" class="animate-spin" />
+      </div>
+      <div
+        v-else-if="advanceError"
+        class="flex items-center justify-center gap-3 py-4 text-xs text-muted-foreground"
+      >
+        {{ t("inbox.loadMoreFailed") }}
+        <Button variant="outline" size="sm" @click="retry">
+          {{ t("inbox.retry") }}
+        </Button>
       </div>
     </div>
   </div>

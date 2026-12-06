@@ -2822,7 +2822,12 @@
 		"unread": "Ungelesen",
 		"emptyTitle": "Keine Benachrichtigungen",
 		"emptyDescription": "Dir zugewiesene Prüfungen, Erwähnungen und abgeschlossene Erkennungen erscheinen hier.",
-		"markAllRead": "Alle als gelesen markieren"
+		"markAllRead": "Alle als gelesen markieren",
+		"loadFailed": "Benachrichtigungen konnten nicht geladen werden",
+		"retry": "Erneut versuchen",
+		"markReadFailed": "Die Benachrichtigung konnte nicht als gelesen markiert werden",
+		"loadMoreFailed": "Ältere Benachrichtigungen konnten nicht geladen werden",
+		"markAllReadFailed": "Die Benachrichtigungen konnten nicht als gelesen markiert werden"
 	},
 	"error": {
 		"notFound": {

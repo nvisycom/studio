@@ -19,14 +19,15 @@ export function useCursorPagination<T>(
 	source: Ref<Page<T> | undefined>,
 	loadPage: (after: string) => Promise<Page<T>>,
 ) {
-	// Pages fetched beyond the first, and the cursor of the latest one.
+	// Items fetched beyond the first page, and the cursor after the latest of
+	// those pages: `null` until one loads, `undefined` once the list ends.
 	const extraPages = ref<T[]>([]) as Ref<T[]>;
-	const extraCursor = ref<string | undefined>(undefined);
+	const extraCursor = ref<string | null | undefined>(null);
 
 	// Reset the accumulator whenever the base page changes (filter/refetch).
 	watch(source, () => {
 		extraPages.value = [];
-		extraCursor.value = undefined;
+		extraCursor.value = null;
 	});
 
 	const items = computed<T[]>(() => [
@@ -34,10 +35,10 @@ export function useCursorPagination<T>(
 		...extraPages.value,
 	]);
 
-	// The active cursor is the extra pages' cursor once loading has started,
-	// otherwise the base page's.
+	// The active cursor is the extra pages' once one has loaded (even an empty
+	// one), otherwise the base page's.
 	const cursor = computed(() =>
-		extraPages.value.length ? extraCursor.value : source.value?.nextCursor,
+		extraCursor.value === null ? source.value?.nextCursor : extraCursor.value,
 	);
 	const hasMore = computed(() => !!cursor.value);
 	const isLoadingMore = ref(false);
