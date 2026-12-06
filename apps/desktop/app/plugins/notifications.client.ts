@@ -5,12 +5,13 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
  * count as a tray badge, and each newly-arrived notification as a native OS
  * notification.
  *
- * Everything is driven off the shared notification stream (`useNotifications`),
- * so every notification type — detections, redactions, connection syncs, member
- * events — is delivered natively for free, and the per-event channel selection
- * in Settings governs what reaches the inbox (and thus here). The native firing
- * honors the device toggle (enforced Rust-side in `notify`). On the web nothing
- * runs.
+ * Everything is driven off the account's notification stream
+ * (`useNotifications`), across all its workspaces, so every notification type —
+ * detections, redactions, connection syncs, member events — is delivered
+ * natively, including one from a workspace other than the open one (the inbox
+ * lists only the current workspace's). The per-event channel selection in
+ * Settings governs what the stream carries. The native firing honors the device
+ * toggle (enforced Rust-side in `notify`). On the web nothing runs.
  */
 export default defineNuxtPlugin((nuxtApp) => {
 	if (!isTauri()) return;
