@@ -43,14 +43,22 @@ export function useWorkspaceNotifications(options: { list?: boolean } = {}) {
 		staleTime: 0,
 	});
 
-	// Marking read changes the account's count, so the stream refreshes this one.
+	// Marking read changes the account's count, so the stream refreshes that.
+	// The list is only marked stale: the open inbox shows what it marked read
+	// itself, and opening it again fetches the read state instead of showing
+	// its cached copy.
+	const queryCache = useQueryCache();
+	const staleList = () =>
+		queryCache.invalidateQueries({ key: ["notifications", "list"] }, false);
 	const markAllReadMutation = useMutation({
 		mutation: () => requireClient().notifications.markAllRead(scope.value),
+		onSuccess: staleList,
 	});
 
 	/** Mark one notification read. */
-	function markRead(notificationId: string) {
-		return requireClient().notifications.markRead(notificationId);
+	async function markRead(notificationId: string) {
+		await requireClient().notifications.markRead(notificationId);
+		await staleList();
 	}
 
 	return {
