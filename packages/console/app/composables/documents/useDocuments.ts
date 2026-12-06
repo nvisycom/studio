@@ -6,57 +6,32 @@ export interface UseDocumentsOptions {
 }
 
 /**
- * A paged list of the workspace's documents, loading more on request. The
- * operations on documents (upload, edit, delete, download) are
+ * The first page of the workspace's documents under `query`, for a short list
+ * or a picker. The documents page pages its groups through
+ * {@link useDocumentGroups}; the operations on documents are
  * {@link useDocumentOperations}.
  */
 export function useDocuments(options: UseDocumentsOptions = {}) {
-	const { requireRepository, currentWorkspaceId } = useWorkspaceContext();
-
 	const pageSize = options.pageSize ?? 50;
-	const queryParams = computed<ListWorkspaceDocuments>(() => ({
-		...toValue(options.query ?? {}),
-	}));
 
-	// Documents go through the repository seam, so the same list serves the
-	// server (web, signed-in desktop) and the local folder (desktop, offline).
 	const documentsQuery = repositoryQuery(
 		"documents",
 		({ repository, workspaceId }) =>
 			repository.documents.listDocuments(workspaceId, {
-				...queryParams.value,
+				...toValue(options.query),
 				limit: pageSize,
 			}),
 		{
-			key: () => [
-				"documents",
-				currentWorkspaceId.value,
+			extraKey: () => [
+				"first",
 				pageSize,
-				JSON.stringify(queryParams.value),
+				JSON.stringify(toValue(options.query) ?? {}),
 			],
 		},
 	);
 
-	const {
-		items: documents,
-		hasMore,
-		loadMore,
-		isLoadingMore,
-	} = useCursorPagination(documentsQuery.data, (after) => {
-		const { repository, workspaceId } = requireRepository();
-		return repository.documents.listDocuments(workspaceId, {
-			...queryParams.value,
-			after,
-			limit: pageSize,
-		});
-	});
-
 	return {
-		documents,
+		documents: computed(() => documentsQuery.data.value?.items ?? []),
 		isLoading: documentsQuery.isLoading,
-		error: documentsQuery.error,
-		loadMore,
-		hasMore,
-		isLoadingMore,
 	};
 }

@@ -1,4 +1,5 @@
 import type {
+	CountWorkspaceDocumentStages,
 	DocumentStage,
 	ListWorkspaceDocuments,
 	WorkspaceDocumentSummary,
@@ -22,7 +23,7 @@ export type DocumentGroup =
 type StageGroup = Exclude<DocumentGroup, "other">;
 
 /** The stages each group lists, in the list's order. */
-const GROUP_STAGES: Record<StageGroup, DocumentStage[]> = {
+export const GROUP_STAGES: Record<StageGroup, DocumentStage[]> = {
 	review: ["in_review"],
 	redact: ["detected"],
 	new: ["uploaded", "detecting"],
@@ -34,13 +35,17 @@ const GROUP_STAGES: Record<StageGroup, DocumentStage[]> = {
 export interface DocumentGroupView {
 	key: DocumentGroup;
 	rows: WorkspaceDocumentSummary[];
-	total: number;
-	/** How many are still to load: the total less what the group has loaded,
-	 * counting rows that show in another group. */
-	remaining: number;
+	/** How many the group holds, or `null` while that isn't known. Never fewer
+	 * than the rows it shows. */
+	total: number | null;
+	/** How many are still to load, or `null` when the count can't say: it is
+	 * missing, or older than the rows already loaded. */
+	remaining: number | null;
 	hasMore: boolean;
-	loadMore: () => void;
+	loadMore: () => Promise<void>;
 	isLoadingMore: boolean;
+	/** Why the last "show more" failed, until it's tried again. */
+	loadMoreError: Error | null;
 	/** Why the group couldn't load, when nothing of it loaded. */
 	error: Error | null;
 	retry: () => void;
@@ -48,89 +53,86 @@ export interface DocumentGroupView {
 
 /**
  * One group of the documents list: the documents under `params`, paged on its
- * own. `null` fetches nothing.
+ * own. `null` fetches nothing. Keyed by the group too, so groups that fetch
+ * nothing never share a cache entry.
  */
 export function useDocumentGroup(
+	group: DocumentGroup,
 	params: MaybeRefOrGetter<ListWorkspaceDocuments | null>,
 ) {
-	const { requireRepository, enabled, currentWorkspaceId } =
-		useWorkspaceContext();
-
-	function list(after?: string) {
-		const { repository, workspaceId } = requireRepository();
-		return repository.documents.listDocuments(workspaceId, {
-			...toValue(params),
-			limit: GROUP_PAGE_SIZE,
-			...(after && { after }),
-		});
-	}
-
-	const query = useQuery({
-		key: () => [
-			"documents",
-			currentWorkspaceId.value,
-			"group",
-			JSON.stringify(toValue(params)),
-		],
-		query: () => list(),
-		enabled: () => enabled() && toValue(params) !== null,
-	});
-
-	const { items, hasMore, loadMore, isLoadingMore } =
-		useCursorPagination<WorkspaceDocumentSummary>(query.data, list);
+	const query = repositoryCursorQuery(
+		"documents",
+		({ repository, workspaceId }, after) =>
+			repository.documents.listDocuments(workspaceId, {
+				...toValue(params),
+				limit: GROUP_PAGE_SIZE,
+				...(after && { after }),
+			}),
+		{
+			extraKey: () => ["group", group, JSON.stringify(toValue(params))],
+			enabled: () => toValue(params) !== null,
+		},
+	);
 
 	return {
-		documents: items,
-		hasMore,
-		loadMore,
-		isLoadingMore,
+		documents: query.items,
+		hasMore: query.hasMore,
+		// A failure shows on the group, as `loadMoreError`.
+		loadMore: () => query.loadMore().catch(() => {}),
+		isLoadingMore: query.isLoadingMore,
+		loadMoreError: query.loadMoreError,
 		/** Whether the group applies and its first page hasn't loaded. */
 		isPending: computed(
 			() => toValue(params) !== null && query.isPending.value,
 		),
-		/** Why the group couldn't load, when nothing of it loaded. */
-		error: computed(() => (query.data.value ? null : query.error.value)),
+		error: query.error,
 		retry: () => query.refetch(),
 	};
 }
 
 /**
  * The documents list, grouped by where each stands: one paged query per stage
- * group, the tab (the query's `stage`) narrowing which fetch. A local folder's
- * documents have no stages, so they're one `other` group. `groups` are the ones
- * to draw (those with documents, or that failed to load); `documents` is every
- * document loaded across them.
+ * group under the shared `filters`, with `stages` (the tab's, `null` for all)
+ * narrowing which groups fetch. A local folder's documents have no stages, so
+ * they're one `other` group. `groups` are the ones to draw (those with
+ * documents, or that failed to load); `documents` is every document loaded
+ * across them.
  */
 export function useDocumentGroups(
-	query: MaybeRefOrGetter<ListWorkspaceDocuments>,
+	filters: MaybeRefOrGetter<CountWorkspaceDocumentStages>,
+	stages: MaybeRefOrGetter<DocumentStage[] | null>,
 ) {
 	const { currentWorkspaceIsLocal } = useWorkspaces();
 
-	// The filters every group shares, and the stages the tab allows.
-	const filters = computed<ListWorkspaceDocuments>(() => {
-		const { stage: _tab, ...rest } = toValue(query);
-		return rest;
-	});
 	function paramsFor(group: StageGroup): ListWorkspaceDocuments | null {
 		if (currentWorkspaceIsLocal.value) return null;
-		const tab = toValue(query).stage;
+		const tab = toValue(stages);
 		const stage = GROUP_STAGES[group].filter((s) => !tab || tab.includes(s));
-		return stage.length ? { ...filters.value, stage } : null;
+		return stage.length ? { ...toValue(filters), stage } : null;
 	}
 
 	// Each group's size, from one count of every stage (shared with the tabs).
+	// The count and a group's rows are separate reads, so either can be the
+	// older. Without a count, a group fully loaded counts itself.
 	const { countOf } = useDocumentStageCounts(filters);
+	function countFor(key: DocumentGroup): number | null {
+		const group = all[key];
+		const stage = key === "other" ? undefined : paramsFor(key)?.stage;
+		const counted = stage ? countOf(stage) : null;
+		if (counted !== null) return counted;
+		return group.hasMore.value ? null : group.documents.value.length;
+	}
 
 	// One query per group, fixed in number (composables can't be called in a
 	// loop over reactive data); a group that doesn't apply fetches nothing.
 	const all = {
-		review: useDocumentGroup(() => paramsFor("review")),
-		redact: useDocumentGroup(() => paramsFor("redact")),
-		new: useDocumentGroup(() => paramsFor("new")),
-		failed: useDocumentGroup(() => paramsFor("failed")),
-		done: useDocumentGroup(() => paramsFor("done")),
-		other: useDocumentGroup(() =>
-			currentWorkspaceIsLocal.value ? filters.value : null,
+		review: useDocumentGroup("review", () => paramsFor("review")),
+		redact: useDocumentGroup("redact", () => paramsFor("redact")),
+		new: useDocumentGroup("new", () => paramsFor("new")),
+		failed: useDocumentGroup("failed", () => paramsFor("failed")),
+		done: useDocumentGroup("done", () => paramsFor("done")),
+		other: useDocumentGroup("other", () =>
+			currentWorkspaceIsLocal.value ? toValue(filters) : null,
 		),
 	} satisfies Record<DocumentGroup, ReturnType<typeof useDocumentGroup>>;
 	const keys = Object.keys(all) as DocumentGroup[];
@@ -153,18 +155,21 @@ export function useDocumentGroups(
 		keys
 			.map((key) => {
 				const group = all[key];
-				const stage = key === "other" ? undefined : paramsFor(key)?.stage;
-				const total = (stage && countOf(stage)) ?? group.documents.value.length;
+				const rows = group.documents.value.filter(
+					(row) => home.value.get(row.id)?.key === key,
+				);
+				const count = countFor(key);
+				const left =
+					count === null ? null : count - group.documents.value.length;
 				return {
 					key,
-					rows: group.documents.value.filter(
-						(row) => home.value.get(row.id)?.key === key,
-					),
-					total,
-					remaining: Math.max(0, total - group.documents.value.length),
+					rows,
+					total: count === null ? null : Math.max(count, rows.length),
+					remaining: left !== null && left > 0 ? left : null,
 					hasMore: group.hasMore.value,
 					loadMore: group.loadMore,
 					isLoadingMore: group.isLoadingMore.value,
+					loadMoreError: group.loadMoreError.value,
 					error: group.error.value,
 					retry: group.retry,
 				};

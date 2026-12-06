@@ -11,8 +11,6 @@ import type { MaybeRefOrGetter } from "vue";
  *   matched value can be sliced from raw-source byte spans, including parts
  *   outside the visible body (e.g. hyperlink targets in `word/_rels/...`). DOCX
  *   has no flat text, so `documentText` stays null for it.
- * - `bytes()` — the raw document bytes, which the on-device engine needs offline
- *   (the server path, holding the stored document, ignores them).
  *
  * Each async read guards against a stale response: the file can change while a
  * fetch is in flight, so a result applies only while its URL is still active.
@@ -63,11 +61,5 @@ export function useStudioContent(
 		{ immediate: true },
 	);
 
-	async function bytes(): Promise<Uint8Array> {
-		const url = toValue(contentUrl);
-		if (!url) throw new Error("The document is not loaded yet.");
-		return new Uint8Array(await (await fetch(url)).arrayBuffer());
-	}
-
-	return { documentText, docxParts, bytes };
+	return { documentText, docxParts };
 }

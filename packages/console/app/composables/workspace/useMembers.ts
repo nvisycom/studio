@@ -7,8 +7,6 @@ import type {
  * Composable for workspace member operations
  */
 export function useMembers(query?: MaybeRef<ListWorkspaceMembers>) {
-	const { currentWorkspaceId } = useWorkspaceContext();
-
 	const membersQuery = workspaceQuery(
 		"members",
 		async ({ client, workspaceId }) => {
@@ -19,11 +17,7 @@ export function useMembers(query?: MaybeRef<ListWorkspaceMembers>) {
 			return result.items;
 		},
 		{
-			key: () => [
-				"members",
-				currentWorkspaceId.value,
-				JSON.stringify(toValue(query) ?? null),
-			],
+			extraKey: () => [JSON.stringify(toValue(query) ?? null)],
 			staleTime: 0,
 		},
 	);

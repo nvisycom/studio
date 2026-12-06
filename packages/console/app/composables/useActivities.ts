@@ -18,13 +18,13 @@ export interface ActivityFilters {
  * the analytics logs page.
  *
  * `filters` (reactive) narrows the log server-side by type and/or date range;
- * changing it refetches from the first page (pagination resets automatically).
+ * changing it starts again from the first page.
  */
 export function useActivities(options?: {
 	pageSize?: number;
 	filters?: MaybeRefOrGetter<ActivityFilters>;
 }) {
-	const { requireContext, currentWorkspaceId } = useWorkspaceContext();
+	const { requireContext } = useWorkspaceContext();
 	const { saveBlob } = useFileDownload();
 	const pageSize = options?.pageSize ?? 20;
 
@@ -43,30 +43,17 @@ export function useActivities(options?: {
 		};
 	}
 
-	// A stable key segment for the filters, so a change refetches the base query.
-	const filterKey = () => {
-		const f = filters();
-		return `${(f.type ?? []).join(",")}|${f.from ?? ""}|${f.to ?? ""}`;
-	};
-
-	const activitiesQuery = workspaceQuery(
+	const activitiesQuery = workspaceCursorQuery(
 		"activities",
-		({ client, workspaceId }) =>
-			client.activities.listActivities(workspaceId, buildQuery()),
+		({ client, workspaceId }, after) =>
+			client.activities.listActivities(workspaceId, buildQuery(after)),
 		{
-			key: () => ["activities", currentWorkspaceId.value, filterKey()],
+			extraKey: () => {
+				const f = filters();
+				return [pageSize, (f.type ?? []).join(","), f.from ?? "", f.to ?? ""];
+			},
 		},
 	);
-
-	const {
-		items: activities,
-		hasMore,
-		loadMore,
-		isLoadingMore,
-	} = useCursorPagination(activitiesQuery.data, (after) => {
-		const { client, workspaceId } = requireContext();
-		return client.activities.listActivities(workspaceId, buildQuery(after));
-	});
 
 	/**
 	 * Download the activity log as CSV or JSON, saved under `fileName`. The
@@ -94,13 +81,13 @@ export function useActivities(options?: {
 	}
 
 	return {
-		activities,
+		activities: activitiesQuery.items,
 		isLoading: activitiesQuery.isLoading,
 		error: activitiesQuery.error,
 		refresh: activitiesQuery.refresh,
-		hasMore,
-		loadMore,
-		isLoadingMore,
+		hasMore: activitiesQuery.hasMore,
+		loadMore: activitiesQuery.loadMore,
+		isLoadingMore: activitiesQuery.isLoadingMore,
 		exportActivities,
 	};
 }

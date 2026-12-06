@@ -5,18 +5,31 @@
  * (an API override) is taken to serve the console beside its API; otherwise
  * it's the configured hosted web app, else this page's own origin (the web app
  * itself). Never the desktop app's `tauri://` origin, which no one can open.
+ * Only the server's answer says which of these applies.
  */
 export function useConsoleOrigin() {
 	const { override } = useApiBaseUrl();
-	const { consoleUrl } = useAuthCapabilities();
+	const { consoleUrl, isPending, settled } = useAuthCapabilities();
 	const webAppUrl = useRuntimeConfig().public.webAppUrl as string;
 
-	return computed(
-		() =>
+	function pick(): string {
+		return (
 			originOf(consoleUrl.value) ??
 			originOf(override.value) ??
-			(webAppUrl || window.location.origin).replace(/\/+$/, ""),
-	);
+			originOf(webAppUrl) ??
+			window.location.origin
+		);
+	}
+
+	return {
+		/** The origin, or `null` until the server has answered. */
+		origin: computed(() => (isPending.value ? null : pick())),
+		/** The origin, once the server has answered. */
+		resolve: async (): Promise<string> => {
+			await settled();
+			return pick();
+		},
+	};
 }
 
 /** A URL's origin, or `null` when there's none or it doesn't parse. */

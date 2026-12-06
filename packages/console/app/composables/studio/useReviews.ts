@@ -64,37 +64,21 @@ export function useReviews(
 		(CursorPagination & WorkspaceReviewsQuery) | undefined | null
 	>,
 ) {
-	const { requireContext, currentWorkspaceId, enabled } = useWorkspaceContext();
-
-	const reviewsQuery = workspaceQuery(
+	const list = workspaceCursorQuery(
 		"reviews",
-		({ client, workspaceId }) =>
-			client.reviews.listReviews(workspaceId, toValue(query) ?? undefined),
+		({ client, workspaceId }, after) =>
+			client.reviews.listReviews(workspaceId, { ...toValue(query), after }),
 		{
-			enabled: () => enabled() && toValue(query) !== null,
+			enabled: () => toValue(query) !== null,
 			// A `null` query keys apart from the unfiltered one, so it never
 			// shows that list's cached pages.
-			key: () => [
-				"reviews",
-				currentWorkspaceId.value,
+			extraKey: () => [
 				toValue(query) === null ? null : JSON.stringify(toValue(query) ?? {}),
 			],
 			staleTime: 0,
 		},
 	);
-
-	// Accumulate further pages beyond the first (the base query owns page one).
-	const { items, hasMore, loadMore, isLoadingMore } = useCursorPagination(
-		reviewsQuery.data,
-		(after) => {
-			const { client, workspaceId } = requireContext();
-			return client.reviews.listReviews(workspaceId, {
-				...toValue(query),
-				after,
-			});
-		},
-	);
-	const reviews = computed<WorkspaceReview[]>(() => items.value);
+	const reviews = computed<WorkspaceReview[]>(() => list.items.value);
 
 	// Open a review on a document (optionally with a purpose/audience label).
 	const createReviewMutation = workspaceMutation(
@@ -182,13 +166,14 @@ export function useReviews(
 	return {
 		// The review queue (filtered by `query`).
 		reviews,
-		total: computed(() => reviewsQuery.data.value?.total ?? null),
-		hasMore,
-		loadMore,
-		isLoadingMore,
-		isLoading: reviewsQuery.isLoading,
-		error: reviewsQuery.error,
-		refresh: reviewsQuery.refresh,
+		total: computed(() => list.firstPage.value?.total ?? null),
+		hasMore: list.hasMore,
+		loadMore: list.loadMore,
+		isLoadingMore: list.isLoadingMore,
+		loadMoreError: list.loadMoreError,
+		isLoading: list.isLoading,
+		error: list.error,
+		refresh: list.refresh,
 
 		// Open a review on a document.
 		createReview: createReviewMutation.mutate,
@@ -238,18 +223,12 @@ export function useReviews(
  * and status. A document can carry more than one review.
  */
 export function useDocumentReviews(documentId: MaybeRef<string>) {
-	const { currentWorkspaceId } = useWorkspaceContext();
-
 	const q = workspaceQuery<WorkspaceReview[]>(
 		"document-reviews",
 		({ client, workspaceId }) =>
 			client.reviews.listForDocument(workspaceId, toValue(documentId)),
 		{
-			key: () => [
-				"document-reviews",
-				currentWorkspaceId.value,
-				toValue(documentId),
-			],
+			extraKey: () => [toValue(documentId)],
 			// No document selected yet — don't query with an empty id.
 			enabled: () => !!toValue(documentId),
 			staleTime: 0,

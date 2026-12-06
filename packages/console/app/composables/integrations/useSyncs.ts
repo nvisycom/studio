@@ -6,30 +6,17 @@ import type { SyncStatus } from "@nvisy/sdk/datatypes";
  * pagination across every connection in the workspace.
  */
 export function useSyncs(options?: { status?: Ref<SyncStatus | undefined> }) {
-	const { requireContext, currentWorkspaceId } = useWorkspaceContext();
 	const status = options?.status ?? ref<SyncStatus | undefined>(undefined);
 
-	const syncsQuery = workspaceQuery(
+	const syncsQuery = workspaceCursorQuery(
 		"syncs",
-		({ client, workspaceId }) =>
-			client.syncs.listWorkspaceSyncs(workspaceId, { status: status.value }),
-		{
-			key: () => ["syncs", currentWorkspaceId.value, status.value ?? "all"],
-		},
+		({ client, workspaceId }, after) =>
+			client.syncs.listWorkspaceSyncs(workspaceId, {
+				status: status.value,
+				...(after && { after }),
+			}),
+		{ extraKey: () => [status.value ?? "all"] },
 	);
-
-	const {
-		items: syncs,
-		hasMore,
-		loadMore,
-		isLoadingMore,
-	} = useCursorPagination(syncsQuery.data, (after) => {
-		const { client, workspaceId } = requireContext();
-		return client.syncs.listWorkspaceSyncs(workspaceId, {
-			status: status.value,
-			after,
-		});
-	});
 
 	const cancelSyncMutation = workspaceMutation(
 		(
@@ -40,14 +27,14 @@ export function useSyncs(options?: { status?: Ref<SyncStatus | undefined> }) {
 	);
 
 	return {
-		syncs,
+		syncs: syncsQuery.items,
 		isLoading: syncsQuery.isLoading,
 		error: syncsQuery.error,
 		refresh: syncsQuery.refresh,
 		status,
-		hasMore,
-		loadMore,
-		isLoadingMore,
+		hasMore: syncsQuery.hasMore,
+		loadMore: syncsQuery.loadMore,
+		isLoadingMore: syncsQuery.isLoadingMore,
 
 		cancelSync: cancelSyncMutation.mutate,
 		cancelSyncAsync: cancelSyncMutation.mutateAsync,

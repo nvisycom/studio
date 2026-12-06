@@ -1,7 +1,7 @@
 /**
  * Guard a page that only works for a SERVER workspace (reviews, team, webhooks,
- * integrations, analytics, account pages — anything whose data is server-backed
- * with no local equivalent).
+ * integrations, analytics, inbox — anything whose data is server-backed with no
+ * local equivalent).
  *
  * These pages are hidden from the nav for a local folder-workspace, but their
  * routes are still reachable directly (a bookmark, the command menu, a stale

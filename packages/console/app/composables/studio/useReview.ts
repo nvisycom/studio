@@ -13,15 +13,13 @@ import type {
  * the rename.
  */
 export function useReview(reviewId: MaybeRef<string>) {
-	const { currentWorkspaceId } = useWorkspaceContext();
-
 	// The review record (assignees, status, documentId, displayName).
 	const reviewQuery = workspaceQuery<WorkspaceReview>(
 		"review",
 		({ client, workspaceId }) =>
 			client.reviews.getReview(workspaceId, toValue(reviewId)),
 		{
-			key: () => ["review", currentWorkspaceId.value, toValue(reviewId)],
+			extraKey: () => [toValue(reviewId)],
 			// No review selected yet — don't query with an empty id.
 			enabled: () => !!toValue(reviewId),
 			staleTime: 0,
@@ -42,11 +40,7 @@ export function useReview(reviewId: MaybeRef<string>) {
 			return page.items;
 		},
 		{
-			key: () => [
-				"review-timeline",
-				currentWorkspaceId.value,
-				toValue(reviewId),
-			],
+			extraKey: () => [toValue(reviewId)],
 			enabled: () => !!toValue(reviewId),
 			staleTime: 0,
 		},
