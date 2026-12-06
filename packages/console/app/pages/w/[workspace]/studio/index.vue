@@ -38,13 +38,7 @@ import {
 
 const { t } = useI18n();
 
-useHead({ title: "Studio" });
-
-definePageMeta({
-	pageCategory: "header.category.studio",
-	// The header's own breadcrumb names the studio and the open document.
-	hideCategory: true,
-});
+useHead({ title: () => t("header.category.studio") });
 
 // Use studio files store for persistent open files
 const { activeFile, restoreSession } = useStudioDocuments();
@@ -77,7 +71,7 @@ const activeEntityId = ref<string | null>(null);
 // the same way the table renders them.
 const withHeaders = ref(true);
 
-// High-visibility highlights (persisted) — the audit toolbar toggles it; the
+// High-visibility highlights (persisted): the header toggles them and the
 // document preview reads the same ref.
 const { bold: highlightBold } = useStudioHighlight();
 
@@ -91,17 +85,9 @@ const { reviews: documentReviews } = useDocumentReviews(
 const { wLink } = useWorkspaceLink();
 
 // Comments live in review threads: the header's comments button opens this
-// document's open review, newest first, or the Review tab to start one.
-const OPEN_REVIEW_STATUSES = new Set([
-	"draft",
-	"in_review",
-	"changes_requested",
-	"partially_approved",
-]);
+// document's newest review not yet approved, or the Review tab to start one.
 const openReview = computed(() =>
-	documentReviews.value.find((review) =>
-		OPEN_REVIEW_STATUSES.has(review.reviewStatus),
-	),
+	documentReviews.value.find((review) => review.reviewStatus !== "approved"),
 );
 function openComments() {
 	if (openReview.value) navigateTo(wLink(`/reviews/${openReview.value.id}`));
@@ -109,13 +95,8 @@ function openComments() {
 }
 
 // The active file's content, derived from its preview blob in the shapes the
-// audit panel needs: flat text (text files), DOCX part bytes (docx), and the raw
-// bytes the offline engine needs.
-const {
-	documentText,
-	docxParts,
-	bytes: documentBytes,
-} = useStudioContent(
+// audit panel needs: flat text (text files) and DOCX part bytes (docx).
+const { documentText, docxParts } = useStudioContent(
 	() => activeFile.value?.contentUrl,
 	() => detectionSource.value,
 );
@@ -128,15 +109,14 @@ const detection = useStudioDetection(
 	() => documentText.value,
 	() => docxParts.value,
 	() => activeFile.value?.displayName ?? null,
-	documentBytes,
 );
 
-// The inspector's two tabs: configuring a new detection, and the existing audit
-// (pick + view a detection). On a file change, land on Audit when the file has
-// detections to show, else on Detection so the user can run one — decided once
-// when the FIRST file's detections resolve (the list loads async after open).
-// After that the user owns the choice: switching files keeps the current panel
-// tab rather than yanking back to Audit.
+// The inspector's three tabs: configuring a new detection, the audit of the
+// detection shown, and the document's review. On a file change, land on Audit
+// when the file has detections to show, else on Detection so the user can run
+// one — decided once when the FIRST file's detections resolve (the list loads
+// async after open). After that the user owns the choice: switching files keeps
+// the current tab.
 const panelTab = ref<"new" | "audit" | "review">("new");
 let tabDecided = false;
 watch(
@@ -155,14 +135,6 @@ function runNewDetection() {
 	detection.run();
 }
 
-// Audio transcript state for the audio view. Resolved once a detection completes
-// for an audio file, by fetching its enrichment intermediates:
-//   - hidden      — no completed detection yet (the panel isn't shown).
-//   - unavailable — no intermediates (endpoint 404s, or body is null): the
-//     transcript was never generated or has been removed.
-//   - empty       — a transcript exists but has no speech segments.
-//   - ready       — the transcript, with segments.
-// The panel explains each empty case rather than silently disappearing.
 // Audio transcript + image OCR: optional enrichment overlays resolved from a
 // completed detection's intermediates, each shown by its matching preview view.
 const audioTranscriptState = useAudioTranscript({
@@ -183,7 +155,6 @@ const redaction = useStudioRedaction({
 	detectionId: detection.detectionId,
 	detectionFileName: detection.detectionFileName,
 	audit: detection.audit,
-	documentBytes,
 	entities: detection.entities,
 	count: detection.count,
 });
@@ -282,7 +253,6 @@ function toggleInspector() {
 const auditProps = computed(() => ({
 	fileId: activeFile.value?.fileId || null,
 	phase: detection.phase.value,
-	entities: detection.entities.value,
 	categorizedGroups: detection.categorizedGroups.value,
 	count: detection.count.value,
 	errorMessage: detection.errorMessage.value,
@@ -300,7 +270,6 @@ const auditProps = computed(() => ({
 
 <template>
   <div class="absolute inset-0 overflow-hidden bg-background flex">
-    <!-- Open-file tabs live in the app header via the socket. -->
     <!-- Header: Studio › the open document (a menu of every open one), the
          detection shown, then highlights and asking for a review. -->
     <HeaderSocket>
@@ -350,8 +319,7 @@ const auditProps = computed(() => ({
       auto-save-id="studio-inspector"
       class="h-full"
     >
-      <!-- Main area: the file preview. The sidebar (right) is one persistent
-           panel throughout, so the chat and its size are never rebuilt. -->
+      <!-- Main area: the file preview. -->
       <ResizablePanel :min-size="30" class="min-w-0">
         <div class="relative h-full bg-muted/70 dark:bg-muted/30">
           <DocumentPreview
@@ -402,9 +370,8 @@ const auditProps = computed(() => ({
 
       <ResizableHandle with-handle />
 
-      <!-- Inspector: the detection controls above the audit review. Collapses to
-           nothing when the toolbar toggle hides it. (The assistant chat is the
-           global right rail now, not a tab here.) -->
+      <!-- Inspector: the detection, audit and review tabs. Collapses to nothing
+           when the preview's floating control hides it. -->
       <ResizablePanel
         ref="inspectorPanel"
         :default-size="28"
@@ -416,8 +383,8 @@ const auditProps = computed(() => ({
         @collapse="inspectorCollapsed = true"
         @expand="inspectorCollapsed = false"
       >
-        <!-- Two tabs: the existing audit (pick which detection to view + its
-             entities) and configuring a new detection. -->
+        <!-- Three tabs: configuring a new detection, the audit of the one
+             shown, and the document's review. -->
         <Tabs
           v-model="panelTab"
           class="flex h-full min-w-0 flex-col overflow-hidden gap-0"
