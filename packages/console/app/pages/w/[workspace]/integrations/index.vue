@@ -28,14 +28,13 @@ import { ConfirmDialog } from "#console/components/shared";
 import { HeaderSocket, SectionTabs } from "#console/components/layout/header";
 
 const { t } = useI18n();
+useHead({ title: () => t("header.tabs.connections.connections") });
 
 // Server-only: hidden from the nav for a local workspace; redirect out if its
 // route is reached directly (bookmark / command menu) while local.
 useServerOnlyPage();
 const sectionTabs = useSectionTabs();
 const { wLink } = useWorkspaceLink();
-
-useHead({ title: "Connections" });
 
 definePageMeta({
 	pageCategory: "header.category.integrations",
@@ -72,13 +71,6 @@ const {
 const route = useRoute();
 const router = useRouter();
 
-const PROVIDER_LABELS: Record<string, string> = {
-	google_drive: "Google Drive",
-	dropbox: "Dropbox",
-	one_drive: "OneDrive",
-	box: "Box",
-};
-
 // Route query values are `string | null` (or arrays thereof); normalize to the
 // first non-null string.
 function firstParam(
@@ -91,21 +83,22 @@ function firstParam(
 onMounted(() => {
 	const connected = firstParam(route.query.connected);
 	const connectError = firstParam(route.query.connect_error);
-	if (!connected && !connectError) return;
+	if (!connected && !connectError && !route.query.runs) return;
 
 	if (connected) {
-		const name = PROVIDER_LABELS[connected] ?? connected;
+		const name = providerLabel(connected);
 		toast.success(t("connections.oauth.connected", { name }));
 		refresh();
 	} else if (connectError) {
 		toast.error(t("connections.oauth.failed"));
 	}
 
-	// Drop the return params without adding a history entry, so a refresh or
-	// back-navigation doesn't replay the toast.
+	// Drop the return params and the runs deep link without adding a history
+	// entry, so a refresh or back-navigation doesn't replay them.
 	const query = { ...route.query };
 	delete query.connected;
 	delete query.connect_error;
+	delete query.runs;
 	router.replace({ query });
 });
 
@@ -114,7 +107,7 @@ const isConfigureConnectionDialogOpen = ref(false);
 const isDisconnectConnectionDialogOpen = ref(false);
 // The connection sync runs, shown in a wide dialog from the "View runs" button.
 // Also opened by a `?runs=1` deep link (sync notifications land here).
-const runsOpen = ref(useRoute().query.runs === "1");
+const runsOpen = ref(route.query.runs === "1");
 const selectedConnection = ref<WorkspaceConnection | null>(null);
 
 function findConnectionById(
@@ -148,9 +141,9 @@ async function handleUpdateConnection(updates: UpdateWorkspaceConnection) {
 		});
 		isConfigureConnectionDialogOpen.value = false;
 		toast.success(t("connections.toast.connectionUpdated"));
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("connections.toast.connectionUpdateFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -160,9 +153,9 @@ async function handleDisconnectConnection(connectionId: string) {
 		await deleteConnectionAsync(connectionId);
 		isDisconnectConnectionDialogOpen.value = false;
 		toast.success(t("connections.toast.connectionDisconnected"));
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("connections.toast.connectionDisconnectFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -171,9 +164,9 @@ async function handleSyncConnection(connectionId: string) {
 	try {
 		await startSyncAsync(connectionId);
 		toast.success(t("connections.toast.syncStarted"));
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("connections.toast.syncFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -199,9 +192,9 @@ async function handleImportFromConnection(connection: WorkspaceConnection) {
 			markImportStarted();
 			navigateTo(wLink("/documents"));
 		}
-	} catch (error) {
+	} catch (err) {
 		const description =
-			error instanceof ImportError ? t(error.messageKey) : undefined;
+			err instanceof ImportError ? t(err.messageKey) : undefined;
 		toast.error(t("connections.toast.importFailed"), { description });
 	}
 }
@@ -217,9 +210,9 @@ async function handleToggleActive(connection: WorkspaceConnection) {
 				? t("connections.toast.connectionDisabled")
 				: t("connections.toast.connectionEnabled"),
 		);
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("connections.toast.connectionUpdateFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -234,9 +227,9 @@ async function handleTestConnection(connectionId: string) {
 				description: result.error,
 			});
 		}
-	} catch (error) {
+	} catch (err) {
 		toast.error(t("connections.toast.testFailed"), {
-			description: error instanceof Error ? error.message : undefined,
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -245,139 +238,123 @@ async function handleTestConnection(connectionId: string) {
 <template>
   <!-- Edge to edge in the content panel; the table fills and scrolls. -->
   <div class="flex min-h-0 flex-1 flex-col">
-    <div class="flex min-h-0 w-full flex-1 flex-col">
-      <!-- Section tabs in the app-header socket. -->
-      <HeaderSocket>
-        <SectionTabs :tabs="sectionTabs.integrations.value" />
-      </HeaderSocket>
+    <!-- Section tabs in the app-header socket. -->
+    <HeaderSocket>
+      <SectionTabs :tabs="sectionTabs.integrations.value" />
+    </HeaderSocket>
 
-      <!-- Error: surface the failure with a retry, not an empty state. -->
-      <div
-        v-if="error"
-        class="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-center"
+    <!-- Bare full-width table, filling the remaining height. Its toolbar row
+         carries the count and the page actions, next to View. -->
+    <div class="relative min-h-0 flex-1">
+      <ConnectionsTable
+        :connections="connections ?? []"
+        :loading="isLoading"
+        :empty="{
+          icon: Plug,
+          title: t('connections.sections.connectedServices.noIntegrationsTitle'),
+        }"
+        :error="error"
+        @retry="refresh()"
+        @configure="openConfigureConnectionDialog"
+        @disconnect="openDisconnectConnectionDialog"
+        @sync="handleSyncConnection"
+        @test="handleTestConnection"
+        @export="handleExportToConnection"
+        @import="handleImportFromConnection"
+        @toggle-active="handleToggleActive"
       >
-        <p class="text-sm text-destructive">
-          {{ error.message || t("connections.errors.loadFailed") }}
-        </p>
-        <Button variant="outline" size="sm" @click="refresh()">
-          {{ t("common.errors.tryAgain") }}
-        </Button>
-      </div>
-
-      <!-- Bare full-width table, filling the remaining height. Its toolbar row
-           carries the count and the page actions, next to View. -->
-      <div v-else class="relative min-h-0 flex-1">
-        <ConnectionsTable
-          :connections="connections ?? []"
-          :loading="isLoading"
-          :empty="{
-            icon: Plug,
-            title: t('connections.sections.connectedServices.noIntegrationsTitle'),
-            description: t(
-              'connections.sections.connectedServices.noIntegrationsDescription',
-            ),
-          }"
-          @configure="openConfigureConnectionDialog"
-          @disconnect="openDisconnectConnectionDialog"
-          @sync="handleSyncConnection"
-          @test="handleTestConnection"
-          @export="handleExportToConnection"
-          @import="handleImportFromConnection"
-          @toggle-active="handleToggleActive"
-        >
-          <template #empty-action>
-            <Button as-child size="sm" variant="outline">
-              <NuxtLink :to="wLink('/integrations/explore')">
-                {{ t("connections.actions.explore") }}
-              </NuxtLink>
-            </Button>
-          </template>
-          <template #toolbar-actions>
-            <Button
-              variant="outline"
-              size="sm"
-              class="font-normal"
-              @click="runsOpen = true"
-            >
-              <History :size="16" />
-              {{ t("connections.actions.viewRuns") }}
-            </Button>
-            <Button as-child size="sm">
-              <NuxtLink
-                :to="wLink('/integrations/explore')"
-                class="flex items-center gap-2"
-              >
-                <Compass :size="16" />
-                {{ t("connections.actions.explore") }}
-              </NuxtLink>
-            </Button>
-          </template>
-        </ConnectionsTable>
-      </div>
-
-      <!-- Dialogs -->
-      <ConfigureConnectionDialog
-        v-model:open="isConfigureConnectionDialogOpen"
-        :connection="selectedConnection"
-        :is-loading="isUpdating"
-        @update="handleUpdateConnection"
-      />
-
-      <ConfirmDialog
-        v-model:open="isDisconnectConnectionDialogOpen"
-        :title="
-          t('connections.dialogs.disconnect.title', {
-            name: selectedConnection?.displayName,
-          })
-        "
-        :description="t('connections.dialogs.disconnect.description')"
-        :confirm-label="t('connections.dialogs.disconnect.confirm')"
-        :cancel-label="t('connections.dialogs.disconnect.cancel')"
-        :is-loading="isDeleting"
-        @confirm="
-          selectedConnection && handleDisconnectConnection(selectedConnection.id)
-        "
-      >
-        <template v-if="selectedConnection" #details>
-          <div class="flex items-center gap-3">
-            <div
-              class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/40"
-            >
-              <img
-                v-if="providerIcon(selectedConnection.provider)"
-                :src="providerIcon(selectedConnection.provider)!"
-                :alt="selectedConnection.provider"
-                class="size-5 object-contain"
-              />
-              <HardDrive v-else :size="18" class="text-muted-foreground" />
-            </div>
-            <div class="min-w-0">
-              <p class="truncate text-sm font-medium text-foreground">
-                {{ selectedConnection.displayName }}
-              </p>
-              <p class="truncate text-xs text-muted-foreground">
-                {{ providerLabel(selectedConnection.provider) }}
-              </p>
-            </div>
-          </div>
+        <template #empty-action>
+          <Button as-child size="sm">
+            <NuxtLink :to="wLink('/integrations/explore')">
+              {{ t("connections.actions.explore") }}
+            </NuxtLink>
+          </Button>
         </template>
-      </ConfirmDialog>
-
-      <!-- Sync runs: a wide dialog so the run table isn't cramped. Mounted only
-           while open so its data query runs on demand. -->
-      <Dialog v-model:open="runsOpen">
-        <DialogContent
-          class="flex h-[80vh] max-w-4xl flex-col gap-4 sm:max-w-4xl"
-        >
-          <DialogHeader>
-            <DialogTitle>{{ t("connections.runs.title") }}</DialogTitle>
-            <DialogDescription>
-              {{ t("connections.runs.description") }}
-            </DialogDescription>
-          </DialogHeader>
-          <ConnectionRunsPanel v-if="runsOpen" />
-        </DialogContent>
-      </Dialog>
+        <template #toolbar-actions>
+          <Button
+            variant="outline"
+            size="sm"
+            class="font-normal"
+            @click="runsOpen = true"
+          >
+            <History :size="16" />
+            {{ t("connections.actions.viewRuns") }}
+          </Button>
+          <Button as-child size="sm">
+            <NuxtLink
+              :to="wLink('/integrations/explore')"
+              class="flex items-center gap-2"
+            >
+              <Compass :size="16" />
+              {{ t("connections.actions.explore") }}
+            </NuxtLink>
+          </Button>
+        </template>
+      </ConnectionsTable>
     </div>
+
+    <!-- Dialogs -->
+    <ConfigureConnectionDialog
+      v-model:open="isConfigureConnectionDialogOpen"
+      :connection="selectedConnection"
+      :is-loading="isUpdating"
+      @update="handleUpdateConnection"
+    />
+
+    <ConfirmDialog
+      v-model:open="isDisconnectConnectionDialogOpen"
+      :title="
+        t('connections.dialogs.disconnect.title', {
+          name: selectedConnection?.displayName,
+        })
+      "
+      :description="t('connections.dialogs.disconnect.description')"
+      :confirm-label="t('connections.dialogs.disconnect.confirm')"
+      :cancel-label="t('connections.dialogs.disconnect.cancel')"
+      :is-loading="isDeleting"
+      @confirm="
+        selectedConnection && handleDisconnectConnection(selectedConnection.id)
+      "
+    >
+      <template v-if="selectedConnection" #details>
+        <div class="flex items-center gap-3">
+          <div
+            class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/40"
+          >
+            <img
+              v-if="providerIcon(selectedConnection.provider)"
+              :src="providerIcon(selectedConnection.provider)!"
+              :alt="selectedConnection.provider"
+              class="size-5 object-contain"
+            />
+            <HardDrive v-else :size="18" class="text-muted-foreground" />
+          </div>
+          <div class="min-w-0">
+            <p class="truncate text-sm font-medium text-foreground">
+              {{ selectedConnection.displayName }}
+            </p>
+            <p class="truncate text-xs text-muted-foreground">
+              {{ providerLabel(selectedConnection.provider) }}
+            </p>
+          </div>
+        </div>
+      </template>
+    </ConfirmDialog>
+
+    <!-- Sync runs: a wide dialog so the run table isn't cramped. Mounted only
+         while open so its data query runs on demand. -->
+    <Dialog v-model:open="runsOpen">
+      <DialogContent
+        class="flex h-[80vh] max-w-4xl flex-col gap-4 sm:max-w-4xl"
+      >
+        <DialogHeader>
+          <DialogTitle>{{ t("connections.runs.title") }}</DialogTitle>
+          <DialogDescription>
+            {{ t("connections.runs.description") }}
+          </DialogDescription>
+        </DialogHeader>
+        <ConnectionRunsPanel v-if="runsOpen" />
+      </DialogContent>
+    </Dialog>
   </div>
 </template>

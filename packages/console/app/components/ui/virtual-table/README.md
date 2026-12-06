@@ -1,94 +1,73 @@
 # VirtualTable
 
-Shared Vue/TanStack table for cursor-paginated data. Rows, queries, permissions,
-and mutations belong to the caller. The component owns the reusable interaction
-and presentation controls.
+Shared Vue/TanStack table for cursor-paginated data. Rows, queries, filters,
+permissions, and mutations belong to the caller. The component owns the
+interaction and presentation: virtualized rows, selection, row actions, column
+visibility and widths, row density, and the toolbar around them.
 
-The default View menu controls column visibility and comfortable/compact row
-density. Headers support pointer and keyboard resizing. At least one data column
-stays visible; selection and action columns stay available. `showToolbar` and
-`showFooter` can disable the built-in chrome in embedded tables.
+## Layout
 
-## Columns and controlled state
+`variant` places the table:
 
-Columns retain the existing `key`, `header`, `width`, `align`, and `cell` API.
-Additional column options are `sortable`, `hideable`, `resizable`, `minWidth`, and
-`maxWidth`. Width bounds are pixels. Set `hideable: false` for a primary column.
+- `page` (default) runs edge to edge in the content panel. Its toolbar is
+  teleported into the app header (beside the page's category and tabs), and
+  filters always fold behind one Filter button there.
+- `inset` boxes a table nested in a page (a dialog, a panel). Its toolbar is a
+  row of its own above the table; filters sit inline when the table is at least
+  768px wide and fold behind the Filter button below that.
 
-The optional models are:
+The footer counts the loaded rows (never a server total) and offers to clear
+the selection.
 
-- `v-model:hidden-columns`: hidden column keys.
-- `v-model:column-widths`: pixel widths keyed by column key.
-- `v-model:density`: `comfortable` or `compact`.
-- `v-model:sort`: `{ key, direction: 'asc' | 'desc' }` or `null`.
-- `v-model:filters`: selected filter values keyed by field key.
-- `v-model:active-row-id`: the open row-details id or `null`.
+## Columns
 
-Sort controls cycle ascending, descending, then unsorted. They emit state;
-**the caller must apply sorting to its query**. The component never sorts just
-the loaded page of a server-paginated dataset. Likewise, filter controls emit
-values for the caller to translate into its API query. Persisting models in the
-URL or storing per-table view preferences is the caller's choice.
+Columns take `key`, `header`, `width`, `align`, and a typed `cell` renderer
+(`text`, `primary`, `badge`, `avatar`, `status`, or `custom`, which renders the
+`#cell-<key>` slot). `hideable`, `resizable`, `minWidth`, and `maxWidth` tune a
+column; width bounds are pixels. Set `hideable: false` for a primary column.
 
-```vue
-<VirtualTable
-  v-model:filters="filters"
-  v-model:sort="sort"
-  :rows="rows"
-  :columns="columns"
-  :filter-fields="[
-    {
-      key: 'status',
-      label: 'Status',
-      allLabel: 'All statuses',
-      options: [
-        { value: 'draft', label: 'Draft' },
-        { value: 'approved', label: 'Approved' },
-      ],
-    },
-  ]"
-  :has-more="hasMore"
-  :loading-more="isLoadingMore"
-  @load-more="loadMore"
-/>
-```
+The Display menu toggles columns and switches comfortable/compact density;
+`v-model:hidden-columns`, `v-model:column-widths`, and `v-model:density` expose
+that state when the caller wants to keep it. At least one data column stays
+visible. Headers resize by pointer or keyboard (Left/Right, Home or a
+double-click to reset).
 
-Filter options can provide a description, icon, avatar, and count. Counts must
-come from a full-query aggregate; the component does not invent facet totals
-from loaded rows. A field can supply `defaultValue` (otherwise `all`), search and
-empty-state labels, and loading state. Clearing a field removes its model key.
+## Toolbar slots
 
-Use `#toolbar-search` for a bounded search input (`TableSearch` is provided),
-`#toolbar-filters` for query/filter/sort controls, and `#toolbar-actions` for
-export or other controls beside View. These slots share one toolbar row.
-Filters collapse into a popover when the table container is narrower than 768px.
-`#toolbar` remains available for miscellaneous inline content. Page actions such
-as Invite or Create belong above the table.
+- `#toolbar-search`: a bounded search input (`TableSearch`).
+- `#toolbar-filters`: the table's filters, built from `FilterOptions` (one
+  value), `FilterChoices` (several, searchable), `FilterSeparator`, or a
+  control that reads `useInFilterMenu()` to draw itself as a row of the Filter
+  menu. Set `activeFilterCount` for the Filter button's count and handle
+  `reset-filters` to clear them.
+- `#display-options`: extra entries at the top of the Display menu, such as
+  ordering.
+- `#toolbar-actions`: actions beside Display, such as Invite or Export.
 
-For caller-owned filters, set `activeFilterCount` and handle `reset-filters`.
-Use `loading` to keep toolbar inputs mounted while refreshing table data, and
-`#footer="{ loaded, selected }"` for a custom footer.
+`#empty-action` adds a call to action under the `empty` state, such as creating
+the first item. With a filter set, an empty table says nothing matches and
+offers "Reset filters" itself; pass `error` and handle `retry`, and a failed
+load shows in place of the rows with a retry.
 
-## Row details and keyboard use
+## Selection, actions, and keyboard
 
-Provide `#row-details="{ row, close }"` to enable the shared detail sheet.
-`detailsTitle` optionally derives its title from the row. The sheet opens on a
-row double-click or Enter, and its previous/next controls move through loaded
-rows. Alt+Up and Alt+Down work inside the sheet; Escape closes it. The existing
-`row-dblclick` event still fires.
+`selection` (a `useSelection`) adds the leading checkbox column; `isSelectable`
+guards rows. `rowActions` adds the trailing menu and the right-click menu;
+`bulkAction` replaces it when the right-clicked row is part of a multi-row
+selection.
 
-Arrow keys, Home, and End move row focus across virtualized rows. Space toggles
-selection when the focused row is selectable. Nested controls retain their own
-keyboard interactions. Resize handles support Left/Right, Home to reset, and
-double-click to reset. The selected-row count offers a clear-selection action.
+Arrow keys, Home, and End move focus across the virtualized rows. Space toggles
+the focused row's selection; Enter or a double-click emits `row-dblclick`. A
+click emits `row-click` (and toggles selection when there is one). Nested
+controls keep their own keys.
 
-## Scrolling and pagination
+## Scrolling and paging
 
-The viewport owns scrolling and sticky headers. `maxHeight` caps embedded tables;
-otherwise the component fills its bounded flex parent. The virtualizer measures
-rendered rows, including multiline custom cells, and retains stable row ids.
+The viewport owns scrolling and the sticky header. `maxHeight` caps a table in a
+growing layout; otherwise it fills its bounded flex parent. Rows are measured
+as they render, so multiline custom cells size correctly; `rowHeight` overrides
+the density estimate.
 
-Pass `hasMore` and `loadingMore` to gate paging and show its loading indicator.
-Omitting `hasMore` retains the existing `load-more` event behavior for legacy
-callers. Footer counts describe loaded rows, rather than claiming a server total.
-An explicit `rowHeight` overrides the density estimate.
+Near the end of the scroll the table emits `load-more`; the caller loads its
+next page when it has one and isn't already loading. `loading` shows a spinner
+in place of the rows while keeping the toolbar mounted.

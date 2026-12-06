@@ -17,12 +17,15 @@ defineProps<{
 	providers: WorkspaceProvider[];
 	empty?: VirtualTableEmpty;
 	loading?: boolean;
+	/** Why the providers couldn't load. */
+	error?: unknown;
 }>();
 
 const emit = defineEmits<{
 	(e: "configure", providerId: string): void;
 	(e: "delete", providerId: string): void;
 	(e: "test", providerId: string): void;
+	(e: "retry"): void;
 	(e: "toggleActive", provider: WorkspaceProvider): void;
 }>();
 
@@ -94,6 +97,8 @@ function rowActions(provider: WorkspaceProvider): RowAction[] {
     :row-actions="rowActions"
     :menu-label="t('providers.table.actions.menu')"
     :empty="empty"
+    :error="error"
+    @retry="emit('retry')"
   >
     <!-- Name + provider logo -->
     <template #cell-name="{ row }">
@@ -130,7 +135,6 @@ function rowActions(provider: WorkspaceProvider): RowAction[] {
       </div>
     </template>
     <template v-if="$slots['empty-action']" #empty-action><slot name="empty-action" /></template>
-    <template v-if="$slots.toolbar" #toolbar><slot name="toolbar" /></template>
     <template v-if="$slots['toolbar-search']" #toolbar-search><slot name="toolbar-search" /></template>
     <template v-if="$slots['toolbar-filters']" #toolbar-filters><slot name="toolbar-filters" /></template>
     <template v-if="$slots['toolbar-actions']" #toolbar-actions><slot name="toolbar-actions" /></template>

@@ -14,12 +14,7 @@ import {
 	VolumeX,
 	X,
 } from "@lucide/vue";
-import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "#console/components/ui/empty";
+import { EmptyState } from "#console/components/shared";
 // Type-only imports: give the instances real types without pulling wavesurfer into
 // the bundle — the runtime load stays the dynamic `import()` in `build()`.
 import type WaveSurfer from "wavesurfer.js";
@@ -728,32 +723,22 @@ onBeforeUnmount(teardown);
       </ul>
 
       <!-- Empty states, centered: unavailable (404) vs. present-but-no-speech. -->
-      <div v-else class="flex min-h-0 flex-1 items-center justify-center p-6">
-        <Empty>
-          <EmptyHeader>
-            <MicOff
-              v-if="transcriptState.kind === 'empty'"
-              :size="32"
-              class="mx-auto mb-3 text-muted-foreground"
-            />
-            <FileText v-else :size="32" class="mx-auto mb-3 text-muted-foreground" />
-            <EmptyTitle>
-              {{
-                transcriptState.kind === "empty"
-                  ? t("studio.preview.transcriptEmptyTitle")
-                  : t("studio.preview.transcriptUnavailableTitle")
-              }}
-            </EmptyTitle>
-            <EmptyDescription>
-              {{
-                transcriptState.kind === "empty"
-                  ? t("studio.preview.transcriptEmptyDescription")
-                  : t("studio.preview.transcriptUnavailableDescription")
-              }}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      </div>
+      <EmptyState
+        v-else
+        compact
+        class="min-h-0 flex-1"
+        :icon="transcriptState.kind === 'empty' ? MicOff : FileText"
+        :title="
+          transcriptState.kind === 'empty'
+            ? t('studio.preview.transcriptEmptyTitle')
+            : t('studio.preview.transcriptUnavailableTitle')
+        "
+        :description="
+          transcriptState.kind === 'empty'
+            ? t('studio.preview.transcriptEmptyDescription')
+            : t('studio.preview.transcriptUnavailableDescription')
+        "
+      />
     </div>
 
     <!-- Floating selection toolbar: pinned above the selection region, so the

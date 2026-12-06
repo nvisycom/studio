@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AccountApiToken, TokenExpiration } from "@nvisy/sdk/datatypes";
-import { Key, Loader2 } from "@lucide/vue";
+import { AlertTriangle, Key, Loader2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
 
 import {
@@ -8,7 +8,11 @@ import {
 	TokenCreatedModal,
 	TokensTable,
 } from "#console/components/pages/tokens";
-import { ConfirmDialog } from "#console/components/shared";
+import {
+	ConfirmDialog,
+	EmptyState,
+	LoadingState,
+} from "#console/components/shared";
 import { Button } from "#console/components/ui/button";
 import {
 	SettingsRow,
@@ -22,12 +26,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#console/components/ui/select";
-import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "#console/components/ui/empty";
 import { Input } from "#console/components/ui/input";
 
 definePageMeta({
@@ -38,20 +36,13 @@ const { t } = useI18n();
 
 useHead({ title: () => t("tokens.title") });
 
-// API tokens are server/account-backed. In local-first mode (desktop, no
-// account) the entry point is hidden, but the route is still reachable directly,
-// so redirect out. Reactive and immediate — inert on web.
-const { isDesktop } = usePlatform();
-const { isAuthenticated } = useAuth();
-watchEffect(() => {
-	if (isDesktop.value && !isAuthenticated.value) navigateTo("/");
-});
+useAccountPage();
 
-// Use the API tokens composable
 const {
 	tokens,
 	isPending,
 	error,
+	refresh,
 	createTokenAsync,
 	isCreating,
 	updateTokenAsync,
@@ -121,7 +112,7 @@ async function createToken() {
 		tokenExpiration.value = "in90Days";
 	} catch (err) {
 		toast.error(t("tokens.errors.createFailed"), {
-			description: getErrorMessage(err, t("tokens.errors.createFailed")),
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -147,7 +138,7 @@ async function deleteToken() {
 		toast.success(t("tokens.messages.tokenRevoked"));
 	} catch (err) {
 		toast.error(t("tokens.errors.revokeFailed"), {
-			description: getErrorMessage(err, t("tokens.errors.revokeFailed")),
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -202,7 +193,7 @@ async function renameToken(newName: string) {
 		toast.success(t("tokens.messages.tokenRenamed"));
 	} catch (err) {
 		toast.error(t("tokens.errors.renameFailed"), {
-			description: getErrorMessage(err, t("tokens.errors.renameFailed")),
+			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
 	}
 }
@@ -215,7 +206,6 @@ async function renameToken(newName: string) {
     wide
   >
     <div>
-
       <div class="flex flex-col gap-9">
         <!-- Create a token: its name and when it expires. -->
         <SettingsSection
@@ -279,12 +269,19 @@ async function renameToken(newName: string) {
               )
             }}
           </p>
-          <div v-if="isPending" class="flex items-center justify-center py-12">
-            <Loader2 :size="20" class="animate-spin text-muted-foreground" />
-          </div>
-          <p v-else-if="error" class="py-6 text-sm text-destructive">
-            {{ t("tokens.errors.loadFailed") }}
-          </p>
+          <LoadingState v-if="isPending" compact />
+          <EmptyState
+            v-else-if="error"
+            compact
+            class="rounded-lg border border-dashed border-border/60"
+            :icon="AlertTriangle"
+            :title="t('common.errors.loadFailed')"
+            :description="getErrorMessage(error, t('common.errors.tryAgain'))"
+          >
+            <Button variant="outline" size="sm" @click="refresh()">
+              {{ t("error.actions.retry") }}
+            </Button>
+          </EmptyState>
           <TokensTable
             v-else-if="tokens && tokens.length > 0"
             :tokens="tokens"
@@ -294,15 +291,13 @@ async function renameToken(newName: string) {
             @delete-selected="openDeleteMultipleDialog"
             @rename-token="openRenameDialog"
           />
-          <Empty v-else class="rounded-lg border border-dashed border-border/60">
-            <EmptyHeader>
-              <Key :size="28" class="mx-auto mb-3 text-muted-foreground" />
-              <EmptyTitle>{{ t("tokens.empty.title") }}</EmptyTitle>
-              <EmptyDescription>
-                {{ t("tokens.empty.description") }}
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <EmptyState
+            v-else
+            compact
+            class="rounded-lg border border-dashed border-border/60"
+            :icon="Key"
+            :title="t('tokens.empty.title')"
+          />
           <p class="mt-2 text-xs text-muted-foreground">
             {{ t("tokens.list.footer") }}
           </p>

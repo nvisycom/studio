@@ -28,6 +28,8 @@ defineProps<{
 	connections: WorkspaceConnection[];
 	empty?: VirtualTableEmpty;
 	loading?: boolean;
+	/** Why the connections couldn't load. */
+	error?: unknown;
 }>();
 
 const emit = defineEmits<{
@@ -37,6 +39,7 @@ const emit = defineEmits<{
 	(e: "test", connectionId: string): void;
 	(e: "export", connectionId: string): void;
 	(e: "import", connection: WorkspaceConnection): void;
+	(e: "retry"): void;
 	(e: "toggleActive", connection: WorkspaceConnection): void;
 }>();
 
@@ -159,6 +162,8 @@ function rowActions(connection: WorkspaceConnection): RowAction[] {
     :row-actions="rowActions"
     :menu-label="t('connections.table.actions.menu')"
     :empty="empty"
+    :error="error"
+    @retry="emit('retry')"
   >
     <!-- Name + provider logo -->
     <template #cell-name="{ row }">
@@ -195,7 +200,6 @@ function rowActions(connection: WorkspaceConnection): RowAction[] {
       </div>
     </template>
     <template v-if="$slots['empty-action']" #empty-action><slot name="empty-action" /></template>
-    <template v-if="$slots.toolbar" #toolbar><slot name="toolbar" /></template>
     <template v-if="$slots['toolbar-search']" #toolbar-search><slot name="toolbar-search" /></template>
     <template v-if="$slots['toolbar-filters']" #toolbar-filters><slot name="toolbar-filters" /></template>
     <template v-if="$slots['toolbar-actions']" #toolbar-actions><slot name="toolbar-actions" /></template>
