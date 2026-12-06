@@ -1,7 +1,7 @@
 import type {
-	AccountRef,
 	CreateWorkspacePolicy,
 	CursorPagination,
+	Policy,
 	PromoteWorkspacePolicy,
 	UpdateWorkspacePolicy,
 	WorkspacePoliciesQuery,
@@ -10,7 +10,9 @@ import type {
 	WorkspacePolicySummaryPage,
 } from "@nvisy/sdk/datatypes";
 import type { Repository } from "#console/repositories/types";
+import { workspaceHandle } from "./folder";
 import {
+	LOCAL_AUTHOR,
 	parseBody,
 	type StoreRecord,
 	storeDelete,
@@ -25,9 +27,6 @@ import {
  * `WorkspacePolicy` JSON; the list derives summaries from it. Policies created
  * here carry a local author marker, since there is no account offline.
  */
-
-/** The author stamped on locally-created entities: no real account exists. */
-const LOCAL_AUTHOR: AccountRef = { id: "local", username: "local" };
 
 /** The summary view the list surfaces, derived from a stored full policy. */
 function toSummary(policy: WorkspacePolicy): WorkspacePolicySummary {
@@ -106,7 +105,7 @@ export function createPoliciesRepository(): Repository["policies"] {
 			const policy: WorkspacePolicy = {
 				id,
 				workspaceId,
-				workspaceHandle: workspaceId,
+				workspaceHandle: await workspaceHandle(workspaceId),
 				displayName: draft.displayName ?? draft.definition.name,
 				description: draft.description,
 				// The engine's `Policy` carries an id the draft doesn't; mint it to
@@ -160,4 +159,19 @@ export function createPoliciesRepository(): Repository["policies"] {
 			);
 		},
 	};
+}
+
+/**
+ * The policy definitions the engine runs for `ids`, from the workspace's
+ * policies through whichever repository serves them.
+ */
+export async function policyDefinitions(
+	repository: Repository,
+	workspaceId: string,
+	ids: string[],
+): Promise<Policy[]> {
+	const policies = await Promise.all(
+		ids.map((id) => repository.policies.getPolicy(workspaceId, id)),
+	);
+	return policies.map((policy) => policy.definition);
 }

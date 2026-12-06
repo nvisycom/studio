@@ -40,6 +40,31 @@ export async function ensureBound(workspaceId: string): Promise<void> {
 	});
 }
 
+/**
+ * The workspace's URL handle (not its display name), for the records that name
+ * it; the id when the workspace record is gone.
+ */
+export async function workspaceHandle(workspaceId: string): Promise<string> {
+	const record = await storeGet("workspaces", workspaceId);
+	return record
+		? (parseBody<Partial<Workspace>>(record).handle ?? workspaceId)
+		: workspaceId;
+}
+
+/** A file in the workspace's bound folder, read whole. */
+export async function readFile(
+	workspaceId: string,
+	path: string,
+): Promise<Uint8Array<ArrayBuffer>> {
+	// A raw response; number[] on the WebKitGTK fallback, which `Uint8Array`
+	// accepts too.
+	const raw = await invoke<ArrayBuffer | number[]>("documents_read", {
+		workspaceId,
+		path,
+	});
+	return new Uint8Array(raw);
+}
+
 /** A document's position: the owning workspace and its path within that
  *  workspace's bound folder. */
 export interface DocumentLocation {

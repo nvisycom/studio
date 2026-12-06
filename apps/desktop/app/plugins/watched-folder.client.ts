@@ -1,34 +1,38 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { until } from "@vueuse/core";
 import { NvisyApiError } from "@nvisy/sdk";
 import type { Nvisy } from "@nvisy/sdk";
 import type { WatchedFolder } from "#console/composables/documents/useWatchedFolder";
+import { createDocumentsRepository } from "~/repositories/documents";
+import { storeGet } from "~/repositories/store";
 import { sha256Hex } from "~/utils/hash";
 
 /**
  * Auto-upload files from the watched folder.
  *
- * The Rust watcher (see `watch.rs`) reads each new/backlog file and emits it as
- * a `folder-file` event carrying its bytes and the workspace it's bound to. Here
- * we upload it to that workspace via the SDK client (the upload needs the authed
- * client + a specific workspace, which live in the web layer). Runs even with
- * the window hidden to the tray.
+ * The Rust watcher (see `watch.rs`) reads each new or backlog file and emits it
+ * as a `folder-file` event carrying its bytes and the workspace it's bound to.
+ * Here it is uploaded to that workspace: a local workspace's go into its folder
+ * through the local documents repository, which skips content the folder
+ * already holds; a server workspace's go through the SDK client, once signed
+ * in. Runs even with the window hidden to the tray.
  *
- * The backlog can be hundreds of files and is re-emitted on every scan/restart,
- * so a naive "upload each as it arrives" would flood the server (it did — it
- * exhausted the connection pool). Three things keep it gentle:
- *   - content dedup against the server: each file is hashed (SHA-256) and we ask
- *     whether the workspace already holds that content (`listFiles({ hash })`)
- *     before sending any bytes. The server is the single source of truth, so
- *     this survives restarts and works across devices with no local bookkeeping,
- *     and we never spend upload bandwidth on a file the server already has;
- *   - batching: genuinely-new files upload `UPLOAD_BATCH` at a time in one call
- *     (with a short `BATCH_GAP` pause between batches), turning a 200-file
- *     backlog into a couple dozen paced requests instead of 200;
- *   - backoff: a batch that fails with a retryable error (5xx/408/429 — the
- *     server is busy) waits and retries rather than charging ahead; a batch that
- *     fails for a client reason (4xx) is dropped, since retrying won't help.
+ * The backlog can be hundreds of files and is emitted again on every launch, so
+ * uploading each as it arrives would flood the server. Three things keep it
+ * gentle:
+ *   - content dedup against the server: each file is hashed (SHA-256) and the
+ *     workspace is asked whether it already holds that content
+ *     (`listDocuments({ hash })`) before any bytes are sent. The server is the
+ *     single source of truth, so this survives restarts and works across
+ *     devices with no local bookkeeping;
+ *   - batching: new files upload `UPLOAD_BATCH` at a time in one call (with a
+ *     short `BATCH_GAP` pause between batches), turning a 200-file backlog into
+ *     a couple dozen paced requests;
+ *   - backoff: a batch that fails with a retryable error (5xx/408/429, the
+ *     server is busy) waits and retries; a batch that fails for a client reason
+ *     (4xx) is dropped, since retrying won't help.
  */
 interface FolderFile {
 	name: string;
@@ -61,9 +65,17 @@ const isRetryable = (error: unknown) =>
 	error instanceof NvisyApiError && error.isRetryable();
 
 export default defineNuxtPlugin((nuxtApp) => {
-	if (!isTauri()) return;
+	// The main window alone owns the watched folder: the spotlight window renders
+	// the same app, and a second listener would upload every file twice.
+	if (!isTauri() || getCurrentWindow().label !== "main") return;
 
 	const client = nuxtApp.$nvisyClient;
+	const localDocuments = createDocumentsRepository();
+
+	/** Whether the workspace is a local one, which the on-device store holds. */
+	async function isLocal(workspaceId: string): Promise<boolean> {
+		return (await storeGet("workspaces", workspaceId)) !== null;
+	}
 
 	// Pending files, drained in batches. Enqueue never blocks the event handler;
 	// a single `draining` pass owns the uploads so batches never overlap.
@@ -130,8 +142,6 @@ export default defineNuxtPlugin((nuxtApp) => {
 		draining = true;
 		let first = true;
 		while (queue.length > 0) {
-			const sdk = client.value;
-			if (!sdk) break; // signed out; the next scan re-enqueues after auth
 			// Take a run of files for a single workspace: the folder is bound to one
 			// workspace, but a rebind can leave events for the previous one still
 			// queued, so never mix workspaces in one upload call.
@@ -140,6 +150,10 @@ export default defineNuxtPlugin((nuxtApp) => {
 				queue.shift();
 				continue;
 			}
+			const local = await isLocal(workspaceId).catch(() => false);
+			const sdk = client.value;
+			// A server workspace's files wait for sign-in, which drains again.
+			if (!local && !sdk) break;
 			const batch: FolderFile[] = [];
 			while (
 				batch.length < UPLOAD_BATCH &&
@@ -147,6 +161,19 @@ export default defineNuxtPlugin((nuxtApp) => {
 			) {
 				const item = queue.shift();
 				if (item) batch.push(item);
+			}
+			if (local || !sdk) {
+				try {
+					await localDocuments.uploadDocuments(
+						workspaceId,
+						batch.map(
+							(item) => new File([new Uint8Array(item.data)], item.name),
+						),
+					);
+				} catch (error) {
+					console.error("[watch] failed to add files to the folder", error);
+				}
+				continue;
 			}
 			try {
 				const prepared = await newFiles(sdk, batch, workspaceId);
@@ -173,30 +200,27 @@ export default defineNuxtPlugin((nuxtApp) => {
 		draining = false;
 	}
 
+	// Rust keeps the watched folder disarmed until the frontend supplies its
+	// accepted-extension allowlist (the frontend is the single source of truth;
+	// Rust never persists it), so arm it once at startup, which also emits the
+	// backlog; only once the listener is in place, so the backlog isn't missed.
+	// Files for a server workspace wait for sign-in, so drain once the client is
+	// ready.
 	listen<FolderFile>("folder-file", (event) => {
 		const { name } = event.payload;
 		if (!isAcceptedFileName(name)) return; // unsupported type
 		queue.push(event.payload);
 		void drain();
-	}).catch((error) =>
-		console.error("[watch] failed to listen for watched files", error),
-	);
-
-	// A restored watch arms before login, so its backlog can't upload yet. Ask
-	// Rust to re-emit the backlog once, the first time the client is ready — not
-	// on later client swaps (token refresh), which would needlessly re-read the
-	// whole folder over IPC. New arrivals stream in on their own regardless.
+	})
+		.then(() =>
+			invoke("scan_watch_folder", { extensions: [...ACCEPTED_EXTENSIONS] }),
+		)
+		.catch((error) =>
+			console.error("[watch] failed to watch the folder", error),
+		);
 	until(client)
 		.toBeTruthy()
-		.then(() => {
-			// Re-supply the accepted-extension allowlist on scan (as on set) so Rust
-			// can skip disallowed files before reading them — the frontend stays the
-			// single source of truth; Rust never persists the list.
-			invoke("scan_watch_folder", {
-				extensions: [...ACCEPTED_EXTENSIONS],
-			}).catch(() => {});
-			void drain();
-		});
+		.then(() => void drain());
 
 	// Fill the shared watched-folder seam so the settings card can configure it
 	// without importing Tauri. `set` opens the native folder picker (Rust-side)

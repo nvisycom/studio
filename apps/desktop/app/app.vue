@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { Loader2 } from "@lucide/vue";
 import { NvisyLogo } from "#console/components/brand";
+import { Toaster } from "#console/components/ui/sonner";
+import CreateWorkspaceSheet from "#console/components/shared/CreateWorkspaceSheet.vue";
+import "vue-sonner/style.css";
 import ErrorPage from "~/error.vue";
 import AppTitlebar from "~/components/AppTitlebar.vue";
 
 const { t } = useI18n();
 const error = useError();
+// The create-workspace sheet is one per app: every trigger (the switcher, the
+// command menu, onboarding) opens this instance through useCreateWorkspace.
+const { isOpen: createWorkspaceOpen } = useCreateWorkspace();
 
 // While the shell restores the stored session token from the OS keychain at
 // launch (an async read that can block on a system prompt), show a launch splash
@@ -56,5 +62,9 @@ useHead({
     <NuxtLayout v-else>
       <NuxtPage />
     </NuxtLayout>
+    <ClientOnly>
+      <Toaster />
+      <CreateWorkspaceSheet v-model:open="createWorkspaceOpen" />
+    </ClientOnly>
   </div>
 </template>

@@ -1,5 +1,6 @@
-import type { Nvisy } from "@nvisy/sdk";
+import { type Nvisy, NvisyApiError } from "@nvisy/sdk";
 import type {
+	Artifacts,
 	Audit,
 	WorkspaceDetection,
 	WorkspaceDetectionSummary,
@@ -14,8 +15,9 @@ import type {
  * The server-backed detection provider. `produce` runs a detection against a set
  * of policies (named directly, or expanded from labels), streaming its status
  * until it settles, then fetches the analysis. `listForFile` returns the file's
- * detections (the switcher list) and `loadAnalysis` loads a chosen one's audit.
- * It needs the active workspace id, captured per call.
+ * detections (the switcher list), `loadAnalysis` a chosen one's audit and
+ * `loadIntermediates` its enrichment intermediates. It needs the active
+ * workspace id, captured per call.
  */
 
 /** States that settle a detection — its analysis is ready at "complete". */
@@ -84,6 +86,20 @@ export function createServerDetectionProvider(
 
 		async loadAnalysis(detectionId: string): Promise<Audit> {
 			return client.detections.getAnalysis(workspaceId(), detectionId);
+		},
+
+		// A detection whose analysis ran no enricher has none: a 404.
+		async loadIntermediates(detectionId: string): Promise<Artifacts | null> {
+			try {
+				return await client.detections.getIntermediates(
+					workspaceId(),
+					detectionId,
+				);
+			} catch (error) {
+				if (error instanceof NvisyApiError && error.statusCode === 404)
+					return null;
+				throw error;
+			}
 		},
 	};
 }

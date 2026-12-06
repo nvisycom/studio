@@ -23,18 +23,18 @@ export function isLocalWorkspace(
 
 /*
  * The repository seam: the interface the workspace-scoped composables call
- * instead of the SDK directly. It has two implementations — a `ServerRepository`
- * that wraps the SDK (web, and desktop when signed in) and a `LocalRepository`
- * that invokes the Tauri store (desktop, offline / no account). The composables,
- * the colada queries, and the UI above them never see which one is in play.
+ * instead of the SDK directly. It has two implementations, chosen per workspace:
+ * a `ServerRepository` that wraps the SDK (every server workspace) and a
+ * `LocalRepository` that invokes the Tauri store (a desktop folder-workspace).
+ * The composables, the colada queries, and the UI above them never see which
+ * one is in play.
  *
  * Each sub-interface is the SDK resource's own type (`Nvisy["policies"]`, …), so
  * the SDK is the single source of truth for both the entity shapes and the
  * method signatures, and the server implementation is the client's resource
  * as-is. The local implementation satisfies the same signatures against the
  * on-device store; it holds each entity as the SDK's JSON verbatim, so the two
- * are interchangeable without a second schema. Entities are added one resource
- * at a time as each is wired to the local store.
+ * are interchangeable without a second schema.
  */
 
 /**
