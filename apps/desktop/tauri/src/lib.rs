@@ -27,6 +27,14 @@ pub fn run() {
         .expect("error while running tauri application");
 }
 
+/// Runs blocking work (filesystem reads and writes) on the blocking thread pool,
+/// so it never holds up the main thread or an async worker.
+pub(crate) async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> error::Result<T> + Send + 'static,
+) -> error::Result<T> {
+    tauri::async_runtime::spawn_blocking(work).await?
+}
+
 /// The commands the web layer invokes, grouped by domain (each lives in its
 /// domain's `mod.rs`).
 fn command_handler<R: tauri::Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool {
@@ -102,8 +110,8 @@ fn register_plugins(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
 }
 
 /// One-time app setup once the builder has run: install logging (debug), create
-/// the tray, wire window events, and arm the launcher shortcut / folder watcher /
-/// auth deep link.
+/// the tray, wire window events, and arm the launcher shortcut and auth deep
+/// link.
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
     if cfg!(debug_assertions) {
         app.handle().plugin(
@@ -132,10 +140,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
 
     wire_window_events(app);
 
-    // Arm the launcher (global hotkey), resume a previously configured watched
-    // folder, and capture the auth callback deep link.
+    // Arm the launcher (global hotkey) and capture the auth callback deep link.
+    // The watched folder stays disarmed until the frontend's `scan_watch_folder`
+    // supplies its accepted extensions.
     spotlight::register_shortcut(app.handle());
-    files::watch::restore(app.handle());
     auth::register_deep_link(app.handle());
 
     Ok(())

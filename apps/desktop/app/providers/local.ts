@@ -4,7 +4,6 @@ import type {
 	DocumentContext,
 	Policy,
 	WorkspaceDetectionSummary,
-	WorkspacePolicy,
 } from "@nvisy/sdk/datatypes";
 import type {
 	DetectionInput,
@@ -13,23 +12,24 @@ import type {
 	DetectionSource,
 } from "#console/providers/types";
 import type { Repository } from "#console/repositories/types";
-import { locateDocument } from "~/repositories/folder";
-import { parseBody, storeGet } from "~/repositories/store";
+import { locateDocument, workspaceHandle } from "~/repositories/folder";
+import { policyDefinitions } from "~/repositories/policies";
+import { reconcileFolder } from "~/repositories/documents";
+import { currentRedactions } from "~/repositories/redaction-records";
 import { getRun, listRuns, type LocalRun, saveRun } from "~/repositories/runs";
+import { LOCAL_AUTHOR } from "~/repositories/store";
 
 /*
- * The local, engine-backed detection provider: the desktop app's detection path
- * when offline. `produce` resolves the pipeline's policies, gathers the document
- * bytes the studio already holds, and invokes the on-device engine — synchronous,
- * in-process, returning the audit directly (no pipeline job, no status stream).
- * `listForFile` lists a file's stored runs and `loadAnalysis` loads one's audit.
+ * The local, engine-backed detection provider for a local workspace. `produce`
+ * resolves the source's policies and runs the on-device engine over the
+ * document in the workspace folder: synchronous, in-process, returning the
+ * audit directly (no job, no status stream). Each run is stored, so `list` and
+ * `listForFile` list them and `loadAnalysis` loads one's audit.
  *
  * This is desktop-only (it imports Tauri). It is injected into the detection seam
  * by the desktop plugin; the shared layer never imports it.
  */
 
-/**
- * Resolve a detection source to the policy definitions the engine runs. A
 /** What the engine needs to run a detection: the governance policies and the
  *  effective per-run scope. */
 interface ResolvedSource {
@@ -60,24 +60,11 @@ async function resolveSource(
 		);
 	}
 	const { policyIds } = source;
-	const policies = await Promise.all(
-		policyIds.map((id) => repository.policies.getPolicy(ws, id)),
-	);
 	return {
 		policyIds,
-		policies: policies.map((p: WorkspacePolicy) => p.definition),
+		policies: await policyDefinitions(repository, ws, policyIds),
 		scope: source.scope,
 	};
-}
-
-/**
- * The workspace's display handle for a detection row, read once from the stored
- * workspace record (workspace listing isn't on the per-workspace repository
- * seam). Falls back to the id if the record is gone.
- */
-async function workspaceHandle(ws: string): Promise<string> {
-	const record = await storeGet("workspaces", ws);
-	return record ? parseBody<{ handle: string }>(record).handle : ws;
 }
 
 /** Total entities an audit found, across every modality part. */
@@ -88,36 +75,59 @@ function countEntities(audit: Audit): number {
 	);
 }
 
+/** The workspace facts every detection row carries. */
+interface RowContext {
+	workspaceHandle: string;
+	/** How many redactions each run has whose output is still on disk as
+	 * written, by run id. */
+	redactionCounts: Map<string, number>;
+}
+
+/** The handle and redaction counts for a workspace's detection rows. */
+async function rowContext(ws: string): Promise<RowContext> {
+	const redactionCounts = new Map<string, number>();
+	for (const { redaction } of await currentRedactions(
+		ws,
+		await reconcileFolder(ws),
+	)) {
+		redactionCounts.set(
+			redaction.detectionId,
+			(redactionCounts.get(redaction.detectionId) ?? 0) + 1,
+		);
+	}
+	return { workspaceHandle: await workspaceHandle(ws), redactionCounts };
+}
+
 /**
  * Adapt an on-device run to the `WorkspaceDetectionSummary` shape the
  * detections page renders, so the history list works offline with no change to
  * the page.
  *
- * A run is synchronous and always-complete, so the fields the page reads that a
- * local run has no honest source for are synthesized: `status` is always
- * `complete` (the engine returns the audit or throws — there is no pending/
- * failed row to list), and there is no owning account beyond the local user.
- * A run keeps no intermediate and the summary doesn't count its redactions
- * (those are stored separately). The rest map directly (`fileId`→
- * `inputDocumentId`, `fileName`→`inputDocumentName`, `ranAt`→`startedAt`/
- * `completedAt`).
+ * A run is synchronous and always complete, so the fields a local run has no
+ * honest source for are synthesized: `status` is always `complete` (the engine
+ * returns the audit or throws, so there is no pending or failed row to list),
+ * and the only account is the local user. A run keeps no intermediate. Its
+ * redaction count is its redactions whose output is still on disk as written,
+ * as the redactions list counts them. The rest map directly (`fileId` →
+ * `inputDocumentId`, `fileName` → `inputDocumentName`, `ranAt` → `startedAt`
+ * and `completedAt`).
  */
 function runToDetection(
 	run: LocalRun,
-	workspaceHandle: string,
+	context: RowContext,
 ): WorkspaceDetectionSummary {
 	return {
 		id: run.id,
 		inputDocumentId: run.fileId,
 		inputDocumentName: run.fileName,
 		status: "complete",
-		triggeredBy: { id: "local", username: "local" },
+		triggeredBy: LOCAL_AUTHOR,
 		startedAt: run.ranAt,
 		completedAt: run.ranAt,
 		workspaceId: run.workspaceId,
-		workspaceHandle,
+		workspaceHandle: context.workspaceHandle,
 		hasIntermediate: false,
-		redactedOutputCount: 0,
+		redactedOutputCount: context.redactionCounts.get(run.id) ?? 0,
 		tags: [],
 		policies: [],
 	};
@@ -143,9 +153,7 @@ export function createLocalDetectionProvider(
 			// receives.
 			const document = await locateDocument(ws, input.fileId);
 			const audit = await invoke<Audit>("detect", {
-				document,
-				policies,
-				...(scope ? { context: scope } : {}),
+				request: { document, policies, ...(scope ? { context: scope } : {}) },
 			});
 
 			// Persist the run so the detections list and restore-latest work offline.
@@ -167,12 +175,10 @@ export function createLocalDetectionProvider(
 
 		async listForFile(fileId: string): Promise<WorkspaceDetectionSummary[]> {
 			const ws = workspaceId();
-			const handle = await workspaceHandle(ws);
-			const runs = await listRuns(ws);
-			return runs
+			const context = await rowContext(ws);
+			return (await listRuns(ws))
 				.filter((run) => run.fileId === fileId)
-				.sort((a, b) => b.ranAt.localeCompare(a.ranAt))
-				.map((run) => runToDetection(run, handle));
+				.map((run) => runToDetection(run, context));
 		},
 
 		async loadAnalysis(detectionId: string): Promise<Audit> {
@@ -182,15 +188,8 @@ export function createLocalDetectionProvider(
 		},
 
 		async list(ws: string): Promise<WorkspaceDetectionSummary[]> {
-			const handle = await workspaceHandle(ws);
-			const runs = await listRuns(ws);
-			return runs.map((run) => runToDetection(run, handle));
-		},
-
-		async getAnalysis(detectionId: string): Promise<Audit> {
-			const run = await getRun(detectionId);
-			if (!run) throw new Error("No local run for that detection.");
-			return run.audit;
+			const context = await rowContext(ws);
+			return (await listRuns(ws)).map((run) => runToDetection(run, context));
 		},
 	};
 }

@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { AccountRef } from "@nvisy/sdk/datatypes";
 
 /*
  * The generic client for the on-device store commands (`store_*`).
@@ -8,6 +9,9 @@ import { invoke } from "@tauri-apps/api/core";
  * wrappers move records in and out by collection name. The per-entity files map
  * between a record's body and the SDK entity type; nothing here parses a body.
  */
+
+/** The author stamped on locally-created records: no account exists offline. */
+export const LOCAL_AUTHOR: AccountRef = { id: "local", username: "local" };
 
 /** The collections the store holds; mirrors the Rust `Collection` set. */
 export type Collection =
@@ -50,12 +54,22 @@ export function storeList(
 	collection: Collection,
 	query?: StoreListQuery,
 ): Promise<StorePage> {
-	return invoke<StorePage>("store_list", {
-		collection,
-		workspaceId: query?.workspaceId,
-		after: query?.after,
-		limit: query?.limit,
-	});
+	return invoke<StorePage>("store_list", { collection, query: query ?? {} });
+}
+
+/** Every record of a collection in one workspace, newest first, across pages. */
+export async function storeListAll(
+	collection: Collection,
+	workspaceId: string,
+): Promise<StoreRecord[]> {
+	const records: StoreRecord[] = [];
+	let after: string | undefined;
+	do {
+		const page = await storeList(collection, { workspaceId, after });
+		records.push(...page.items);
+		after = page.nextCursor;
+	} while (after);
+	return records;
 }
 
 /** Fetch one record by id, or `null` if absent. */

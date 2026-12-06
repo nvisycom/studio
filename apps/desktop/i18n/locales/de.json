@@ -22,10 +22,8 @@
 				"unreachable": "Nicht erreichbar:",
 				"notNvisy": "Kein Nvisy-Server"
 			},
-			"connectionError": "Server nicht erreichbar. Prüfen Sie die Server-URL und ob der Server läuft.",
 			"invalid": "Geben Sie eine gültige Server-URL ein (z. B. https://api.example.com).",
 			"probe": {
-				"checking": "Server wird geprüft…",
 				"unreachable": "Dieser Server ist nicht erreichbar. Läuft er unter dieser Adresse?",
 				"notNvisy": "Es hat etwas geantwortet, aber es ist kein Nvisy-Server."
 			}
@@ -56,7 +54,6 @@
 			"file": "Sieht nach einer Datei aus. Zum Anhängen Enter drücken"
 		},
 		"submit": "Senden",
-		"dismiss": "Schließen",
 		"comingSoon": {
 			"title": "Der Assistent ist bald da",
 			"description": "Chat und schnelle Dateiaktionen folgen in Kürze. Öffne solange die App, um loszulegen."

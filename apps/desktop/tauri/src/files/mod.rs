@@ -41,7 +41,7 @@ pub async fn save_file<R: Runtime>(
     suggested_name: String,
     data: Vec<u8>,
 ) -> Result<bool> {
-    dialog::write_save_file(&app, &suggested_name, &data).await
+    dialog::write_save_file(&app, &suggested_name, data).await
 }
 
 /// Publish the workspace's effective upload cap so the Rust drop handler can
@@ -70,19 +70,30 @@ pub async fn set_watch_folder<R: Runtime>(
     };
     let accepted = extensions.into_iter().collect();
     watch::set_folder(&app, &config, &accepted)?;
-    // Fresh pick: emit the backlog now — the frontend is authed and listening.
-    watch::emit_backlog(&app, &config, &accepted);
+    // A fresh pick: emit the backlog now, since the frontend is listening.
+    let backlog = config.clone();
+    crate::blocking(move || {
+        watch::emit_backlog(&app, &backlog, &accepted);
+        Ok(())
+    })
+    .await?;
     Ok(Some(config))
 }
 
-/// Re-emit the watched folder's current backlog and re-arm the watcher with the
-/// accepted-extension allowlist (`extensions`, lower-case, no dot). The frontend
-/// calls this once authenticated, to upload files that were present before it
-/// could receive them (a restored watch on startup arms before login), and
-/// supplies the allowlist so disallowed files are skipped before being read.
+/// Arm the watcher for the persisted folder with the accepted-extension
+/// allowlist (`extensions`, lower-case, no dot) and emit the files already in
+/// it. The frontend calls this once at startup, since the allowlist is its own;
+/// disallowed files are skipped before they are read.
 #[tauri::command]
-pub fn scan_watch_folder<R: Runtime>(app: AppHandle<R>, extensions: Vec<String>) {
-    watch::scan(&app, extensions);
+pub async fn scan_watch_folder<R: Runtime>(
+    app: AppHandle<R>,
+    extensions: Vec<String>,
+) -> Result<()> {
+    crate::blocking(move || {
+        watch::scan(&app, extensions);
+        Ok(())
+    })
+    .await
 }
 
 /// The current watched-folder config, or null if none is set.

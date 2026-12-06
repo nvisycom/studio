@@ -4,9 +4,9 @@
 //! the on-device store (the `documents` collection) holds one record per file so
 //! each keeps a stable id across renames. SQLite can't touch the filesystem, so
 //! this module is only the byte-level and reconcile operations the index can't do
-//! itself: read a file's bytes, write bytes (an upload, or a redaction sibling),
-//! scan the folder to reconcile the index, and remove a file. The record CRUD
-//! stays on the generic `store_*` commands.
+//! itself: read a file's bytes, write an upload, scan the folder to reconcile
+//! the index, and remove a file. The record CRUD stays on the generic `store_*`
+//! commands.
 //!
 //! The caller (the webview) is NOT trusted, so a FS or engine command never
 //! takes a folder path from it — it takes the `workspaceId` it is acting on, and
@@ -24,6 +24,8 @@
 //! array — the way Tauri v2 recommends for binary payloads.
 
 use std::collections::{HashMap, HashSet};
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
@@ -111,9 +113,11 @@ impl WorkspaceFolders {
     ///
     /// # Errors
     ///
-    /// - A string error if the folder can't be canonicalized, if the workspace is
-    ///   already bound to a different folder, or if a first bind names a folder
-    ///   that was not picked this session.
+    /// - An [`Io`](Error::Io) error if the folder can't be canonicalized.
+    /// - [`AlreadyBound`](Error::AlreadyBound) if the workspace is bound to a
+    ///   different folder.
+    /// - [`NotPicked`](Error::NotPicked) if a first bind names a folder that was
+    ///   not picked this session.
     fn bind(&self, workspace_id: &str, folder: &str) -> Result<()> {
         let path = std::fs::canonicalize(folder)?;
         let mut bindings = self
@@ -184,8 +188,9 @@ impl WorkspaceFolders {
     ///
     /// # Errors
     ///
-    /// - A string error if the workspace is not bound to a folder, or `path`
-    ///   escapes it.
+    /// - [`NotBound`](Error::NotBound) if the workspace is not bound to a folder.
+    /// - [`NotRelative`](Error::NotRelative), [`Symlink`](Error::Symlink) or
+    ///   [`Escapes`](Error::Escapes) if `path` could reach outside it.
     pub fn resolve_path(&self, workspace_id: &str, path: &str) -> Result<PathBuf> {
         resolve(self, workspace_id, path)
     }
@@ -261,46 +266,69 @@ pub fn unbind_workspace_folder(folders: State<'_, WorkspaceFolders>, workspace_i
 /// (an ArrayBuffer on the webview side). `path` is relative to the folder bound
 /// to `workspace_id`.
 #[tauri::command]
-pub fn documents_read(
+pub async fn documents_read(
     folders: State<'_, WorkspaceFolders>,
     workspace_id: String,
     path: String,
 ) -> Result<Response> {
     let resolved = resolve(&folders, &workspace_id, &path)?;
-    Ok(Response::new(std::fs::read(&resolved)?))
+    let bytes = crate::blocking(move || Ok(std::fs::read(&resolved)?)).await?;
+    Ok(Response::new(bytes))
 }
 
-/// Write bytes into a workspace's folder at `path` (relative to the folder bound
-/// to `workspace_id`), creating parent directories as needed. Used for an upload
-/// and for a redaction's sibling output. The bytes arrive as a plain argument,
-/// matching the existing `save_file` command — writes are occasional, so the read
-/// path's raw-response optimization isn't needed here.
+/// Write an uploaded document into a workspace's folder at `path` (relative to
+/// the folder bound to `workspace_id`), creating parent directories as needed.
+/// Refuses to replace a file already at `path`, so an upload never overwrites a
+/// document the folder holds, and removes its own file if the write fails. The bytes arrive as a plain argument, like
+/// `save_file`: writes are occasional, so the read path's raw response isn't
+/// needed here.
 #[tauri::command]
-pub fn documents_write(
+pub async fn documents_write(
     folders: State<'_, WorkspaceFolders>,
     workspace_id: String,
     path: String,
     data: Vec<u8>,
 ) -> Result<()> {
     let resolved = resolve(&folders, &workspace_id, &path)?;
-    if let Some(parent) = resolved.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    Ok(std::fs::write(&resolved, &data)?)
+    crate::blocking(move || {
+        if let Some(parent) = resolved.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let mut file = match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&resolved)
+        {
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+                return Err(Error::Exists(resolved));
+            }
+            opened => opened?,
+        };
+        // A write that fails partway leaves no truncated file behind, which the
+        // next scan would index and which would block a retry under this name.
+        if let Err(err) = file.write_all(&data) {
+            drop(file);
+            let _ = std::fs::remove_file(&resolved);
+            return Err(err.into());
+        }
+        Ok(())
+    })
+    .await
 }
 
 /// Delete one document from a workspace's folder. A no-op if it is already gone.
 #[tauri::command]
-pub fn documents_remove(
+pub async fn documents_remove(
     folders: State<'_, WorkspaceFolders>,
     workspace_id: String,
     path: String,
 ) -> Result<()> {
     let resolved = resolve(&folders, &workspace_id, &path)?;
-    match std::fs::remove_file(&resolved) {
+    crate::blocking(move || match std::fs::remove_file(&resolved) {
         Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err.into()),
         _ => Ok(()),
-    }
+    })
+    .await
 }
 
 /// Scan a workspace's bound folder, returning every regular file read (relative
@@ -312,20 +340,23 @@ pub fn documents_remove(
 /// permission error, a Windows lock) is reported as skipped, not fatal, so one
 /// bad file neither blanks the list nor drops the document's stable id.
 #[tauri::command]
-pub fn documents_scan(
+pub async fn documents_scan(
     folders: State<'_, WorkspaceFolders>,
     workspace_id: String,
 ) -> Result<ScanResult> {
     let root = folders.folder_of(&workspace_id).ok_or(Error::NotBound)?;
-    if !root.is_dir() {
-        return Err(Error::NotAFolder(root));
-    }
-    let mut result = ScanResult {
-        files: Vec::new(),
-        skipped: Vec::new(),
-    };
-    scan_dir(&root, &root, &mut result)?;
-    Ok(result)
+    crate::blocking(move || {
+        if !root.is_dir() {
+            return Err(Error::NotAFolder(root));
+        }
+        let mut result = ScanResult {
+            files: Vec::new(),
+            skipped: Vec::new(),
+        };
+        scan_dir(&root, &root, &mut result)?;
+        Ok(result)
+    })
+    .await
 }
 
 /// The relative, forward-slashed path of `path` under `root`.

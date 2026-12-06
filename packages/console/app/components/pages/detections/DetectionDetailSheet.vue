@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Audit, WorkspaceDetectionSummary } from "@nvisy/sdk/datatypes";
+import type { WorkspaceDetectionSummary } from "@nvisy/sdk/datatypes";
 import {
 	ArrowUpRight,
 	Check,
@@ -20,10 +20,9 @@ const open = defineModel<boolean>("open", { required: true });
 
 const emit = defineEmits<{
 	"open-in-studio": [fileId: string];
-	"download-audit": [detectionId: string, format: "json" | "csv"];
+	"download-audit": [format: "json" | "csv"];
 }>();
 
-const { getAnalysis } = useDetections();
 const { resolveAvatarUrl } = useAvatarUrl();
 
 /** Title falls back to the file id when the display name was pruned. */
@@ -37,43 +36,21 @@ const triggeredByAvatar = computed(() =>
 	resolveAvatarUrl(props.detection?.triggeredBy.avatarUrl),
 );
 
-/** Analysis is only available once the detection is complete. */
-const hasDetection = computed(() => props.detection?.status === "complete");
+/** The analysis and its audit exist once the detection is complete. */
+const isComplete = computed(() => props.detection?.status === "complete");
 
-const audit = ref<Audit | null>(null);
-const auditLoading = ref(false);
-const auditFailed = ref(false);
-
-// Count entities of whatever modality the audit is (text/tabular or image), so an
-// image detection shows its real box count, not 0.
-const { count } = useStudioEntities(audit);
-
-/** Fetch the analysis once the sheet opens for a complete detection. */
-watch(
-	[open, () => props.detection],
-	async ([isOpen, detection]) => {
-		audit.value = null;
-		auditFailed.value = false;
-		auditLoading.value = false;
-		if (!isOpen || detection?.status !== "complete") return;
-
-		// A response for a detection the sheet has since moved off is dropped.
-		let stale = false;
-		onWatcherCleanup(() => {
-			stale = true;
-		});
-		auditLoading.value = true;
-		try {
-			const result = await getAnalysis(detection.id);
-			if (!stale) audit.value = result;
-		} catch {
-			if (!stale) auditFailed.value = true;
-		} finally {
-			if (!stale) auditLoading.value = false;
-		}
-	},
-	{ immediate: true },
+// The analysis, read while the sheet is open on a complete detection.
+const {
+	audit,
+	isLoading: auditLoading,
+	error: auditError,
+} = useDetectionAnalysis(() =>
+	open.value && isComplete.value ? (props.detection?.id ?? null) : null,
 );
+
+// Entities of whatever modality the audit is, so an image detection counts its
+// boxes.
+const { count } = useStudioEntities(audit);
 
 const statusDot = computed(() => {
 	switch (props.detection?.status) {
@@ -89,7 +66,7 @@ const statusDot = computed(() => {
 /** The findings line: the count once the analysis is in. */
 const findingsLabel = computed(() => {
 	if (auditLoading.value) return t("detections.detail.detectionLoading");
-	if (auditFailed.value) return t("detections.detail.detectionUnavailable");
+	if (auditError.value) return t("detections.detail.detectionUnavailable");
 	return t("detections.detail.detections", { count: count.value });
 });
 
@@ -104,9 +81,7 @@ function openInStudio() {
 }
 
 function downloadAudit(format: "json" | "csv") {
-	// The audit only exists once the detection is complete.
-	if (props.detection && hasDetection.value)
-		emit("download-audit", props.detection.id, format);
+	if (isComplete.value) emit("download-audit", format);
 }
 </script>
 
@@ -146,9 +121,9 @@ function downloadAudit(format: "json" | "csv") {
           <span class="size-2 shrink-0 rounded-full" :class="statusDot" aria-hidden="true" />
           {{ t(`detections.detectionStatus.${detection.status}`) }}
         </dd>
-        <template v-if="hasDetection">
+        <template v-if="isComplete">
           <dt>{{ t("detections.detail.findings") }}</dt>
-          <dd :class="(auditLoading || auditFailed) && 'text-muted-foreground'">
+          <dd :class="(auditLoading || auditError) && 'text-muted-foreground'">
             {{ findingsLabel }}
           </dd>
         </template>
@@ -176,16 +151,17 @@ function downloadAudit(format: "json" | "csv") {
           {{
             detection.completedAt
               ? formatDuration(detection.startedAt, detection.completedAt)
-              : t("detections.detail.running")
+              : detection.status === "failed"
+                ? t("detections.detail.none")
+                : t("detections.detail.running")
           }}
         </dd>
       </dl>
     </div>
 
-
     <!-- Downloads on the left (only once there's an audit), Studio on the right. -->
     <template v-if="detection" #footer>
-      <template v-if="hasDetection">
+      <template v-if="isComplete">
         <Button variant="ghost" size="sm" @click="downloadAudit('json')">
           <FileJson :size="14" />
           {{ t("detections.detail.downloadJson") }}

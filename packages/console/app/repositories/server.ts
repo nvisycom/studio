@@ -2,9 +2,9 @@ import type { Nvisy } from "@nvisy/sdk";
 import type { Repository } from "./types";
 
 /*
- * The server-backed repository: the SDK path the console has always used. It is
- * the default everywhere, and the only path on the web. On desktop it is used
- * when signed in; the local repository takes over when there is no session.
+ * The server-backed repository: the SDK client's resources. It serves every
+ * server workspace, and is the only path on the web; on desktop a local
+ * folder-workspace is served by the local repository instead.
  *
  * Because each seam resource is typed as the SDK resource itself, the server
  * implementation is just the client's resources — no adapter layer.

@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
-	AccountRef,
 	CreateWorkspace,
 	CursorPagination,
 	UpdateWorkspace,
@@ -12,11 +11,13 @@ import type { WorkspaceList } from "#console/repositories/types";
 import type { LocalWorkspace } from "./folder";
 import {
 	type Collection,
+	LOCAL_AUTHOR,
 	parseBody,
 	type StoreRecord,
 	storeDelete,
 	storeGet,
 	storeList,
+	storeListAll,
 	storeUpsert,
 } from "./store";
 
@@ -38,9 +39,6 @@ const WORKSPACE_SCOPED: Collection[] = [
  * unchanged), persisted as its full `Workspace` JSON. It carries a local author
  * and owner role, since there is no account offline.
  */
-
-/** The author stamped on locally-created entities: no real account exists. */
-const LOCAL_AUTHOR: AccountRef = { id: "local", username: "local" };
 
 /** The settings a local workspace starts with (the SDK's own defaults). */
 const DEFAULT_SETTINGS: WorkspaceSettings = { raster: "auto" };
@@ -151,14 +149,9 @@ export function createWorkspacesRepository(): WorkspaceList["workspaces"] {
 			// so leaving them behind would strand PII on disk with no UI to remove
 			// it. Every workspace-scoped collection is cleared.
 			for (const collection of WORKSPACE_SCOPED) {
-				let after: string | undefined;
-				do {
-					const page = await storeList(collection, { workspaceId, after });
-					for (const record of page.items) {
-						await storeDelete(collection, record.id);
-					}
-					after = page.nextCursor;
-				} while (after);
+				for (const record of await storeListAll(collection, workspaceId)) {
+					await storeDelete(collection, record.id);
+				}
 			}
 			await storeDelete("workspaces", workspaceId);
 			// Drop the folder binding too, so Rust's persisted map doesn't keep the

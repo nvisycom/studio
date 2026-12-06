@@ -15,6 +15,7 @@ import type { RowAction } from "#console/components/pages/RowActions.vue";
 import type { VirtualColumn } from "#console/components/ui/virtual-table";
 import { DocumentPicker } from "#console/components/shared";
 import { DetectionDetailSheet } from "#console/components/pages/detections";
+import { Button } from "#console/components/ui/button";
 import { personLabel } from "#console/utils/naming";
 import { toast } from "vue-sonner";
 import {
@@ -26,26 +27,26 @@ const { t } = useI18n();
 const { relativeTime } = useRelativeTime();
 const { wLink } = useWorkspaceLink();
 const { resolveAvatarUrl } = useAvatarUrl();
-const { openDocument } = useStudioDocuments();
+const { openInStudio } = useStudioDocuments();
 
 // Detection-detail sheet: opened from a row click or the "See details" action.
-const detailDetection = ref<WorkspaceDetectionSummary | null>(null);
+// It follows the row as the list refreshes, so a running detection completes in
+// place; a row a filter has since dropped keeps showing as last seen.
+const detailId = ref<string | null>(null);
+const lastDetail = ref<WorkspaceDetectionSummary | null>(null);
 const isDetailOpen = ref(false);
+const detailDetection = computed(
+	() =>
+		sortedDetections.value.find((d) => d.id === detailId.value) ??
+		lastDetail.value,
+);
+watch(detailDetection, (detection) => {
+	if (detection) lastDetail.value = detection;
+});
 function openDetails(detection: WorkspaceDetectionSummary) {
-	detailDetection.value = detection;
+	detailId.value = detection.id;
+	lastDetail.value = detection;
 	isDetailOpen.value = true;
-}
-
-// Open a detection's source document in the studio for review. `openDocument`
-// fetches the file into a tab; surface a failure rather than let it reject
-// unhandled.
-function openInStudio(fileId: string) {
-	openDocument(fileId).catch((error) => {
-		toast.error(t("detections.openInStudioFailed"), {
-			description: getErrorMessage(error, t("common.errors.tryAgain")),
-		});
-	});
-	navigateTo(wLink("/studio"));
 }
 
 // A stable base name for an exported audit: the source file (sans extension)
@@ -53,7 +54,7 @@ function openInStudio(fileId: string) {
 // The CSV export is delivered as a zip archive (entities.csv, provenance.csv,
 // reviews.csv), so its download is named `.zip`, not `.csv`.
 function auditFileName(
-	detection: (typeof sortedDetections.value)[number],
+	detection: WorkspaceDetectionSummary,
 	format: "json" | "csv",
 ): string {
 	const base = (
@@ -64,7 +65,7 @@ function auditFileName(
 }
 
 async function downloadDetectionAudit(
-	detection: (typeof sortedDetections.value)[number],
+	detection: WorkspaceDetectionSummary,
 	format: "json" | "csv",
 ) {
 	try {
@@ -76,9 +77,7 @@ async function downloadDetectionAudit(
 	}
 }
 
-function rowActions(
-	detection: (typeof sortedDetections.value)[number],
-): RowAction[] {
+function rowActions(detection: WorkspaceDetectionSummary): RowAction[] {
 	return [
 		{
 			key: "details",
@@ -90,7 +89,7 @@ function rowActions(
 			key: "studio",
 			label: t("detections.openInStudio"),
 			icon: ScanSearch,
-			select: () => openInStudio(detection.inputDocumentId),
+			select: () => openInStudio({ id: detection.inputDocumentId }),
 		},
 		{
 			key: "audit-json",
@@ -108,7 +107,7 @@ function rowActions(
 	];
 }
 
-useHead({ title: "Detections" });
+useHead({ title: () => t("header.category.detections") });
 
 definePageMeta({
 	pageCategory: "header.category.detections",
@@ -134,7 +133,7 @@ const detectionsFilter = computed<DetectionsFilter>(() => ({
 	...(fileFilter.value && { documentId: fileFilter.value }),
 }));
 
-const { detections, isLoading, downloadAudit } =
+const { detections, isLoading, error, refresh, downloadAudit } =
 	useDetections(detectionsFilter);
 
 // The API filters; we only ensure newest-first ordering.
@@ -144,9 +143,7 @@ const sortedDetections = computed(() =>
 	),
 );
 
-const columns = computed<
-	VirtualColumn<(typeof sortedDetections.value)[number]>[]
->(() => [
+const columns = computed<VirtualColumn<WorkspaceDetectionSummary>[]>(() => [
 	{
 		key: "file",
 		header: t("detections.file"),
@@ -192,48 +189,48 @@ const columns = computed<
 <template>
   <!-- Edge to edge in the content panel; the table fills and scrolls. -->
   <div class="flex min-h-0 flex-1 flex-col">
-    <div class="flex min-h-0 w-full flex-1 flex-col">
+    <!-- Bare full-width table, filling the remaining height. -->
+    <div class="relative min-h-0 flex-1">
+      <VirtualTable
+        :rows="sortedDetections"
+        :loading="isLoading"
+        :active-filter-count="Number(statusFilter !== 'all') + Number(!!fileFilter)"
+        @reset-filters="statusFilter = 'all'; fileFilter = null"
+        :columns="columns"
+        :row-actions="rowActions"
+        :menu-label="t('detections.menu')"
+        :empty="{ icon: History, title: t('detections.noRunsFound') }"
+        :error="error"
+        @retry="refresh()"
+        @row-click="openDetails"
+      >
+        <template #empty-action>
+          <Button as-child size="sm">
+            <NuxtLink :to="wLink('/studio')">{{ t("detections.openStudio") }}</NuxtLink>
+          </Button>
+        </template>
+        <template #toolbar-filters>
+          <!-- File filter: a menu row that opens the document picker. -->
+          <DocumentPicker v-model="fileFilter" />
 
-      <!-- Bare full-width table, filling the remaining height. -->
-      <div class="relative min-h-0 flex-1">
-        <VirtualTable
-          :rows="sortedDetections"
-          :loading="isLoading"
-          :active-filter-count="Number(statusFilter !== 'all') + Number(!!fileFilter)"
-          @reset-filters="statusFilter = 'all'; fileFilter = null"
-          :columns="columns"
-          :row-actions="rowActions"
-          :menu-label="t('detections.menu')"
-          :empty="{
-            icon: History,
-            title: t('detections.noRunsFound'),
-            description: t('detections.noRunsDescription'),
-          }"
-          @row-click="openDetails"
-        >
-          <template #toolbar-filters>
-            <!-- File filter: a menu row that opens the document picker. -->
-            <DocumentPicker v-model="fileFilter" />
-
-            <!-- Status filter -->
-            <FilterOptions
-              v-model="statusFilter"
-              :label="t('detections.status')"
-              :options="[
-                { value: 'all', label: t('detections.allStatus') },
-                ...DETECTION_STATUSES.map((s) => ({ value: s, label: t(`detections.detectionStatus.${s}`) })),
-              ]"
-            />
-          </template>
-        </VirtualTable>
-      </div>
+          <!-- Status filter -->
+          <FilterOptions
+            v-model="statusFilter"
+            :label="t('detections.status')"
+            :options="[
+              { value: 'all', label: t('detections.allStatus') },
+              ...DETECTION_STATUSES.map((s) => ({ value: s, label: t(`detections.detectionStatus.${s}`) })),
+            ]"
+          />
+        </template>
+      </VirtualTable>
     </div>
 
     <DetectionDetailSheet
       v-model:open="isDetailOpen"
       :detection="detailDetection"
-      @open-in-studio="openInStudio"
-      @download-audit="(_id, format) => detailDetection && downloadDetectionAudit(detailDetection, format)"
+      @open-in-studio="(id: string) => openInStudio({ id })"
+      @download-audit="(format) => detailDetection && downloadDetectionAudit(detailDetection, format)"
     />
   </div>
 </template>

@@ -46,15 +46,16 @@ pub async fn pick_open_files<R: Runtime>(
         builder = builder.add_filter(&filter.name, &exts);
     }
 
-    let Some(paths) = pick_files(builder).await else {
+    let Some(picked) = pick_files(builder).await else {
         return Ok(Vec::new());
     };
+    let paths = picked
+        .into_iter()
+        .map(into_path)
+        .collect::<Result<Vec<_>>>()?;
     // The open picker applies no explicit cap (the upload pipeline enforces the
     // workspace/server limits); read unbounded.
-    paths
-        .into_iter()
-        .map(|path| read_file(&into_path(path)?, None))
-        .collect()
+    crate::blocking(move || paths.iter().map(|path| read_file(path, None)).collect()).await
 }
 
 /// Show a native save panel seeded with `suggested_name` and write `data` to the
@@ -62,13 +63,13 @@ pub async fn pick_open_files<R: Runtime>(
 pub async fn write_save_file<R: Runtime>(
     app: &AppHandle<R>,
     suggested_name: &str,
-    data: &[u8],
+    data: Vec<u8>,
 ) -> Result<bool> {
     let Some(path) = pick_save_path(app.dialog().file().set_file_name(suggested_name)).await else {
         return Ok(false);
     };
-
-    std::fs::write(into_path(path)?, data)?;
+    let path = into_path(path)?;
+    crate::blocking(move || Ok(std::fs::write(path, data)?)).await?;
     Ok(true)
 }
 
