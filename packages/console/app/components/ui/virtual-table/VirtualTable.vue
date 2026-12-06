@@ -591,7 +591,9 @@ const [DefineToolbar, ReuseToolbar] = createReusableTemplate<{
         </template>
         <template #actions>
           <TableViewOptions v-model:density="density" :columns="viewColumns" @toggle-column="toggleColumn">
-            <slot v-if="$slots['display-options']" name="display-options" />
+            <template v-if="$slots['display-options']" #default>
+              <slot name="display-options" />
+            </template>
           </TableViewOptions>
           <slot name="toolbar-actions" />
         </template>
