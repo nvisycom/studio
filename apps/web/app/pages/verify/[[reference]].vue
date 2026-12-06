@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Check, ChevronRight, Copy, Eye, EyeOff, Loader2 } from "@lucide/vue";
-import CertificateFindings, {
+import {
 	type CertificateFindingGroup,
-} from "#console/components/pages/certificates/CertificateFindings.vue";
-import CertificateStatus from "#console/components/pages/certificates/CertificateStatus.vue";
+	CertificateFindings,
+	CertificateStatus,
+} from "#console/components/pages/certificates";
 import { Button } from "#console/components/ui/button";
 import { Input } from "#console/components/ui/input";
 import { Label } from "#console/components/ui/label";

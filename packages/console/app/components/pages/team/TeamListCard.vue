@@ -11,8 +11,10 @@ import type { Selection } from "#console/composables/useSelection";
 import { UserPlus } from "@lucide/vue";
 import { HeaderSocket, HeaderTabs } from "#console/components/layout/header";
 import { Button } from "#console/components/ui/button";
-import { TableSearch } from "#console/components/ui/virtual-table";
-import { FilterOptions } from "#console/components/ui/virtual-table";
+import {
+	FilterOptions,
+	TableSearch,
+} from "#console/components/ui/virtual-table";
 import {
 	DropdownMenuLabel,
 	DropdownMenuRadioGroup,
@@ -20,7 +22,7 @@ import {
 } from "#console/components/ui/dropdown-menu";
 import { MembersTable, InvitesTable } from "#console/components/pages/team";
 
-defineProps<{
+const props = defineProps<{
 	members: WorkspaceMember[];
 	invites: WorkspaceInvite[];
 	isLoadingMembers: boolean;
@@ -52,8 +54,8 @@ const selectedRoleFilter = ref<WorkspaceRole | null>(null);
 const selectedSortField = ref<MemberSortField | InviteSortField>("date");
 const selectedSortOrder = ref<Direction>("descending");
 
-// `Select` binds a single string, so the role filter uses an "any" sentinel and
-// sorting encodes field + order as "field|order".
+// The role filter's "any" option stands for no filter; the sort options encode
+// field and order as "field|order".
 const ANY_ROLE = "any";
 
 const roleFilters = computed(() => [
@@ -94,6 +96,45 @@ const sortingValue = computed({
 
 watch(searchQuery, (query) => emit("update:searchQuery", query));
 watch(selectedRoleFilter, (role) => emit("update:roleFilter", role));
+
+const activeFilterCount = computed(
+	() => Number(!!selectedRoleFilter.value) + Number(!!searchQuery.value.trim()),
+);
+function resetFilters() {
+	selectedRoleFilter.value = null;
+	searchQuery.value = "";
+}
+
+// One table at a time, each with its own rows, selection and row actions; the
+// toolbar, filters and sort around it are the same for both.
+const table = computed(() =>
+	activeTab.value === "members"
+		? {
+				component: MembersTable,
+				props: {
+					members: props.members,
+					loading: props.isLoadingMembers,
+					selection: props.membersSelection,
+				},
+				on: {
+					remove: (id: string) => emit("removeMember", id),
+					edit: (id: string) => emit("editMember", id),
+					deleteSelected: () => emit("deleteSelectedMembers"),
+				},
+			}
+		: {
+				component: InvitesTable,
+				props: {
+					invites: props.invites,
+					loading: props.isLoadingInvites,
+					selection: props.invitesSelection,
+				},
+				on: {
+					cancel: (id: string) => emit("cancelInvite", id),
+					cancelSelected: () => emit("cancelSelectedInvites"),
+				},
+			},
+);
 </script>
 
 <template>
@@ -102,7 +143,7 @@ watch(selectedRoleFilter, (role) => emit("update:roleFilter", role));
   <HeaderSocket>
     <HeaderTabs
       v-model="activeTab"
-      :label="t('header.category.team')"
+      :label="t('settings.pages.members')"
       :tabs="[
         { value: 'members', label: t('members.page.tabs.teamMembers') },
         { value: 'invites', label: t('members.page.tabs.pendingInvites') },
@@ -111,69 +152,40 @@ watch(selectedRoleFilter, (role) => emit("update:roleFilter", role));
   </HeaderSocket>
 
   <div class="relative min-h-0 flex-1">
-    <!-- Members Tab -->
-    <div v-if="activeTab === 'members'" class="h-full">
-      <MembersTable
-        :members="members"
-        :loading="isLoadingMembers"
-        :active-filter-count="Number(!!selectedRoleFilter) + Number(!!searchQuery.trim())"
-        @reset-filters="selectedRoleFilter = null; searchQuery = ''"
-        :selection="membersSelection"
-        @remove="emit('removeMember', $event)"
-        @edit="emit('editMember', $event)"
-        @delete-selected="emit('deleteSelectedMembers')"
-      >
-        <template #toolbar-search><TableSearch v-model="searchQuery" :placeholder="t('members.forms.search.placeholder')" /></template>
-        <template #toolbar-filters>
-          <FilterOptions v-model="roleFilterValue" :label="t('members.filters.role')" :options="roleFilters" />
-        </template>
-        <template #display-options>
-          <DropdownMenuLabel>{{ t("members.filters.sortBy") }}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup v-model="sortingValue">
-            <DropdownMenuRadioItem v-for="option in sortingOptions" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </template>
-        <template #toolbar-actions>
-          <Button size="sm" @click="emit('invite')">
-            <UserPlus :size="16" />
-            {{ t("members.modals.invite.title") }}
-          </Button>
-        </template>
-      </MembersTable>
-    </div>
-
-    <!-- Pending Invites Tab -->
-    <div v-else class="h-full">
-      <InvitesTable
-        :invites="invites"
-        :loading="isLoadingInvites"
-        :active-filter-count="Number(!!selectedRoleFilter) + Number(!!searchQuery.trim())"
-        @reset-filters="selectedRoleFilter = null; searchQuery = ''"
-        :selection="invitesSelection"
-        @cancel="emit('cancelInvite', $event)"
-        @cancel-selected="emit('cancelSelectedInvites')"
-      >
-        <template #toolbar-search><TableSearch v-model="searchQuery" :placeholder="t('members.forms.search.placeholder')" /></template>
-        <template #toolbar-filters>
-          <FilterOptions v-model="roleFilterValue" :label="t('members.filters.role')" :options="roleFilters" />
-        </template>
-        <template #display-options>
-          <DropdownMenuLabel>{{ t("members.filters.sortBy") }}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup v-model="sortingValue">
-            <DropdownMenuRadioItem v-for="option in sortingOptions" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </template>
-        <template #toolbar-actions>
-          <Button size="sm" @click="emit('invite')">
-            <UserPlus :size="16" />
-            {{ t("members.modals.invite.title") }}
-          </Button>
-        </template>
-      </InvitesTable>
-    </div>
+    <component
+      :is="table.component"
+      :key="activeTab"
+      v-bind="table.props"
+      :active-filter-count="activeFilterCount"
+      v-on="table.on"
+      @reset-filters="resetFilters"
+    >
+      <template #toolbar-search>
+        <TableSearch v-model="searchQuery" :placeholder="t('members.forms.search.placeholder')" />
+      </template>
+      <template #toolbar-filters>
+        <FilterOptions v-model="roleFilterValue" :label="t('members.filters.role')" :options="roleFilters" />
+      </template>
+      <template #display-options>
+        <DropdownMenuLabel>{{ t("members.filters.sortBy") }}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup v-model="sortingValue">
+          <DropdownMenuRadioItem v-for="option in sortingOptions" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </template>
+      <template #empty-action>
+        <Button size="sm" @click="emit('invite')">
+          <UserPlus :size="16" />
+          {{ t("members.modals.invite.title") }}
+        </Button>
+      </template>
+      <template #toolbar-actions>
+        <Button size="sm" @click="emit('invite')">
+          <UserPlus :size="16" />
+          {{ t("members.modals.invite.title") }}
+        </Button>
+      </template>
+    </component>
   </div>
 </template>

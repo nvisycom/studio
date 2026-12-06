@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { LoadingState } from "#console/components/shared";
 import AppSidebar from "#console/components/layout/sidebar/AppSidebar.vue";
 import AppHeader from "#console/components/layout/AppHeader.vue";
 import CommandMenu from "#console/components/layout/CommandMenu.vue";
-import { Loader2 } from "@lucide/vue";
 import {
 	SidebarInset,
 	SidebarProvider,
@@ -53,9 +53,7 @@ const showPage = computed(
       <AppHeader />
       <div class="relative flex flex-1 flex-col min-h-0 overflow-y-auto">
         <slot v-if="showPage" />
-        <div v-else class="flex flex-1 items-center justify-center">
-          <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-        </div>
+        <LoadingState v-else class="flex-1" />
       </div>
     </SidebarInset>
   </SidebarProvider>

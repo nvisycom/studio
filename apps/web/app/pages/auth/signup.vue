@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { Eye, EyeOff } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import { Input } from "#console/components/ui/input";
 import { Label } from "#console/components/ui/label";
 import { Checkbox } from "#console/components/ui/checkbox";
-import type { IdentityProvider } from "@nvisy/sdk/datatypes";
-import { toast } from "vue-sonner";
+import { PasswordInput } from "#console/components/shared";
+import { USERNAME_PATTERN } from "#console/utils/naming";
 import AuthHeading from "@/components/auth/AuthHeading.vue";
 import AuthMethodPicker from "@/components/auth/AuthMethodPicker.vue";
-import { OIDC_BRANDS } from "~/utils/oidcBrands";
 
 const { t } = useI18n();
 useHead({ title: () => t("auth.signup.title") });
@@ -17,24 +15,20 @@ definePageMeta({
 	layout: "auth",
 });
 
-const { signupAsync, isSigningUp, signupError, startOidcSignIn } = useAuth();
+const { signupAsync, isSigningUp, signupError } = useAuth();
 
 // Desktop external-browser sign-in: when the desktop app opened this page in the
 // system browser, it passed a `redirect_uri` deep link. After sign-up we mint a
 // native-app token and hand it back on that link instead of entering the app
 // here. On the plain web there's no `redirect_uri` and this is inert.
-const { callbackFromRoute, tryDesktopHandoff } = useDesktopSignInReturn();
+const { tryDesktopHandoff } = useDesktopSignInReturn();
 
-// Form state
 const username = ref("");
 const email = ref("");
 const password = ref("");
 const agreeToTerms = ref<boolean | "indeterminate">(false);
-const showPassword = ref(false);
 const termsError = ref(false);
 
-// Username: lowercase alphanumeric with single internal dashes.
-const USERNAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const usernameError = computed(() => {
 	const value = username.value.trim();
 	if (!value) return "";
@@ -62,59 +56,26 @@ async function handleSignup(): Promise<void> {
 		return;
 	}
 	// Desktop flow: hand the token back to the app and stop here (owns its own
-	// error toast). Otherwise enter the app.
+	// error toast). Otherwise go where the flow was headed.
 	if (await tryDesktopHandoff()) return;
-	navigateTo("/");
+	navigateTo(destination.value ?? "/");
 }
 
-// OIDC sign-up is the same flow as sign-in (the provider account either exists
-// or is created). Return to the login page, which owns the `?signin=` return
-// handler.
-const oidcPending = ref<IdentityProvider | null>(null);
-
-async function handleOidcSignIn(provider: IdentityProvider): Promise<void> {
-	oidcPending.value = provider;
-	try {
-		const returnUrl = new URL("/auth/login", window.location.origin);
-		// Carry the desktop deep link through the OIDC round-trip so the login
-		// page's return handler can mint and hand off the token.
-		const callback = callbackFromRoute();
-		if (callback) returnUrl.searchParams.set("redirect_uri", callback);
-		const { authorizeUrl } = await startOidcSignIn(
-			provider,
-			returnUrl.toString(),
-		);
-		window.location.href = authorizeUrl;
-	} catch {
-		oidcPending.value = null;
-		toast.error(t("auth.shared.oidcFailed"));
-	}
-}
-
-// The OIDC providers the server advertises that have a brand to show. With
-// none, the email form is the only method and shows straight away; otherwise it
-// is one choice in the picker. `?method=email` opens it directly.
-const { oidcProviders, isPending: methodsPending } = useAuthCapabilities();
-const providers = computed(() =>
-	oidcProviders.value.filter((provider) => OIDC_BRANDS[provider]),
-);
-const emailChosen = ref(useRoute().query.method === "email");
-// Nothing shows until the methods are first known, so a provider arriving late
-// can't swap the form out from under someone typing. With none to offer (or
-// when they couldn't be read) the email form is the way in, and it stays once
-// shown, even if a retry later finds providers.
-watchEffect(() => {
-	if (!methodsPending.value && providers.value.length === 0)
-		emailChosen.value = true;
-});
-const showPicker = computed(() => !emailChosen.value && !methodsPending.value);
-
+// OIDC sign-up is the same flow as sign-in: the provider account either
+// exists or is created.
 const usernameInput = ref<InstanceType<typeof Input>>();
-async function chooseEmail(): Promise<void> {
-	emailChosen.value = true;
-	await nextTick();
-	(usernameInput.value?.$el as HTMLInputElement | undefined)?.focus();
-}
+const {
+	providers,
+	emailChosen,
+	showPicker,
+	chooseEmail,
+	destination,
+	flowQuery,
+	oidcPending,
+	signInWith,
+} = useAuthMethods(() =>
+	(usernameInput.value?.$el as HTMLInputElement | undefined)?.focus(),
+);
 </script>
 
 <template>
@@ -125,7 +86,7 @@ async function chooseEmail(): Promise<void> {
       v-if="showPicker"
       :providers="providers"
       :pending="oidcPending"
-      @provider="handleOidcSignIn"
+      @provider="signInWith"
       @email="chooseEmail"
     />
 
@@ -167,30 +128,15 @@ async function chooseEmail(): Promise<void> {
 
       <div class="space-y-2">
         <Label for="password">{{ t("auth.shared.password") }}</Label>
-        <div class="relative">
-          <Input
-            id="password"
-            v-model="password"
-            name="password"
-            data-testid="signup-password"
-            :type="showPassword ? 'text' : 'password'"
-            class="h-11 pr-10"
-            required
-            autocomplete="new-password"
-          />
-          <button
-            type="button"
-            :aria-label="
-              showPassword ? t('common.hidePassword') : t('common.showPassword')
-            "
-            :aria-pressed="showPassword"
-            class="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-            @click="showPassword = !showPassword"
-          >
-            <EyeOff v-if="showPassword" :size="16" />
-            <Eye v-else :size="16" />
-          </button>
-        </div>
+        <PasswordInput
+          id="password"
+          v-model="password"
+          name="password"
+          data-testid="signup-password"
+          input-class="h-11"
+          required
+          autocomplete="new-password"
+        />
       </div>
 
       <div class="space-y-1">
@@ -256,7 +202,7 @@ async function chooseEmail(): Promise<void> {
     <p class="mt-10 text-center text-sm text-muted-foreground">
       {{ t("auth.signup.hasAccount") }}
       <NuxtLink
-        to="/auth/login"
+        :to="{ path: '/auth/login', query: flowQuery }"
         class="font-medium text-foreground underline-offset-4 hover:underline"
       >
         {{ t("auth.shared.signIn") }}

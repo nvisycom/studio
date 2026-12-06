@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { LoadingState } from "#console/components/shared";
 import type {
 	RasterPolicy,
-	Retention,
+	ReviewSettings,
 	WorkspaceSettings,
 } from "@nvisy/sdk/datatypes";
 import { Loader2 } from "@lucide/vue";
@@ -20,7 +21,7 @@ import {
 	RetentionFields,
 	SettingsRow,
 	SettingsSection,
-	WatchedFolderCard,
+	WatchedFolderSettings,
 	SettingsPage,
 } from "#console/components/pages/settings";
 import { RASTER_POLICIES } from "#console/utils/raster";
@@ -32,13 +33,12 @@ import {
 	retentionToForm,
 } from "#console/utils/retention";
 
-useHead({ title: "Workspace Data" });
-
 definePageMeta({
 	pageCategory: "header.category.settings",
 });
 
 const { t } = useI18n();
+useHead({ title: () => t("settings.pages.data") });
 // The watched-folder card is a desktop-only, device-scoped ingestion setting.
 const { isDesktop } = usePlatform();
 
@@ -51,131 +51,120 @@ const {
 	isUpdating,
 } = useWorkspaces();
 
+type Section = "raster" | "retention" | "review";
+
+/**
+ * Each section's values as the workspace's settings fill them in, with the
+ * SDK's defaults for what's unset: raster "auto", retention "ephemeral" per
+ * scope, one approval, the author may approve, reviews optional, downloads
+ * not held.
+ */
+function sectionsOf(settings: WorkspaceSettings) {
+	return {
+		raster: settings.raster ?? ("auto" as RasterPolicy),
+		retention: formToRetention(retentionToForm(settings.retention)),
+		review: {
+			minApprovals: settings.review?.minApprovals ?? 1,
+			authorCanApprove: settings.review?.authorCanApprove ?? true,
+			required: settings.review?.required ?? false,
+			gateDownloads: settings.review?.gateDownloads ?? false,
+		} satisfies Required<ReviewSettings>,
+	};
+}
+type Sections = ReturnType<typeof sectionsOf>;
+
+function sameRetention(
+	a: Sections["retention"],
+	b: Sections["retention"],
+): boolean {
+	return RETENTION_TARGETS.every((target) =>
+		retentionEquals(a[target], b[target]),
+	);
+}
+function sameReview(a: Sections["review"], b: Sections["review"]): boolean {
+	return (
+		a.minApprovals === b.minApprovals &&
+		a.authorCanApprove === b.authorCanApprove &&
+		a.required === b.required &&
+		a.gateDownloads === b.gateDownloads
+	);
+}
+
 const raster = ref<RasterPolicy>("auto");
-
-// Retention state (shared model in utils/retention).
 const retention = ref(defaultRetentionForm());
+const review = ref<Sections["review"]>(sectionsOf({}).review);
 
-// Review approval policy: how many distinct reviewers must approve before a
-// review reaches `approved`, whether the author may cast one of them, whether
-// every redaction needs an approved review, and whether a redacted file waits
-// for one before it can be downloaded.
-const minApprovals = ref(1);
-const authorCanApprove = ref(true);
-const reviewRequired = ref(false);
-const gateDownloads = ref(false);
+const edited = computed<Sections>(() => ({
+	raster: raster.value,
+	retention: formToRetention(retention.value),
+	review: { ...review.value },
+}));
+const saved = computed(
+	() => currentWorkspace.value && sectionsOf(currentWorkspace.value.settings),
+);
+const changed = computed<Record<Section, boolean>>(() => {
+	const was = saved.value;
+	const now = edited.value;
+	return {
+		raster: !!was && now.raster !== was.raster,
+		retention: !!was && !sameRetention(now.retention, was.retention),
+		review: !!was && !sameReview(now.review, was.review),
+	};
+});
 
-// Whether the form has been populated from a loaded workspace (change detection
-// stays off until then).
-const formInitialized = ref(false);
-
-// Initialize the form from workspace data whenever the loaded workspace changes
-// (first load or a workspace switch). A single watcher keyed on the workspace
-// avoids a reset-then-init race: two separate watchers (on the workspace and its
-// slug) both fire on a route change, and pre-flush order would let the reset run
-// after the init and blank the just-filled form.
+// The form follows the workspace: on load, on a switch, and on a refetch,
+// except for a section holding edits to the same workspace not saved yet.
 watch(
-	() => currentWorkspace.value,
-	(workspace) => {
+	currentWorkspace,
+	(workspace, previous) => {
 		if (!workspace) return;
-		// `raster` and `retention` are optional in the SDK; fall back to the
-		// SDK's own defaults (raster "auto"; retention "forever" per scope).
-		raster.value = workspace.settings.raster ?? "auto";
-		retention.value = retentionToForm(workspace.settings.retention);
-		// Review settings are optional in the SDK; fall back to the defaults (one
-		// approval required; the author may approve; reviews optional; downloads
-		// not held).
-		minApprovals.value = workspace.settings.review?.minApprovals ?? 1;
-		authorCanApprove.value =
-			workspace.settings.review?.authorCanApprove ?? true;
-		reviewRequired.value = workspace.settings.review?.required ?? false;
-		gateDownloads.value = workspace.settings.review?.gateDownloads ?? false;
-		formInitialized.value = true;
+		const next = sectionsOf(workspace.settings);
+		const prev =
+			previous?.id === workspace.id ? sectionsOf(previous.settings) : null;
+		const now = edited.value;
+		if (!prev || prev.raster === now.raster) raster.value = next.raster;
+		if (!prev || sameRetention(prev.retention, now.retention))
+			retention.value = retentionToForm(workspace.settings.retention);
+		if (!prev || sameReview(prev.review, now.review))
+			review.value = { ...next.review };
 	},
 	{ immediate: true },
 );
 
-// The full WorkspaceSettings the form currently represents, used both for change
-// detection and for the save payload. `settings` on update is a *replacement*,
-// so carry through fields this form doesn't edit (e.g. the upload cap) rather
-// than dropping them.
-const editedSettings = computed<WorkspaceSettings>(() => ({
-	...currentWorkspace.value?.settings,
-	raster: raster.value,
-	retention: formToRetention(retention.value),
-	review: {
-		minApprovals: minApprovals.value,
-		authorCanApprove: authorCanApprove.value,
-		required: reviewRequired.value,
-		gateDownloads: gateDownloads.value,
-	},
-}));
-
-// The Options card (raster policy) and the Retention card each enable their own
-// Save when their fields changed; both save the whole settings object.
-const hasOptionsChanges = computed(() => {
-	const ws = currentWorkspace.value;
-	if (!ws || !formInitialized.value) return false;
-	// `raster` is optional in the SDK and defaults to "auto"; normalize the saved
-	// value the same way the form does, so an absent value isn't seen as a change
-	// against the form's "auto" default.
-	return editedSettings.value.raster !== (ws.settings.raster ?? "auto");
-});
-const hasRetentionChanges = computed(() => {
-	const ws = currentWorkspace.value;
-	if (!ws || !formInitialized.value) return false;
-	// Compare the form's retention against the saved value, normalizing both the
-	// same way so missing (SDK-defaulted) scopes compare against "forever".
-	const edited = formToRetention(retention.value);
-	const saved = formToRetention(retentionToForm(ws.settings.retention));
-	return RETENTION_TARGETS.some(
-		(target) => !retentionEquals(edited[target], saved[target]),
-	);
-});
-const hasReviewChanges = computed(() => {
-	const ws = currentWorkspace.value;
-	if (!ws || !formInitialized.value) return false;
-	// Normalize the saved values against the same defaults the form fell back to.
-	return (
-		minApprovals.value !== (ws.settings.review?.minApprovals ?? 1) ||
-		authorCanApprove.value !== (ws.settings.review?.authorCanApprove ?? true) ||
-		reviewRequired.value !== (ws.settings.review?.required ?? false) ||
-		gateDownloads.value !== (ws.settings.review?.gateDownloads ?? false)
-	);
-});
-
-async function saveWorkspaceSettings() {
+// Each section saves only its own values. `settings` on update replaces the
+// whole object, so the rest go as saved, including what this page doesn't
+// edit (e.g. the upload cap).
+const saving = ref<Section | null>(null);
+async function save(section: Section) {
 	const workspace = currentWorkspace.value;
 	if (!workspace) return;
-
+	saving.value = section;
 	try {
 		await updateWorkspaceAsync({
 			workspaceId: workspace.id,
-			updates: { settings: editedSettings.value },
+			updates: {
+				settings: { ...workspace.settings, [section]: edited.value[section] },
+			},
 		});
 		toast.success(t("settings.workspace.messages.optionsSaved"));
 	} catch (err) {
 		toast.error(t("settings.workspace.errors.saveFailed"), {
 			description: getErrorMessage(err, t("common.errors.tryAgain")),
 		});
+	} finally {
+		saving.value = null;
 	}
 }
 </script>
 
 <template>
   <SettingsPage
-    :title="t('header.tabs.settings.data')"
+    :title="t('settings.pages.data')"
     :description="t('settings.workspace.dataDescription')"
   >
-    <div
-      v-if="isPendingWorkspaces"
-      class="flex items-center justify-center py-12"
-    >
-      <Loader2 :size="24" class="animate-spin text-muted-foreground" />
-    </div>
+    <LoadingState v-if="isPendingWorkspaces" />
 
     <template v-else-if="currentWorkspace">
-
       <div class="flex flex-col gap-9">
         <!-- Processing: the raster (OCR) policy. -->
         <SettingsSection
@@ -186,10 +175,10 @@ async function saveWorkspaceSettings() {
             <Button
               size="sm"
               variant="outline"
-              :disabled="isUpdating || !hasOptionsChanges"
-              @click="saveWorkspaceSettings"
+              :disabled="isUpdating || !changed.raster"
+              @click="save('raster')"
             >
-              <Loader2 v-if="isUpdating" :size="14" class="animate-spin" />
+              <Loader2 v-if="saving === 'raster'" :size="14" class="animate-spin" />
               {{ t("common.save") }}
             </Button>
           </template>
@@ -220,10 +209,10 @@ async function saveWorkspaceSettings() {
             <Button
               size="sm"
               variant="outline"
-              :disabled="isUpdating || !hasRetentionChanges"
-              @click="saveWorkspaceSettings"
+              :disabled="isUpdating || !changed.retention"
+              @click="save('retention')"
             >
-              <Loader2 v-if="isUpdating" :size="14" class="animate-spin" />
+              <Loader2 v-if="saving === 'retention'" :size="14" class="animate-spin" />
               {{ t("common.save") }}
             </Button>
           </template>
@@ -244,10 +233,10 @@ async function saveWorkspaceSettings() {
             <Button
               size="sm"
               variant="outline"
-              :disabled="isUpdating || !hasReviewChanges"
-              @click="saveWorkspaceSettings"
+              :disabled="isUpdating || !changed.review"
+              @click="save('review')"
             >
-              <Loader2 v-if="isUpdating" :size="14" class="animate-spin" />
+              <Loader2 v-if="saving === 'review'" :size="14" class="animate-spin" />
               {{ t("common.save") }}
             </Button>
           </template>
@@ -256,7 +245,7 @@ async function saveWorkspaceSettings() {
             :label="t('settings.workspace.reviews.required.label')"
             :description="t('settings.workspace.reviews.required.description')"
           >
-            <Switch id="review-required" v-model="reviewRequired" />
+            <Switch id="review-required" v-model="review.required" />
           </SettingsRow>
           <SettingsRow
             for="min-approvals"
@@ -265,7 +254,7 @@ async function saveWorkspaceSettings() {
           >
             <Input
               id="min-approvals"
-              v-model.number="minApprovals"
+              v-model.number="review.minApprovals"
               type="number"
               min="1"
               max="100"
@@ -277,20 +266,20 @@ async function saveWorkspaceSettings() {
             :label="t('settings.workspace.reviews.authorCanApprove.label')"
             :description="t('settings.workspace.reviews.authorCanApprove.description')"
           >
-            <Switch id="author-can-approve" v-model="authorCanApprove" />
+            <Switch id="author-can-approve" v-model="review.authorCanApprove" />
           </SettingsRow>
           <SettingsRow
             for="gate-downloads"
             :label="t('settings.workspace.reviews.gateDownloads.label')"
             :description="t('settings.workspace.reviews.gateDownloads.description')"
           >
-            <Switch id="gate-downloads" v-model="gateDownloads" />
+            <Switch id="gate-downloads" v-model="review.gateDownloads" />
           </SettingsRow>
         </SettingsSection>
 
         <!-- Watched folder (desktop only): auto-upload files from a local folder
              into this workspace. -->
-        <WatchedFolderCard
+        <WatchedFolderSettings
           v-if="isDesktop"
           :workspace-id="currentWorkspaceId ?? ''"
         />
