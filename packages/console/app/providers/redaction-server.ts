@@ -20,10 +20,9 @@ export function createServerRedactionProvider(
 	return {
 		async produce(input: RedactionInput): Promise<RedactionOutput> {
 			const ws = workspaceId();
-			// 0.62: reviewer edits are persisted on the detection (optimistic-locked
-			// by `editSetRev`) and layered at redact time, rather than passed to the
-			// redact call. Set the edits we have — which also clears any stale ones
-			// when the reviewer made none — then redact.
+			// Reviewer edits live on the detection (locked by `editSetRev`) and are
+			// layered in when it is redacted. Set the edits we have, which also
+			// clears stale ones when the reviewer made none, then redact.
 			const detection = await client.detections.getDetection(
 				ws,
 				input.detectionId,
