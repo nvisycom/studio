@@ -88,8 +88,10 @@ function toggle(value: string) {
 		: [...model.value, value];
 }
 // Enter takes the option typed exactly first, then a value to add by hand,
-// then the first match.
+// then the first match. With nothing typed it does nothing, since the first
+// row is then a chosen option and Enter would drop it.
 function onEnter() {
+	if (!term.value.trim()) return;
 	if (exact.value) {
 		toggle(exact.value.value);
 		term.value = "";
