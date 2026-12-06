@@ -4,14 +4,9 @@
  * breakdowns. Range-scoped activity comes from {@link useDetectionTrend}.
  */
 export function useAnalytics() {
-	const { currentWorkspaceId } = useWorkspaceContext();
-
 	const analyticsQuery = workspaceQuery(
 		"analytics",
 		({ client, workspaceId }) => client.analytics.getAnalytics(workspaceId),
-		{
-			key: () => ["analytics", currentWorkspaceId.value],
-		},
 	);
 
 	return {

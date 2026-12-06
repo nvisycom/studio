@@ -1,14 +1,25 @@
 import type { ActivityPayload } from "@nvisy/sdk/datatypes";
+import type { Component } from "vue";
+import {
+	ClipboardCheck,
+	EyeOff,
+	FileText,
+	Link2,
+	Mail,
+	ScanSearch,
+	Settings2,
+	ShieldCheck,
+	Users,
+	Webhook,
+} from "@lucide/vue";
 
 /**
  * An activity's human-readable content, expressed as i18n descriptors so the
  * caller renders it: `t(titleKey)` and `t(messageKey, params)`.
  *
- * The API no longer ships a pre-rendered `description` — each activity carries
- * an optional, typed {@link ActivityPayload} discriminated by `type`, with the
- * event data under a nested `data` object. The client turns it into copy;
- * keeping that mapping here (rather than in the pages) keeps the components
- * declarative and the strings in one place.
+ * Each activity carries an optional, typed {@link ActivityPayload}
+ * discriminated by `type`, with the event data under a nested `data` object;
+ * this module turns it into copy, so the strings live in one place.
  *
  * `category` is the segment before the first dot of `type` (e.g. `workspace`,
  * `member`, `file`), which the UI uses to group, filter and pick an icon.
@@ -22,22 +33,29 @@ export interface ActivityContent {
 	action: string;
 }
 
-// Categories the UI has icons and `activities.category.*` labels for. An event
-// whose prefix isn't one of these (a newer API) falls back to "unknown" so the
-// row doesn't render an unresolved i18n key.
-const KNOWN_CATEGORIES = new Set([
-	"workspace",
-	"member",
-	"invite",
-	"connection",
-	"webhook",
-	"file",
-	"detection",
-	"redaction",
-	"policy",
-	"provider",
-	"review",
-]);
+// Each category's icon. A category the UI has an icon for also has an
+// `activities.category.*` label; an event whose prefix isn't one of these (a
+// newer API) falls back to "unknown" so the row doesn't render an unresolved
+// i18n key.
+const CATEGORY_ICON: Record<string, Component> = {
+	workspace: Settings2,
+	member: Users,
+	invite: Mail,
+	connection: Link2,
+	webhook: Webhook,
+	file: FileText,
+	detection: ScanSearch,
+	redaction: EyeOff,
+	policy: ShieldCheck,
+	provider: Settings2,
+	review: ClipboardCheck,
+};
+const KNOWN_CATEGORIES = new Set(Object.keys(CATEGORY_ICON));
+
+/** An activity category's icon; a generic one for a category it doesn't know. */
+export function activityIcon(category: string): Component {
+	return CATEGORY_ICON[category] ?? Settings2;
+}
 
 /**
  * Map an activity payload to its i18n title/message descriptors plus category.

@@ -27,7 +27,6 @@ export const ALL_STAGES = Object.keys(COUNT_FIELD) as DocumentStage[];
 export function useDocumentStageCounts(
 	filters: MaybeRefOrGetter<CountWorkspaceDocumentStages>,
 ) {
-	const { enabled, currentWorkspaceId } = useWorkspaceContext();
 	const { currentWorkspaceIsLocal } = useWorkspaces();
 	const params = computed(() => toValue(filters));
 
@@ -36,13 +35,8 @@ export function useDocumentStageCounts(
 		({ client, workspaceId }) =>
 			client.documents.countDocumentStages(workspaceId, params.value),
 		{
-			key: () => [
-				"documents",
-				currentWorkspaceId.value,
-				"stages",
-				JSON.stringify(params.value),
-			],
-			enabled: () => enabled() && !currentWorkspaceIsLocal.value,
+			extraKey: () => ["stages", JSON.stringify(params.value)],
+			enabled: () => !currentWorkspaceIsLocal.value,
 		},
 	);
 

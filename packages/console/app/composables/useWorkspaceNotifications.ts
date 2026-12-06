@@ -11,25 +11,19 @@ export function useWorkspaceNotifications(options: { list?: boolean } = {}) {
 	const { $nvisyClient } = useNuxtApp();
 	const { currentWorkspaceId, currentWorkspaceIsLocal } = useWorkspaces();
 	// Opens the account's stream, which keeps the count below fresh.
-	useNotifications();
-
-	function requireClient() {
-		const client = $nvisyClient.value;
-		if (!client) throw new Error("Not authenticated");
-		return client;
-	}
+	const { requireClient } = useNotifications();
 
 	const scope = computed<AccountNotificationsQuery>(() => ({
 		workspace: currentWorkspaceId.value ?? undefined,
 	}));
-	const workspaceKey = () => currentWorkspaceId.value ?? "";
+	const scopeKey = () => currentWorkspaceId.value ?? "";
 	const enabled = () =>
 		!!$nvisyClient.value &&
 		!!currentWorkspaceId.value &&
 		!currentWorkspaceIsLocal.value;
 
 	const unreadQuery = useQuery({
-		key: () => [...UNREAD_COUNT_KEY, workspaceKey()],
+		key: () => [...UNREAD_COUNT_KEY, scopeKey()],
 		query: () =>
 			requireClient().notifications.getUnreadNotificationsStatus(scope.value),
 		enabled,
@@ -38,20 +32,16 @@ export function useWorkspaceNotifications(options: { list?: boolean } = {}) {
 
 	// Only the inbox lists them, not every page that shows the count. Always
 	// stale, so opening the inbox fetches what was read since.
-	const listQuery = useQuery({
-		key: () => ["notifications", "list", workspaceKey()],
-		query: () => requireClient().notifications.listNotifications(scope.value),
+	const list = useCursorQuery({
+		key: () => ["notifications", "list", scopeKey()],
+		page: (after) =>
+			requireClient().notifications.listNotifications({
+				...scope.value,
+				...(after && { after }),
+			}),
 		enabled: () => !!options.list && enabled(),
 		staleTime: 0,
 	});
-	const {
-		items: notifications,
-		hasMore,
-		loadMore,
-		isLoadingMore,
-	} = useCursorPagination(listQuery.data, (after) =>
-		requireClient().notifications.listNotifications({ ...scope.value, after }),
-	);
 
 	// Marking read changes the account's count, so the stream refreshes this one.
 	const markAllReadMutation = useMutation({
@@ -65,14 +55,14 @@ export function useWorkspaceNotifications(options: { list?: boolean } = {}) {
 
 	return {
 		unreadCount,
-		notifications,
-		hasMore,
-		loadMore,
-		isLoadingMore,
-		isLoading: listQuery.isLoading,
-		error: listQuery.error,
+		notifications: list.items,
+		hasMore: list.hasMore,
+		loadMore: list.loadMore,
+		isLoadingMore: list.isLoadingMore,
+		isLoading: list.isLoading,
+		error: list.error,
 		/** Fetch the list again (the inbox's retry). */
-		load: () => listQuery.refetch(),
+		load: () => list.refetch(),
 		markRead,
 		markAllRead: () => markAllReadMutation.mutateAsync(),
 		isMarkingAllRead: markAllReadMutation.isLoading,

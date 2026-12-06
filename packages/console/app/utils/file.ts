@@ -58,13 +58,11 @@ export function isAcceptedFileName(fileName: string): boolean {
 	);
 }
 
-// NOTE: how a file is *previewed* (image / text / DOCX / …) is no longer decided
-// here. That classification now lives in the studio renderer registry
-// (`components/pages/studio/preview/renderers.ts`), which maps an extension to its view
-// component, detection source, and preview options in one place — so a new format
-// is one registry entry, not a set of predicates + arrays to keep in sync. This
-// file keeps only the *upload* allowlist (`ACCEPTED_EXTENSIONS`) and generic file
-// helpers (extension, size, icon), which aren't preview-specific.
+// How a file is previewed (image / text / DOCX / …) is the studio renderer
+// registry's call (`components/pages/studio/preview/renderers.ts`), which maps
+// an extension to its view, detection source and preview options in one place.
+// This file holds the upload allowlist (`ACCEPTED_EXTENSIONS`) and the generic
+// file helpers (extension, size, icon).
 
 /**
  * Fetch a file's content and expose it as an object URL (e.g. for an <img>/

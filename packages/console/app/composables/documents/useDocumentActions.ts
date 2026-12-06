@@ -33,10 +33,10 @@ export interface DocumentActionHandlers {
 }
 
 /**
- * The right-click action list for a document, shared by the table and grid
- * views. When the document is part of a multi-selection the menu switches to
- * bulk actions (open / download / delete the whole selection); otherwise it's
- * the single document's actions.
+ * A document's action list, for its row menu and right-click. When the
+ * document is part of a multi-selection the menu switches to bulk actions
+ * (open / download / export / delete the whole selection); otherwise it's the
+ * single document's actions.
  */
 export function useDocumentActions(
 	selection: Selection,
