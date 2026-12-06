@@ -217,7 +217,10 @@ const topItems = computed(() => [
 ]);
 const topActiveUrl = computed(() => {
 	if (route.path === wLink("/inbox")) return wLink("/inbox");
-	if (route.path === wLink("/reviews") && route.query.assignee === "me")
+	if (
+		route.path === wLink("/reviews") &&
+		(route.query.assignee === "me" || route.query.assignee === accountId.value)
+	)
 		return myReviewsUrl.value;
 	return activeUrl.value;
 });

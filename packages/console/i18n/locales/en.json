@@ -2656,7 +2656,8 @@
 			"updateFailed": "Couldn't update the review. Please try again.",
 			"createFailed": "Couldn't open the review. Please try again.",
 			"deleteFailed": "Couldn't delete the review. Please try again.",
-			"noRedaction": "Redact the document before approving the review."
+			"noRedaction": "Redact the document before approving the review.",
+			"accountFailed": "Couldn't load your account to find your reviews"
 		}
 	},
 	"detections": {

@@ -2656,7 +2656,8 @@
 			"updateFailed": "Prüfung konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
 			"createFailed": "Prüfung konnte nicht eröffnet werden. Bitte erneut versuchen.",
 			"deleteFailed": "Prüfung konnte nicht gelöscht werden. Bitte erneut versuchen.",
-			"noRedaction": "Schwärzen Sie das Dokument, bevor Sie die Prüfung genehmigen."
+			"noRedaction": "Schwärzen Sie das Dokument, bevor Sie die Prüfung genehmigen.",
+			"accountFailed": "Ihr Konto konnte nicht geladen werden, um Ihre Prüfungen zu finden"
 		}
 	},
 	"detections": {

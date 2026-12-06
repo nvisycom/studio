@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { Check, ChevronDown, ClipboardCheck, FileText } from "@lucide/vue";
+import {
+	Check,
+	ChevronDown,
+	CircleAlert,
+	ClipboardCheck,
+	FileText,
+} from "@lucide/vue";
 import type { ReviewStatus, WorkspaceReview } from "@nvisy/sdk/datatypes";
 import type { VirtualColumn } from "#console/components/ui/virtual-table";
 import { VirtualTable } from "#console/components/ui/virtual-table";
@@ -30,36 +36,45 @@ const { relativeTime } = useRelativeTime();
 
 const statusOpen = ref(false);
 const statusFilter = ref<"all" | ReviewStatus>("all");
-const assignee = ref("all");
 
-// `?assignee=me` (the sidebar's "My reviews") and the assignee filter follow
-// each other: the query filters the list to you once your account id is known,
-// and choosing another assignee drops it, so the sidebar marks "My reviews"
-// only while the list shows yours.
+// The assignee filter lives in the URL (`?assignee=`), so a link, a reload or
+// the sidebar's "My reviews" (`?assignee=me`) opens the list filtered. Choosing
+// yourself writes "me", so the sidebar marks "My reviews" exactly while the
+// list shows yours.
 const route = useRoute();
 const router = useRouter();
-const { accountId } = useAccount();
-watch(
-	[() => route.query.assignee, accountId],
-	([wanted, me]) => {
-		if (wanted === "me" && me) assignee.value = me;
-		else if (wanted !== "me" && assignee.value === me) assignee.value = "all";
-	},
-	{ immediate: true },
+const {
+	accountId,
+	error: accountError,
+	refresh: refreshAccount,
+} = useAccount();
+const assigneeParam = computed(() =>
+	typeof route.query.assignee === "string" ? route.query.assignee : null,
 );
-watch(assignee, (chosen) => {
-	const mine = !!accountId.value && chosen === accountId.value;
-	if (mine === (route.query.assignee === "me")) return;
-	router.replace({
-		query: { ...route.query, assignee: mine ? "me" : undefined },
-	});
+const assignee = computed<string>({
+	get: () =>
+		assigneeParam.value === "me"
+			? (accountId.value ?? "all")
+			: (assigneeParam.value ?? "all"),
+	set: (chosen) => {
+		const param =
+			chosen === "all" ? undefined : chosen === accountId.value ? "me" : chosen;
+		router.replace({ query: { ...route.query, assignee: param } });
+	},
 });
 
-// `null` while "My reviews" waits on your account id, so the list doesn't
-// show every assignee's reviews first.
+// "My reviews" can't filter without your account id: the list waits for it
+// (rather than showing every assignee's reviews first), and says so with a
+// retry if it fails to load.
+const waitingOnAccount = computed(
+	() => assigneeParam.value === "me" && !accountId.value,
+);
+const accountFailed = computed(
+	() => waitingOnAccount.value && !!accountError.value,
+);
+
 const query = computed(() => {
-	if (route.query.assignee === "me" && assignee.value !== accountId.value)
-		return null;
+	if (waitingOnAccount.value) return null;
 	return {
 		...(assignee.value !== "all" ? { assignee: assignee.value } : {}),
 		...(statusFilter.value !== "all"
@@ -139,15 +154,21 @@ function openReview(review: WorkspaceReview) {
   <div class="relative min-h-0 flex-1">
     <VirtualTable
       :rows="rows"
-      :loading="isLoading || query === null"
+      :loading="isLoading || (waitingOnAccount && !accountFailed)"
       :active-filter-count="Number(statusFilter !== 'all') + Number(assignee !== 'all')"
       @reset-filters="statusFilter = 'all'; assignee = 'all'"
       :columns="columns"
-      :empty="{
-        icon: ClipboardCheck,
-        title: t('reviews.empty.title'),
-        description: t('reviews.empty.hint'),
-      }"
+      :empty="accountFailed
+        ? {
+          icon: CircleAlert,
+          title: t('reviews.errors.accountFailed'),
+          description: getErrorMessage(accountError, t('common.errors.tryAgain')),
+        }
+        : {
+          icon: ClipboardCheck,
+          title: t('reviews.empty.title'),
+          description: t('reviews.empty.hint'),
+        }"
       @load-more="handleLoadMore"
       @row-dblclick="openReview"
     >
@@ -179,6 +200,11 @@ function openReview(review: WorkspaceReview) {
           </PopoverContent>
         </Popover>
         <ReviewAssigneeFilter v-model="assignee" />
+      </template>
+      <template v-if="accountFailed" #empty-action>
+        <Button variant="outline" size="sm" @click="refreshAccount()">
+          {{ t("error.actions.retry") }}
+        </Button>
       </template>
       <!-- Document + review purpose, opening the document in the studio. -->
       <template #cell-document="{ row }">
