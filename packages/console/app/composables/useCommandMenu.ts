@@ -82,16 +82,14 @@ export function useCommandMenu() {
 	// the request back down.
 
 	async function createInviteCode() {
-		// The origin of the server issuing the code, even if it changes meanwhile.
+		// The console of the server issuing the code, even if it changes meanwhile.
 		const origin = consoleOrigin.value;
 		try {
 			const result = await generateCodeAsync({
 				invitedRole: "editor",
 				expiresIn: "in7Days",
 			});
-			await navigator.clipboard.writeText(
-				`${origin}/join/${result.inviteCode}`,
-			);
+			await navigator.clipboard.writeText(inviteUrl(origin, result.inviteCode));
 			toast.success(t("commandMenu.actions.inviteCodeCreated"));
 		} catch {
 			toast.error(t("commandMenu.actions.inviteCodeFailed"));
