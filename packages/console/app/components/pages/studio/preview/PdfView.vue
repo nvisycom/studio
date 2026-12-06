@@ -95,6 +95,16 @@ async function render(url: string, target: HTMLElement) {
 		// Bytes in hand; SuperDoc now lays the document out (the slow phase).
 		emit("phase", { status: "rendering" });
 
+		// A load or parse failure ends the loader with the reason, for whichever
+		// path reports it first.
+		const fail = (error: unknown) => {
+			if (props.contentUrl !== url) return;
+			emit("phase", {
+				status: "error",
+				message: getErrorMessage(error, t("studio.preview.pdfFailed")),
+			});
+		};
+
 		target.replaceChildren();
 		target.id =
 			target.id || `studio-pdf-${Math.random().toString(36).slice(2)}`;
@@ -114,8 +124,14 @@ async function render(url: string, target: HTMLElement) {
 				pdf: {
 					pdfLib: {
 						...pdfLib,
-						// SuperDoc passes a data URL; PDF.js 6 requires an options object.
-						getDocument: (url: string) => pdfLib.getDocument({ url }),
+						// SuperDoc hands over the file's bytes, which PDF.js takes as
+						// `data` in its options object. SuperDoc only logs a document
+						// that fails to load, so the failure is reported from here.
+						getDocument: (source: ArrayBuffer | Uint8Array) => {
+							const task = pdfLib.getDocument({ data: source });
+							task.promise.catch(fail);
+							return task;
+						},
 					},
 					setWorker: false,
 					textLayer: true,
@@ -132,14 +148,7 @@ async function render(url: string, target: HTMLElement) {
 				emit("phase", { status: "ready" });
 				scheduleRepaint();
 			},
-			// Surface a load/parse failure so the loader doesn't hang forever.
-			onException: (error: unknown) => {
-				if (props.contentUrl !== url) return;
-				emit("phase", {
-					status: "error",
-					message: getErrorMessage(error, t("studio.preview.pdfFailed")),
-				});
-			},
+			onException: fail,
 		}) as { destroy?: () => void };
 
 		// Pages render lazily and re-render on zoom; watch the viewer subtree and
