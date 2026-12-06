@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { NuxtError } from "#app";
 import { ErrorView } from "#console/components/shared";
-import ThemeToggle from "#console/components/layout/footer/ThemeToggle.vue";
+import ThemeToggle from "#console/components/layout/preferences/ThemeToggle.vue";
 
 defineProps<{ error: NuxtError }>();
 </script>

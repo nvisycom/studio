@@ -16,12 +16,12 @@ import {
  * Unlike the tag-field `LabelPicker`, every label is visible at once (grouped),
  * which is what makes it quick to scan — fitting a "what should I detect?" step.
  */
-const { t } = useI18n();
+const { t, te } = useI18n();
 
 const model = defineModel<string[]>({ default: () => [] });
 
 // The catalogue grouped by category (uncategorized last), plus a name resolver.
-const { sections, labelName, isLoading } = useLabelOptions(() => []);
+const { sections, labelName, isLoading } = useLabelOptions();
 
 // The category a section belongs to, for the colour dot + header name. The
 // option sections key catalogue groups as `cat:<category>` (or `uncategorized`).
@@ -31,8 +31,7 @@ function sectionCategory(key: string): string | null {
 function categoryName(category: string | null): string {
 	if (!category) return t("studio.audit.uncategorized");
 	const key = `studio.audit.categories.${category}`;
-	const name = t(key);
-	return name === key ? category : name;
+	return te(key) ? t(key) : category;
 }
 
 const selected = (id: string) => model.value.includes(id);
@@ -92,11 +91,7 @@ function toggleSection(
             aria-hidden="true"
           />
           <span class="truncate font-medium text-foreground">
-            {{
-              sectionCategory(section.key)
-                ? categoryName(sectionCategory(section.key))
-                : (section.label ?? categoryName(null))
-            }}
+            {{ categoryName(sectionCategory(section.key)) }}
           </span>
           <span class="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
             {{

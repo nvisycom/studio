@@ -3,7 +3,7 @@ import type { NuxtError } from "#app";
 import { ServerOff } from "@lucide/vue";
 import { ErrorView } from "#console/components/shared";
 import { Button } from "#console/components/ui/button";
-import ThemeToggle from "#console/components/layout/footer/ThemeToggle.vue";
+import ThemeToggle from "#console/components/layout/preferences/ThemeToggle.vue";
 import AppTitlebar from "~/components/AppTitlebar.vue";
 
 const props = defineProps<{

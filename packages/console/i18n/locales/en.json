@@ -82,8 +82,7 @@
 			"loading": "Loading labels…",
 			"uncategorized": "Other",
 			"remove": "Remove {name}",
-			"search": "Search labels…",
-			"custom": "Custom"
+			"search": "Search labels…"
 		},
 		"tagInput": {
 			"placeholder": "Add a tag",
@@ -400,10 +399,7 @@
 				"all": "No documents yet",
 				"review": "No documents need review",
 				"redact": "No documents to redact",
-				"redacted": "No redacted documents",
-				"description": "Upload your first document to get started",
-				"filterDescription": "Try adjusting your search or filters",
-				"title": "No documents found"
+				"redacted": "No redacted documents"
 			}
 		},
 		"filters": {
@@ -422,8 +418,7 @@
 			"delete": "Delete",
 			"export": "Export",
 			"import": "Import",
-			"assign": "Assign",
-			"clearFilters": "Clear filters"
+			"assign": "Assign"
 		},
 		"dialogs": {
 			"delete": {
@@ -915,9 +910,6 @@
 				}
 			},
 			"notConfiguredHint": "This server has no app set up for this provider yet.",
-			"badges": {
-				"new": "New"
-			},
 			"clearFilters": "Clear filters",
 			"noResults": "No integrations found",
 			"noResultsHint": "Try adjusting your search or filters"
@@ -1238,8 +1230,7 @@
 		"profile": "Profile",
 		"apiTokens": "API tokens",
 		"members": "Members",
-		"myReviews": "My reviews",
-		"team": "Team"
+		"myReviews": "My reviews"
 	},
 	"health": {
 		"status": {
@@ -1249,8 +1240,7 @@
 			"unknown": "Status unknown"
 		},
 		"tooltip": {
-			"unavailable": "Status unavailable",
-			"loading": "Loading status…"
+			"unavailable": "Status unavailable"
 		}
 	},
 	"studio": {
@@ -1512,8 +1502,7 @@
 		"title": "Policies",
 		"create": "New policy",
 		"empty": {
-			"title": "No policies yet",
-			"description": "Create one to define redaction rules."
+			"title": "No policies yet"
 		},
 		"table": {
 			"name": "Name",
@@ -1774,13 +1763,7 @@
 					"article9_with_reid_hardening": "Article 9 + re-ID hardening",
 					"article9_and10": "Articles 9 & 10"
 				}
-			},
-			"clearSearch": "Clear search",
-			"noResults": "No templates match your search.",
-			"slugEmpty": "Enter a name using letters or numbers to generate a slug.",
-			"slugHint": "Generated from the name. URL-safe and permanent.",
-			"slugLabel": "Slug",
-			"slugPlaceholder": "hipaa-safe-harbor"
+			}
 		},
 		"promote": {
 			"title": "Make this policy editable",
@@ -2573,8 +2556,7 @@
 		"verification": "Verification",
 		"reference": "Reference",
 		"verifyHint": "Anyone with the redacted file can check it here, no account needed.",
-		"derivedPolicy": "Chosen labels",
-		"loadFailed": "Couldn't load this certificate."
+		"derivedPolicy": "Chosen labels"
 	},
 	"inbox": {
 		"title": "Inbox",
