@@ -2,6 +2,7 @@
 import type { WorkspaceReview } from "@nvisy/sdk/datatypes";
 import type { Component } from "vue";
 import { ClipboardCheck, MessageSquareWarning } from "@lucide/vue";
+import { Button } from "#console/components/ui/button";
 import OverviewList from "./OverviewList.vue";
 
 /**
@@ -143,6 +144,16 @@ const REASON_ICON: Record<Reason, Component> = {
           {{ relativeTime(item.review.updatedAt) }}
         </span>
       </NuxtLink>
+    </li>
+    <!-- A sent-back page that failed: what's listed is partial, so say so. -->
+    <li
+      v-if="authoredMoreError"
+      class="flex h-10 items-center gap-3 px-4 text-xs text-muted-foreground"
+    >
+      <span class="min-w-0 flex-1 truncate">{{ t("overview.attention.loadMoreFailed") }}</span>
+      <Button variant="ghost" size="sm" @click="loadMoreAuthored().catch(() => {})">
+        {{ t("error.actions.retry") }}
+      </Button>
     </li>
   </OverviewList>
 </template>

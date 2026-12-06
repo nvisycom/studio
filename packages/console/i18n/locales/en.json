@@ -340,7 +340,8 @@
 			"reason": {
 				"approve": "Awaiting your approval",
 				"changes": "Changes requested"
-			}
+			},
+			"loadMoreFailed": "Couldn't load all of your sent-back reviews."
 		},
 		"recentDetections": {
 			"title": "Recent detections",
@@ -386,7 +387,8 @@
 			"cancelButton": "Cancel",
 			"submitButton": "Create workspace",
 			"submitLocalButton": "Create local workspace",
-			"typeLabel": "Workspace type"
+			"typeLabel": "Workspace type",
+			"defaultName": "Workspace"
 		}
 	},
 	"documents": {
@@ -1634,7 +1636,8 @@
 				"values": "Enter at least one value.",
 				"entryLabel": "Pick a label for this entry.",
 				"noEntries": "Add at least one label.",
-				"hiddenScope": "A condition this editor can't show names a scope this policy no longer defines."
+				"hiddenScope": "A condition this editor can't show names a scope this policy no longer defines.",
+				"settings": "An action's settings are out of range."
 			}
 		},
 		"delete": {
