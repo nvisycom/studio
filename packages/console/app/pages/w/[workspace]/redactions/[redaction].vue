@@ -14,6 +14,7 @@ import {
 	ShieldCheck,
 	Upload,
 } from "@lucide/vue";
+import type { PolicyRecord } from "@nvisy/sdk/datatypes";
 import type { Component } from "vue";
 import { toast } from "vue-sonner";
 import { EntityAvatar } from "#console/components/avatar";
@@ -75,12 +76,26 @@ function shortDigest(digest: string): string {
 	return `${digest.slice(0, 16)}…`;
 }
 
+// The workspace's derived policies: those minted from the labels a detection
+// was started with, named by a content hash that says nothing to a reader.
+const { policies } = usePolicies();
+const derivedIds = computed(
+	() =>
+		new Set(
+			(policies.value ?? [])
+				.filter((p) => p.kind === "derived")
+				.map((p) => p.id),
+		),
+);
+
 /**
- * A policy's name to show. A policy minted from the labels a detection was
- * started with is named by a content hash, which says nothing to a reader.
+ * A policy's name to show: a derived one as such, any other by the name the
+ * certificate recorded.
  */
-function policyName(name: string): string {
-	return /^[0-9a-f]{16,}$/i.test(name) ? t("certificates.derivedPolicy") : name;
+function policyName(policy: PolicyRecord): string {
+	return derivedIds.value.has(policy.id)
+		? t("certificates.derivedPolicy")
+		: policy.name;
 }
 
 const dateFormat = computed(
@@ -384,7 +399,7 @@ async function download() {
               :key="policy.id"
               class="flex min-w-0 flex-col"
             >
-              <span class="truncate" :title="policy.name">{{ policyName(policy.name) }}</span>
+              <span class="truncate" :title="policy.name">{{ policyName(policy) }}</span>
               <span class="font-mono text-[11.5px] text-muted-foreground" :title="policy.digest">
                 {{ shortDigest(policy.digest) }}
               </span>
