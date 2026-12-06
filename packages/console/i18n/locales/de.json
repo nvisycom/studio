@@ -10,34 +10,32 @@
 				"explore": "Erkunden",
 				"providers": "Anbieter"
 			},
-			"settings": {
-				"general": "Allgemein",
-				"notifications": "Benachrichtigungen",
-				"data": "Daten"
-			},
 			"policies": {
 				"index": "Übersicht",
 				"templates": "Vorlagen"
 			},
 			"observability": {
-				"detections": "Erkennungen",
 				"analytics": "Analytik",
 				"logs": "Aktivitätsprotokoll"
+			},
+			"settings": {
+				"data": "Daten",
+				"general": "Allgemein",
+				"notifications": "Benachrichtigungen"
 			}
 		},
 		"category": {
 			"overview": "Übersicht",
 			"documents": "Dokumente",
 			"studio": "Studio",
-			"team": "Team",
 			"policies": "Richtlinien",
 			"integrations": "Integrationen",
 			"analytics": "Analysen",
-			"billing": "Abrechnung",
 			"settings": "Einstellungen",
 			"webhooks": "Webhooks",
 			"reviews": "Prüfungen",
-			"detections": "Erkennungen"
+			"detections": "Erkennungen",
+			"team": "Team"
 		}
 	},
 	"common": {
@@ -45,7 +43,9 @@
 		"cancel": "Abbrechen",
 		"errors": {
 			"tryAgain": "Bitte versuchen Sie es erneut.",
-			"generic": "Etwas ist schiefgelaufen"
+			"generic": "Etwas ist schiefgelaufen",
+			"loadFailed": "Konnte nicht geladen werden",
+			"timedOut": "Der Server hat nicht rechtzeitig geantwortet."
 		},
 		"time": {
 			"justNow": "Gerade eben",
@@ -82,8 +82,8 @@
 			"loading": "Labels werden geladen…",
 			"uncategorized": "Andere",
 			"remove": "{name} entfernen",
-			"custom": "Benutzerdefiniert",
-			"search": "Labels suchen…"
+			"search": "Labels suchen…",
+			"custom": "Benutzerdefiniert"
 		},
 		"tagInput": {
 			"placeholder": "Tag hinzufügen",
@@ -94,7 +94,9 @@
 		},
 		"close": "Schließen",
 		"remove": "Entfernen",
-		"copyFailed": "Kopieren in die Zwischenablage nicht möglich."
+		"copyFailed": "Kopieren in die Zwischenablage nicht möglich.",
+		"uploadAvatar": "Avatar hochladen",
+		"loading": "Wird geladen…"
 	},
 	"settings": {
 		"workspace": {
@@ -125,16 +127,7 @@
 			},
 			"options": {
 				"title": "Arbeitsbereich-Optionen",
-				"description": "Konfigurieren Sie, wie Ihr Arbeitsbereich Dokumente und Zusammenarbeit handhabt.",
 				"footer": "Diese Einstellungen betreffen alle Dokumente in diesem Arbeitsbereich.",
-				"autoCleanup": {
-					"label": "Automatische Bereinigung",
-					"description": "Verarbeitete Dateien nach Ablauf automatisch löschen."
-				},
-				"enableComments": {
-					"label": "Kommentare aktivieren",
-					"description": "Teammitgliedern erlauben, Kommentare zu Dokumenten hinzuzufügen."
-				},
 				"raster": {
 					"label": "OCR",
 					"description": "Text aus gescannten Dokumenten und Bildern extrahieren.",
@@ -157,7 +150,8 @@
 						"persistent": "Für Tage behalten",
 						"ephemeral": "Nicht behalten"
 					},
-					"footer": "Gilt für alle Daten in diesem Arbeitsbereich."
+					"footer": "Gilt für alle Daten in diesem Arbeitsbereich.",
+					"daysFor": "{target}, in Tagen"
 				}
 			},
 			"leave": {
@@ -317,66 +311,24 @@
 				"clearFailed": "Überwachung konnte nicht beendet werden"
 			}
 		},
-		"dangerZone": "Gefahrenzone"
+		"dangerZone": "Gefahrenzone",
+		"pages": {
+			"general": "Allgemein",
+			"notifications": "Benachrichtigungen",
+			"data": "Daten",
+			"members": "Mitglieder"
+		}
 	},
 	"overview": {
 		"welcome": {
 			"title": "Willkommen zurück",
 			"titleFirst": "Willkommen",
-			"subtitle": "Das passiert gerade in {workspace}",
 			"description": "Erstellen Sie Ihren ersten Arbeitsbereich, um mit Ihrem Team sensible Daten zu erkennen und zu schwärzen.",
 			"createWorkspace": "Arbeitsbereich erstellen",
 			"setupProfile": "Profil einrichten",
 			"localDescription": "Öffnen Sie einen Ordner, um zu beginnen. Seine Dateien werden zu Ihren Dokumenten – auf Ihrem Gerät erkannt und anonymisiert, nichts verlässt Ihren Rechner.",
 			"openFolder": "Ordner öffnen",
 			"openFolderFailed": "Dieser Ordner konnte nicht geöffnet werden"
-		},
-		"workspace": {
-			"members": "Mitglieder",
-			"policies": "Richtlinien",
-			"created": "Erstellt",
-			"badges": {
-				"requireApproval": "Genehmigung erforderlich"
-			}
-		},
-		"actions": {
-			"setupProfile": {
-				"description": "Vervollständigen Sie Ihr Profil, um Ihre Erfahrung zu personalisieren und Ihrem Team zu helfen, Sie zu identifizieren."
-			},
-			"createWorkspace": {
-				"description": "Arbeitsbereiche halten Dokumente, Richtlinien und Teamzugriff getrennt."
-			},
-			"apiTokens": {
-				"description": "Erstellen Sie einen API-Token, um Nvisy in Ihre Anwendungen zu integrieren und Workflows zu automatisieren."
-			}
-		},
-		"features": {
-			"documentManagement": {
-				"description": "Laden Sie Dokumente hoch, organisieren und verwalten Sie diese in einem sicheren, zentralen Arbeitsbereich."
-			},
-			"aiPowered": {
-				"description": "Extrahieren Sie Informationen, fassen Sie Inhalte zusammen und erhalten Sie Antworten aus Ihren Dokumenten mit KI."
-			},
-			"teamCollaboration": {
-				"description": "Laden Sie Teammitglieder ein, weisen Sie Rollen zu und arbeiten Sie nahtlos zusammen."
-			},
-			"secureCompliant": {
-				"description": "Sicherheit auf Unternehmensniveau mit Verschlüsselung und Compliance-Kontrollen."
-			}
-		},
-		"resources": {
-			"documentation": {
-				"description": "Erfahren Sie, wie Sie loslegen und alle Funktionen erkunden"
-			},
-			"apiReference": {
-				"description": "Integrieren Sie Nvisy in Ihre Anwendungen"
-			},
-			"quickStart": {
-				"description": "Starten Sie in wenigen Minuten"
-			},
-			"support": {
-				"description": "Erhalten Sie Hilfe von unserem Team"
-			}
 		},
 		"viewAll": "Alle anzeigen",
 		"metrics": {
@@ -415,7 +367,6 @@
 		"addWorkspace": "Arbeitsbereich hinzufügen",
 		"localGroup": "Lokal",
 		"serverGroup": "Arbeitsbereiche",
-		"localLabel": "Lokal",
 		"create": {
 			"title": "Arbeitsbereich erstellen",
 			"description": "Richten Sie einen neuen Arbeitsbereich ein, um Ihre Dokumente und Workflows zu organisieren.",
@@ -427,7 +378,6 @@
 			"folderChoose": "Ordner wählen",
 			"folderChange": "Ändern",
 			"folderHint": "Seine Dateien werden zu den Dokumenten dieses Arbeitsbereichs. Nichts verlässt Ihr Gerät.",
-			"localDescription": "Ein lokaler Arbeitsbereich ist ein Ordner auf Ihrem Gerät.",
 			"nameLabel": "Name des Arbeitsbereichs",
 			"namePlaceholder": "Mein Arbeitsbereich",
 			"slugLabel": "Slug",
@@ -440,21 +390,20 @@
 			"folderError": "Dieser Ordner konnte nicht geöffnet werden",
 			"cancelButton": "Abbrechen",
 			"submitButton": "Arbeitsbereich erstellen",
-			"submitLocalButton": "Lokalen Arbeitsbereich erstellen"
+			"submitLocalButton": "Lokalen Arbeitsbereich erstellen",
+			"typeLabel": "Art des Arbeitsbereichs"
 		}
 	},
 	"documents": {
-		"page": {
-			"description": "Verwalten Sie Ihre hochgeladenen Dokumente"
-		},
-		"selection": {
-			"delete": "Löschen"
-		},
 		"table": {
 			"empty": {
-				"title": "Keine Dokumente gefunden",
+				"all": "Noch keine Dokumente",
+				"review": "Keine Dokumente warten auf Prüfung",
+				"redact": "Keine Dokumente zu schwärzen",
+				"redacted": "Keine geschwärzten Dokumente",
 				"description": "Laden Sie Ihr erstes Dokument hoch, um zu beginnen",
-				"filterDescription": "Versuchen Sie, Ihre Suche oder Filter anzupassen"
+				"filterDescription": "Versuchen Sie, Ihre Suche oder Filter anzupassen",
+				"title": "Keine Dokumente gefunden"
 			}
 		},
 		"filters": {
@@ -471,10 +420,10 @@
 			"open": "Öffnen",
 			"openInStudio": "In Studio öffnen",
 			"delete": "Löschen",
-			"clearFilters": "Filter löschen",
 			"export": "Exportieren",
 			"import": "Importieren",
-			"assign": "Zuweisen"
+			"assign": "Zuweisen",
+			"clearFilters": "Filter löschen"
 		},
 		"dialogs": {
 			"delete": {
@@ -545,12 +494,8 @@
 			"intermediate": "Zwischenergebnis"
 		},
 		"stage": {
-			"uploaded": "Hochgeladen",
 			"detecting": "Wird erkannt",
-			"failed": "Erkennung fehlgeschlagen",
-			"detected": "Zu schwärzen",
 			"redacted": "Geschwärzt",
-			"in_review": "In Prüfung",
 			"approved": "Freigegeben"
 		},
 		"groups": {
@@ -566,8 +511,10 @@
 			"select": "{name} auswählen",
 			"selectGroup": "Alle in {name} auswählen",
 			"actions": "Aktionen für {name}",
-			"showMore": "Mehr anzeigen · {n} übrig",
-			"groupFailed": "Diese Dokumente konnten nicht geladen werden."
+			"showMore": "Mehr anzeigen",
+			"showMoreLeft": "Mehr anzeigen · {n} übrig",
+			"groupFailed": "Diese Dokumente konnten nicht geladen werden.",
+			"showMoreFailed": "Weitere konnten nicht geladen werden. Erneut versuchen"
 		},
 		"tabs": {
 			"all": "Alle",
@@ -579,19 +526,13 @@
 	},
 	"members": {
 		"page": {
-			"description": "Verwalten Sie Ihre Teammitglieder und Einladungen",
 			"tabs": {
-				"teamMembers": "Teammitglieder",
+				"teamMembers": "Mitglieder",
 				"pendingInvites": "Ausstehende Einladungen"
 			}
 		},
 		"forms": {
 			"invite": {
-				"title": "Mitglieder einladen",
-				"description": "Senden Sie Einladungen an neue Teammitglieder",
-				"emailPlaceholder": "email{'@'}beispiel.com",
-				"button": "Einladung senden",
-				"createLink": "Einladungslink erstellen",
 				"expiry": {
 					"label": "Läuft ab in",
 					"24hours": "24 Stunden",
@@ -614,7 +555,6 @@
 				"member": "Mitglied",
 				"invite": "Einladung",
 				"role": "Rolle",
-				"twoFA": "2FA",
 				"joined": "Beigetreten",
 				"invited": "Eingeladen",
 				"expires": "Läuft ab"
@@ -628,21 +568,17 @@
 				"copyLink": "Link kopieren"
 			},
 			"status": {
-				"enabled": "Aktiviert",
-				"disabled": "Deaktiviert",
 				"emailInvite": "E-Mail-Einladung",
 				"linkInvite": "Offene Einladung"
 			},
 			"empty": {
 				"noMembers": "Keine Mitglieder gefunden",
-				"noMembersDescription": "Keine Mitglieder entsprechen Ihren aktuellen Filtern. Versuchen Sie, Ihre Suchkriterien anzupassen.",
 				"noPendingInvites": "Keine ausstehenden Einladungen",
+				"noMembersDescription": "Keine Mitglieder entsprechen Ihren aktuellen Filtern. Versuchen Sie, Ihre Suchkriterien anzupassen.",
 				"noPendingInvitesDescription": "Keine ausstehenden Einladungen entsprechen Ihren aktuellen Filtern."
 			}
 		},
 		"messages": {
-			"inviteFooter": "Eingeladene Mitglieder erhalten eine E-Mail mit Anweisungen zum Beitritt zum Arbeitsbereich.",
-			"inviteSent": "Einladung erfolgreich gesendet",
 			"memberRemoved": "Mitglied erfolgreich entfernt",
 			"memberUpdated": "Mitgliedsrolle erfolgreich aktualisiert",
 			"membersRemoved": "Mitglieder erfolgreich entfernt",
@@ -684,7 +620,6 @@
 			"delete": {
 				"title": "Mitglied löschen",
 				"description": "Sind Sie sicher, dass Sie {name} aus Ihrem Team löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
-				"role": "Rolle",
 				"cancelButton": "Abbrechen",
 				"confirmButton": "Mitglied löschen"
 			},
@@ -697,7 +632,6 @@
 			"cancelInvite": {
 				"title": "Einladung abbrechen",
 				"description": "Sind Sie sicher, dass Sie diese Einladung abbrechen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
-				"role": "Rolle",
 				"keepButton": "Einladung behalten",
 				"confirmButton": "Einladung abbrechen"
 			},
@@ -734,7 +668,6 @@
 	},
 	"tokens": {
 		"title": "API-Tokens",
-		"page": {},
 		"create": {
 			"title": "Token erstellen",
 			"description": "Generieren Sie einen neuen API-Token für den Zugriff auf Ihr Konto",
@@ -779,7 +712,7 @@
 			}
 		},
 		"empty": {
-			"title": "Keine Tokens gefunden",
+			"title": "Noch keine API-Token",
 			"description": "Erstellen Sie Ihren ersten API-Token, um mit dem programmatischen Zugriff zu beginnen."
 		},
 		"modals": {
@@ -845,16 +778,13 @@
 		}
 	},
 	"connections": {
-		"page": {
-			"description": "Verwalten Sie Ihre aktuell verbundenen Dienste"
-		},
 		"sections": {
 			"connectedServices": {
-				"noIntegrationsTitle": "Noch keine aktiven Verbindungen",
+				"noIntegrationsTitle": "Noch keine Verbindungen",
 				"noIntegrationsDescription": "Durchsuchen Sie verfügbare Anbieter, um zu beginnen"
 			},
 			"webhooks": {
-				"noWebhooksTitle": "Keine Webhooks konfiguriert",
+				"noWebhooksTitle": "Noch keine Webhooks",
 				"noWebhooksDescription": "Erstellen Sie Ihren ersten Webhook, um Echtzeit-Benachrichtigungen zu erhalten"
 			}
 		},
@@ -863,15 +793,11 @@
 			"connect": "Verbinden",
 			"comingSoon": "Demnächst",
 			"createWebhook": "Webhook erstellen",
-			"back": "Zurück",
 			"viewRuns": "Ausführungen anzeigen",
 			"notConfigured": "Nicht eingerichtet",
 			"connected": "Verbunden"
 		},
 		"explore": {
-			"noResults": "Keine Integrationen gefunden",
-			"noResultsHint": "Versuchen Sie, Ihre Suche oder Filter anzupassen",
-			"clearFilters": "Filter zurücksetzen",
 			"categories": {
 				"cloudStorage": {
 					"name": "Cloud-Speicher"
@@ -963,9 +889,6 @@
 				"unavailableOnly": "Nur Nicht Verfügbar",
 				"label": "Status"
 			},
-			"badges": {
-				"new": "Neu"
-			},
 			"tags": {
 				"fileSync": "Dateisync",
 				"import": "Import",
@@ -991,7 +914,13 @@
 					"title": "Automatisierung"
 				}
 			},
-			"notConfiguredHint": "Für diesen Anbieter ist auf diesem Server noch keine App eingerichtet."
+			"notConfiguredHint": "Für diesen Anbieter ist auf diesem Server noch keine App eingerichtet.",
+			"badges": {
+				"new": "Neu"
+			},
+			"clearFilters": "Filter zurücksetzen",
+			"noResults": "Keine Integrationen gefunden",
+			"noResultsHint": "Versuchen Sie, Ihre Suche oder Filter anzupassen"
 		},
 		"table": {
 			"headers": {
@@ -1164,17 +1093,6 @@
 			},
 			"connectFileService": "Dateidienst verbinden"
 		},
-		"events": {
-			"documents": {
-				"name": "Dokumente"
-			},
-			"integrations": {
-				"name": "Integrationen"
-			}
-		},
-		"messages": {
-			"documentation": "Dokumentation"
-		},
 		"toast": {
 			"connectionUpdated": "Integration erfolgreich aktualisiert",
 			"connectionUpdateFailed": "Integration konnte nicht aktualisiert werden",
@@ -1207,15 +1125,13 @@
 			"description": "Alle Synchronisierungsläufe Ihrer Verbindungen.",
 			"allStatus": "Alle Status",
 			"status": "Nach Status filtern",
-			"runsFound": "{count} Synchronisierung | {count} Synchronisierungen",
 			"statusHeader": "Status",
 			"started": "Gestartet",
 			"duration": "Dauer",
-			"noRunsFound": "Keine Ausführungen gefunden, die Ihren Filtern entsprechen",
+			"noRunsFound": "Noch keine Synchronisierungen",
 			"trigger": "Auslöser",
 			"connection": "Verbindung",
 			"records": "Datensätze",
-			"loadMore": "Mehr laden",
 			"cancel": "Synchronisierung abbrechen",
 			"syncCancelled": "Synchronisierung abgebrochen",
 			"syncCancelFailed": "Synchronisierung konnte nicht abgebrochen werden",
@@ -1234,12 +1150,12 @@
 			},
 			"noRunsDescription": "Ausführungen erscheinen hier, sobald Ihre Verbindungen synchronisieren."
 		},
-		"errors": {
-			"loadFailed": "Verbindungen konnten nicht geladen werden."
-		},
 		"oauth": {
 			"connected": "{name} verbunden",
 			"failed": "Verbindung konnte nicht abgeschlossen werden. Bitte erneut versuchen."
+		},
+		"errors": {
+			"loadFailed": "Verbindungen konnten nicht geladen werden."
 		}
 	},
 	"providers": {
@@ -1248,7 +1164,7 @@
 			"ner": "Named-Entity-Erkennung"
 		},
 		"empty": {
-			"title": "Keine Inferenz-Anbieter",
+			"title": "Noch keine Anbieter",
 			"description": "Verbinden Sie ein Sprachmodell für Erkennung und Schwärzung."
 		},
 		"table": {
@@ -1303,7 +1219,6 @@
 		"workspace": "Arbeitsbereich",
 		"documents": "Dokumente",
 		"studio": "Studio",
-		"team": "Team",
 		"automation": "Automatisierung",
 		"connections": "Integrationen",
 		"policies": "Richtlinien",
@@ -1322,8 +1237,9 @@
 		"account": "Konto",
 		"profile": "Profil",
 		"apiTokens": "API-Tokens",
+		"members": "Mitglieder",
 		"myReviews": "Meine Prüfungen",
-		"members": "Mitglieder"
+		"team": "Team"
 	},
 	"health": {
 		"status": {
@@ -1333,8 +1249,8 @@
 			"unknown": "Status unbekannt"
 		},
 		"tooltip": {
-			"loading": "Status wird geladen…",
-			"unavailable": "Status nicht verfügbar"
+			"unavailable": "Status nicht verfügbar",
+			"loading": "Status wird geladen…"
 		}
 	},
 	"studio": {
@@ -1354,10 +1270,7 @@
 		},
 		"audit": {
 			"revealInDocument": "Im Dokument anzeigen",
-			"running": "Sensible Daten werden erkannt…",
 			"occurrences": "{n} Vorkommen",
-			"run": "Erkennung ausführen",
-			"runAgain": "Erneut ausführen",
 			"runFailed": "Erkennung fehlgeschlagen. Bitte erneut versuchen.",
 			"bytes": "Bytes {start}–{end}",
 			"timeSpan": "{start}–{end}",
@@ -1434,8 +1347,6 @@
 			},
 			"colNamed": "Sp. {n} ({name})",
 			"uncategorized": "Ohne Kategorie",
-			"detectorPattern": "Muster ({name})",
-			"detectorModel": "Modell ({name})",
 			"metadata": "Metadaten",
 			"categories": {
 				"identity": "Identität",
@@ -1453,8 +1364,6 @@
 				"contextual": "Kontextbezogen"
 			},
 			"exportRedacted": "Redigierte Datei exportieren",
-			"download": "Herunterladen",
-			"export": "Exportieren",
 			"highlight": {
 				"label": "Markierungen",
 				"hint": "Kräftige Markierungen im Dokument umschalten"
@@ -1506,7 +1415,6 @@
 			"transcriptEmptyDescription": "Die Erkennung hat in dieser Audiodatei keine Sprache gefunden."
 		},
 		"tabs": {
-			"close": "Schließen",
 			"closeOthers": "Andere schließen",
 			"closeAll": "Alle schließen",
 			"openCount": "{n} offen",
@@ -1527,14 +1435,9 @@
 			"detectTab": "Erkennen",
 			"reviewTab": "Prüfung",
 			"review": {
-				"none": "Keine Prüfungen für dieses Dokument",
 				"new": "Neue Prüfung",
-				"status": "Status",
-				"reviewers": "Prüfer",
 				"createFailed": "Prüfung konnte nicht geöffnet werden",
 				"defaultTitle": "Dokumentprüfung",
-				"select": "Review auswählen",
-				"rename": "Review umbenennen",
 				"addReviewer": "Hinzufügen",
 				"delete": "Review löschen",
 				"deleteTitle": "Diesen Review löschen?",
@@ -1552,6 +1455,8 @@
 				"addValue": "Hinzufügen",
 				"anyJurisdiction": "Jede Rechtsordnung",
 				"anyLanguage": "Jede Sprache",
+				"clearJurisdictions": "Rechtsordnungen leeren",
+				"clearLanguages": "Sprachen leeren",
 				"clear": "{name} leeren"
 			},
 			"item": "Erkennung",
@@ -1560,12 +1465,15 @@
 			"selectNone": "Keine auswählen",
 			"summary": {
 				"labels": "Keine Labels | 1 Label | {count} Labels",
-				"noPolicy": "Keine Richtlinie"
+				"noPolicy": "Keine Richtlinie",
+				"anyJurisdiction": "jede Rechtsordnung",
+				"anyLanguage": "jede Sprache"
 			}
 		},
 		"requestReview": "Prüfung anfordern",
 		"comments": "Kommentare",
-		"commentsStart": "Prüfung starten, um zu kommentieren"
+		"commentsStart": "Prüfung starten, um zu kommentieren",
+		"openFailed": "Das Dokument konnte nicht im Studio geöffnet werden."
 	},
 	"commandMenu": {
 		"title": "Befehlsmenü",
@@ -1603,7 +1511,6 @@
 	"policies": {
 		"title": "Richtlinien",
 		"create": "Neue Richtlinie",
-		"viewTemplates": "Vorlagen ansehen",
 		"empty": {
 			"title": "Noch keine Richtlinien",
 			"description": "Erstellen Sie eine, um Schwärzungsregeln zu definieren."
@@ -1625,8 +1532,6 @@
 			"namePlaceholder": "PII-Schwärzung",
 			"descriptionLabel": "Beschreibung",
 			"descriptionPlaceholder": "Was diese Richtlinie tut",
-			"rulesLabel": "Regeln",
-			"rulesHint": "Regeln werden der Reihe nach ausgewertet; die erste Übereinstimmung gewinnt.",
 			"addRule": "Regel hinzufügen",
 			"ruleNamePlaceholder": "Regelname",
 			"moveUp": "Regel nach oben",
@@ -1636,7 +1541,8 @@
 			"valuesPlaceholder": {
 				"tag_one_of": "kommagetrennte Tags",
 				"co_ref": "Cluster-ID",
-				"label_in_scope": "Bereichsname"
+				"label_in_scope": "Bereichsname",
+				"label_one_of": "Labels auswählen"
 			},
 			"summary": {
 				"line": "Wenn {conditions}, {action}.",
@@ -1654,14 +1560,16 @@
 					"image": "Bilder",
 					"audio": "Audio",
 					"tabular": "Tabellen"
-				}
+				},
+				"hidden": "{count} weitere Bedingung | {count} weitere Bedingungen"
 			},
 			"predicate": {
 				"confidence": "Konfidenz ≥",
 				"tag_one_of": "Tag ist eines von",
 				"co_ref": "Koreferenz von",
 				"label_in_scope": "Label im Bereich",
-				"scopeEmpty": "Zuerst einen Bereich definieren"
+				"scopeEmpty": "Zuerst einen Bereich definieren",
+				"label_one_of": "Label ist eines von"
 			},
 			"textKind": {
 				"replace": "Ersetzen",
@@ -1699,28 +1607,14 @@
 				"audio": "Audio",
 				"tabular": "Tabellarisch"
 			},
-			"addModality": "Modalität hinzufügen",
 			"removeModality": "Medium entfernen",
 			"sigma": "Sigma",
 			"blockSize": "Block",
 			"hz": "Frequenz (Hz)",
 			"fallback": {
-				"label": "Fallback",
-				"hint": "Wird auf jede Übereinstimmung angewendet, die keine Regel behandelt hat.",
-				"add": "Fallback hinzufügen",
-				"empty": "Kein Fallback. Fügen Sie einen hinzu, um von keiner Regel behandelte Treffer zu schwärzen.",
 				"none": "Bleibt unverändert.",
 				"summary": "{list} schwärzen."
 			},
-			"labels": {
-				"label": "Benutzerdefinierte Labels",
-				"hint": "Labels, die diese Richtlinie erkennt.",
-				"add": "Label hinzufügen",
-				"namePlaceholder": "LABEL_NAME",
-				"descriptionPlaceholder": "Was dieses Label bedeutet (optional)",
-				"tagsPlaceholder": "Tag eingeben und Leertaste drücken"
-			},
-			"cancel": "Abbrechen",
 			"submit": "Erstellen",
 			"addPredicatedRule": "Bedingte Regel",
 			"addTableRule": "Label-Tabelle",
@@ -1731,21 +1625,11 @@
 				"title": "Labels",
 				"hint": "Jedes Label erhält eine eigene Aktion."
 			},
-			"createTitle": "Richtlinie erstellen",
-			"createDescription": "Definieren Sie Erkennungsregeln und wie Treffer geschwärzt werden.",
-			"editTitle": "Richtlinie bearbeiten",
-			"editDescription": "Aktualisieren Sie Erkennungsregeln und wie Treffer geschwärzt werden.",
 			"scopes": {
 				"label": "Label-Bereiche",
 				"hint": "Benannte Label-Sets, die diese Richtlinie erkennt; eine Regel kann ein Set per Name matchen.",
 				"add": "Bereich hinzufügen",
-				"namePlaceholder": "hipaa_18",
-				"count": "{count} Label | {count} Labels"
-			},
-			"groups": {
-				"details": "Details",
-				"vocabulary": "Vokabular",
-				"behavior": "Verhalten"
+				"namePlaceholder": "hipaa_18"
 			},
 			"param": {
 				"keepPrefix": "Anfang behalten",
@@ -1755,21 +1639,6 @@
 				"sha512": "SHA-512"
 			},
 			"moreOperators": "Weitere Operatoren",
-			"matchers": {
-				"label": "Eigene Matcher",
-				"hint": "Eigene Erkenner für das, was die integrierten übersehen; jede Übereinstimmung erhält ein Label.",
-				"add": "Matcher hinzufügen",
-				"namePlaceholder": "internal_id",
-				"kind": {
-					"pattern": "Muster",
-					"terms": "Begriffe"
-				},
-				"confidence": "Konfidenz",
-				"confidenceAuto": "auto",
-				"patternPlaceholder": "Regulärer Ausdruck, z. B. ACME-\\d{'{'}6{'}'}",
-				"termsPlaceholder": "Begriff hinzufügen und Enter drücken",
-				"labelPlaceholder": "Anzuwendendes Label"
-			},
 			"firstMatchWins": "Die erste passende Regel entscheidet",
 			"ruleNumber": "Regel {n}",
 			"untitledRule": "Unbenannte Regel",
@@ -1780,19 +1649,53 @@
 			"leftAsIs": "Unverändert",
 			"setAction": "Festlegen",
 			"noRules": "Noch keine Regeln",
-			"noRulesHint": "Regeln legen der Reihe nach fest, was mit Gefundenem geschieht.",
 			"noneYet": "Noch keine",
 			"newTitle": "Neue Richtlinie",
 			"unsaved": "Ungespeicherte Änderungen",
 			"discard": "Verwerfen",
 			"derivedReadonly": "Abgeleitete Richtlinien können nicht bearbeitet werden. Übernehmen Sie sie in der Liste, um sie zu ändern.",
-			"backToPolicies": "Zurück zu den Richtlinien",
 			"tabs": {
 				"rules": "Regeln",
 				"vocabulary": "Vokabular"
 			},
 			"readOnly": "Schreibgeschützt",
-			"unreadable": "Diese Richtlinie lässt sich im Editor nicht öffnen"
+			"unreadable": "Diese Richtlinie lässt sich im Editor nicht öffnen",
+			"hiddenConditions": "{count} weitere Bedingung, die dieser Editor nicht anzeigen kann, bleibt unverändert | {count} weitere Bedingungen, die dieser Editor nicht anzeigen kann, bleiben unverändert",
+			"invalid": {
+				"ruleName": "Geben Sie der Regel einen Namen.",
+				"conditions": "Eine Bedingung ist unvollständig.",
+				"scope": "Wählen Sie einen Bereich, den diese Richtlinie definiert.",
+				"confidence": "Geben Sie eine Konfidenz zwischen 0 und 1 ein.",
+				"values": "Geben Sie mindestens einen Wert ein.",
+				"entryLabel": "Wählen Sie ein Label für diesen Eintrag.",
+				"noEntries": "Fügen Sie mindestens ein Label hinzu.",
+				"hiddenScope": "Eine Bedingung, die dieser Editor nicht anzeigen kann, nennt einen Bereich, den diese Richtlinie nicht mehr definiert."
+			},
+			"backToPolicies": "Zurück zu den Richtlinien",
+			"labels": {
+				"add": "Label hinzufügen",
+				"descriptionPlaceholder": "Was dieses Label bedeutet (optional)",
+				"hint": "Labels, die diese Richtlinie erkennt.",
+				"label": "Benutzerdefinierte Labels",
+				"namePlaceholder": "LABEL_NAME",
+				"tagsPlaceholder": "Tag eingeben und Leertaste drücken"
+			},
+			"matchers": {
+				"add": "Matcher hinzufügen",
+				"confidence": "Konfidenz",
+				"confidenceAuto": "auto",
+				"hint": "Eigene Erkenner für das, was die integrierten übersehen; jede Übereinstimmung erhält ein Label.",
+				"kind": {
+					"pattern": "Muster",
+					"terms": "Begriffe"
+				},
+				"label": "Eigene Matcher",
+				"labelPlaceholder": "Anzuwendendes Label",
+				"namePlaceholder": "internal_id",
+				"patternPlaceholder": "Regulärer Ausdruck, z. B. ACME-\\d{'{'}6{'}'}",
+				"termsPlaceholder": "Begriff hinzufügen und Enter drücken"
+			},
+			"noRulesHint": "Regeln legen der Reihe nach fest, was mit Gefundenem geschieht."
 		},
 		"delete": {
 			"title": "{name} löschen?",
@@ -1807,24 +1710,19 @@
 			"updateFailed": "Richtlinie konnte nicht aktualisiert werden",
 			"deleted": "Richtlinie gelöscht",
 			"deleteFailed": "Richtlinie konnte nicht gelöscht werden",
-			"loadFailed": "Richtlinie konnte nicht geladen werden",
 			"promoted": "Richtlinie gespeichert.",
-			"promoteFailed": "Richtlinie konnte nicht gespeichert werden."
+			"promoteFailed": "Richtlinie konnte nicht gespeichert werden.",
+			"loadFailed": "Richtlinie konnte nicht geladen werden"
 		},
 		"templates": {
 			"title": "Richtlinienvorlagen",
 			"dialogTitle": "Richtlinie benennen",
 			"nameLabel": "Name",
 			"namePlaceholder": "HIPAA Safe Harbor",
-			"slugLabel": "Slug",
-			"slugPlaceholder": "hipaa-safe-harbor",
-			"slugHint": "Aus dem Namen generiert. URL-sicher und dauerhaft.",
 			"cancel": "Abbrechen",
 			"create": "Richtlinie erstellen",
 			"use": "Vorlage verwenden",
 			"searchPlaceholder": "Vorlagen suchen...",
-			"noResults": "Keine Vorlagen entsprechen Ihrer Suche.",
-			"clearSearch": "Suche zurücksetzen",
 			"hipaa_deidentification": {
 				"name": "HIPAA-Anonymisierung",
 				"description": "Geschützte Gesundheitsdaten gemäß HIPAA §164.514 anonymisieren."
@@ -1877,7 +1775,12 @@
 					"article9_and10": "Artikel 9 & 10"
 				}
 			},
-			"slugEmpty": "Geben Sie einen Namen mit Buchstaben oder Zahlen ein, um einen Slug zu erzeugen."
+			"clearSearch": "Suche zurücksetzen",
+			"noResults": "Keine Vorlagen entsprechen Ihrer Suche.",
+			"slugEmpty": "Geben Sie einen Namen mit Buchstaben oder Zahlen ein, um einen Slug zu erzeugen.",
+			"slugHint": "Aus dem Namen generiert. URL-sicher und dauerhaft.",
+			"slugLabel": "Slug",
+			"slugPlaceholder": "hipaa-safe-harbor"
 		},
 		"promote": {
 			"title": "Diese Richtlinie bearbeitbar machen",
@@ -1909,23 +1812,16 @@
 				"event": "Ereignis",
 				"by": "Ausgeführt von"
 			},
-			"empty": "Keine Aktivität gefunden",
+			"empty": "Noch keine Aktivität",
 			"category": {
 				"placeholder": "Kategorie",
-				"all": "Alle Kategorien",
-				"workspace": "Arbeitsbereich",
-				"member": "Mitglieder",
-				"invite": "Einladungen",
-				"connection": "Verbindungen",
-				"webhook": "Webhooks",
-				"file": "Dokumente"
+				"all": "Alle Kategorien"
 			},
-			"emptyDescription": "Aktionen in diesem Arbeitsbereich erscheinen hier.",
 			"filters": {
-				"anyDate": "Beliebiges Datum",
-				"clearDates": "Daten löschen"
+				"anyDate": "Beliebiges Datum"
 			},
-			"date": "Datum"
+			"date": "Datum",
+			"emptyDescription": "Aktionen in diesem Arbeitsbereich erscheinen hier."
 		},
 		"overview": {
 			"title": "Analysen"
@@ -1971,8 +1867,8 @@
 		},
 		"empty": {
 			"title": "Noch keine Analysen",
-			"description": "Laden Sie ein Dokument hoch und führen Sie eine Erkennung aus. Volumen, Fehlerrate und Dauer erscheinen dann hier.",
 			"upload": "Dokumente hochladen",
+			"description": "Laden Sie ein Dokument hoch und führen Sie eine Erkennung aus. Volumen, Fehlerrate und Dauer erscheinen dann hier.",
 			"studio": "Studio öffnen"
 		},
 		"loadFailed": "Aktivität für diesen Zeitraum konnte nicht geladen werden. Versuchen Sie es erneut oder wählen Sie einen anderen Zeitraum."
@@ -1986,18 +1882,17 @@
 			"continueWithEmail": "Weiter mit E-Mail",
 			"otherMethods": "Andere Methode verwenden",
 			"email": "E-Mail",
-			"emailPlaceholder": "name{'@'}example.com",
 			"password": "Passwort",
 			"signIn": "Anmelden",
 			"signUp": "Registrieren",
 			"oidcFailed": "Anmeldung mit diesem Anbieter fehlgeschlagen. Bitte erneut versuchen.",
-			"desktopHandoffFailed": "Die Anmeldung konnte nicht an die App übergeben werden. Bitte erneut versuchen."
+			"desktopHandoffFailed": "Die Anmeldung konnte nicht an die App übergeben werden. Bitte erneut versuchen.",
+			"emailPlaceholder": "name{'@'}example.com"
 		},
 		"login": {
 			"title": "Anmelden",
 			"heading": "Bei Nvisy anmelden",
 			"identifier": "E-Mail oder Benutzername",
-			"forgotPassword": "Passwort vergessen?",
 			"rememberMe": "Angemeldet bleiben",
 			"genericError": "Bei der Anmeldung ist ein Fehler aufgetreten",
 			"submit": "Anmelden",
@@ -2007,7 +1902,8 @@
 				"heading": "Mit einem Server verbinden",
 				"subtitle": "Melden Sie sich bei einem Nvisy-Server an, um Ihre Arbeit zu synchronisieren und zusammenzuarbeiten. Optional – die App funktioniert auch offline.",
 				"back": "Offline fortfahren"
-			}
+			},
+			"forgotPassword": "Passwort vergessen?"
 		},
 		"signup": {
 			"title": "Registrieren",
@@ -2025,37 +1921,6 @@
 			"submitting": "Konto wird erstellt…",
 			"hasAccount": "Sie haben bereits ein Konto?"
 		},
-		"forgotPassword": {
-			"title": "Passwort vergessen",
-			"backToLogin": "Zurück zur Anmeldung",
-			"heading": "Passwort vergessen?",
-			"subtitle": "Geben Sie Ihre E-Mail ein und wir senden Ihnen einen Link zum Zurücksetzen",
-			"submit": "Link senden",
-			"submitting": "Wird gesendet…",
-			"rememberPassword": "Erinnern Sie sich an Ihr Passwort?",
-			"successHeading": "Überprüfen Sie Ihre E-Mail",
-			"successSubtitlePrefix": "Wir haben einen Link zum Zurücksetzen gesendet an",
-			"didntReceive": "Keine E-Mail erhalten?",
-			"tryAgain": "Erneut versuchen"
-		},
-		"resetPassword": {
-			"title": "Passwort zurücksetzen",
-			"heading": "Neues Passwort festlegen",
-			"subtitle": "Wählen Sie ein starkes Passwort für Ihr Konto",
-			"newPassword": "Neues Passwort",
-			"newPasswordPlaceholder": "Neues Passwort eingeben",
-			"passwordHint": "Muss mindestens 8 Zeichen lang sein",
-			"passwordTooShort": "Passwort muss mindestens 8 Zeichen lang sein",
-			"confirmPassword": "Passwort bestätigen",
-			"confirmPasswordPlaceholder": "Neues Passwort bestätigen",
-			"passwordsDontMatch": "Passwörter stimmen nicht überein",
-			"submit": "Passwort zurücksetzen",
-			"submitting": "Wird zurückgesetzt…",
-			"rememberPassword": "Erinnern Sie sich an Ihr Passwort?",
-			"successHeading": "Passwort zurückgesetzt",
-			"successSubtitle": "Ihr Passwort wurde erfolgreich aktualisiert",
-			"continueToLogin": "Weiter zur Anmeldung"
-		},
 		"desktop": {
 			"title": "Angemeldet",
 			"heading": "Sie sind angemeldet",
@@ -2069,6 +1934,37 @@
 			"privacy": "Datenschutz",
 			"terms": "AGB",
 			"docs": "Dokumentation"
+		},
+		"forgotPassword": {
+			"backToLogin": "Zurück zur Anmeldung",
+			"didntReceive": "Keine E-Mail erhalten?",
+			"heading": "Passwort vergessen?",
+			"rememberPassword": "Erinnern Sie sich an Ihr Passwort?",
+			"submit": "Link senden",
+			"submitting": "Wird gesendet…",
+			"subtitle": "Geben Sie Ihre E-Mail ein und wir senden Ihnen einen Link zum Zurücksetzen",
+			"successHeading": "Überprüfen Sie Ihre E-Mail",
+			"successSubtitlePrefix": "Wir haben einen Link zum Zurücksetzen gesendet an",
+			"title": "Passwort vergessen",
+			"tryAgain": "Erneut versuchen"
+		},
+		"resetPassword": {
+			"confirmPassword": "Passwort bestätigen",
+			"confirmPasswordPlaceholder": "Neues Passwort bestätigen",
+			"continueToLogin": "Weiter zur Anmeldung",
+			"heading": "Neues Passwort festlegen",
+			"newPassword": "Neues Passwort",
+			"newPasswordPlaceholder": "Neues Passwort eingeben",
+			"passwordHint": "Muss mindestens 8 Zeichen lang sein",
+			"passwordTooShort": "Passwort muss mindestens 8 Zeichen lang sein",
+			"passwordsDontMatch": "Passwörter stimmen nicht überein",
+			"rememberPassword": "Erinnern Sie sich an Ihr Passwort?",
+			"submit": "Passwort zurücksetzen",
+			"submitting": "Wird zurückgesetzt…",
+			"subtitle": "Wählen Sie ein starkes Passwort für Ihr Konto",
+			"successHeading": "Passwort zurückgesetzt",
+			"successSubtitle": "Ihr Passwort wurde erfolgreich aktualisiert",
+			"title": "Passwort zurücksetzen"
 		}
 	},
 	"account": {
@@ -2395,90 +2291,6 @@
 		"localAccountHint": "Kein Konto",
 		"connectServer": "Mit Server verbinden"
 	},
-	"billing": {
-		"title": "Abrechnung",
-		"headings": {
-			"plansTitle": "Tarife",
-			"plansSubtitle": "Wählen Sie den Tarif, der am besten zu Ihrem Team passt",
-			"addonsTitle": "Add-ons",
-			"addonsSubtitle": "Erweitern Sie Ihren Arbeitsbereich mit zusätzlichen Funktionen"
-		},
-		"badges": {
-			"mostPopular": "Am beliebtesten",
-			"alpha": "ALPHA"
-		},
-		"price": {
-			"perMonth": "/Monat",
-			"custom": "Individuelle Preise"
-		},
-		"cta": {
-			"currentPlan": "Aktueller Tarif"
-		},
-		"plans": {
-			"free": {
-				"name": "Free",
-				"description": "Für Einzelpersonen und kleine Teams für den Einstieg",
-				"cta": "Aktueller Tarif",
-				"features": {
-					"teamMembers": "Bis zu 3 Teammitglieder",
-					"documents": "100 Dokumente",
-					"storage": "1 GB Speicher",
-					"analytics": "Basis-Analysen",
-					"support": "Community-Support"
-				}
-			},
-			"pro": {
-				"name": "Pro",
-				"description": "Für wachsende Teams, die mehr Leistung benötigen",
-				"cta": "Auf Pro upgraden",
-				"features": {
-					"teamMembers": "Bis zu 20 Teammitglieder",
-					"documents": "Unbegrenzte Dokumente",
-					"storage": "50 GB Speicher",
-					"analytics": "Erweiterte Analysen",
-					"support": "Priorisierter Support",
-					"apiAccess": "API-Zugriff",
-					"integrations": "Individuelle Integrationen"
-				}
-			},
-			"enterprise": {
-				"name": "Enterprise",
-				"description": "Für große Organisationen mit individuellen Anforderungen",
-				"cta": "Vertrieb kontaktieren",
-				"features": {
-					"teamMembers": "Unbegrenzte Teammitglieder",
-					"documents": "Unbegrenzte Dokumente",
-					"storage": "Unbegrenzter Speicher",
-					"analytics": "Enterprise-Analysen",
-					"support": "Dedizierter Support",
-					"sso": "SSO & SAML",
-					"contracts": "Individuelle Verträge",
-					"sla": "SLA-Garantien"
-				}
-			}
-		},
-		"addons": {
-			"webhooks": {
-				"name": "Webhooks",
-				"description": "Echtzeit-Ereignisbenachrichtigungen an Ihre Endpunkte",
-				"docLabel": "Webhooks-Dokumentation lesen"
-			},
-			"aiInsights": {
-				"name": "AI Insights",
-				"description": "Erweiterte KI-gestützte Analysen und Empfehlungen",
-				"docLabel": "AI-Insights-Dokumentation lesen"
-			},
-			"onPremise": {
-				"name": "On-Premise-Runtimes",
-				"description": "Führen Sie die Verarbeitung auf Ihrer eigenen Infrastruktur aus",
-				"docLabel": "On-Premise-Dokumentation lesen"
-			}
-		},
-		"footer": {
-			"stripeNote": "Alle Zahlungen werden sicher über Stripe abgewickelt.",
-			"pricingLink": "Vollständige Preisdetails anzeigen"
-		}
-	},
 	"helpChat": {
 		"title": "Support",
 		"comingSoon": "Live-Chat ist bald verfügbar",
@@ -2492,7 +2304,7 @@
 			"comment": "Kommentieren",
 			"commentPlaceholder": "Kommentar hinterlassen…",
 			"commentFailed": "Kommentar konnte nicht gesendet werden. Bitte erneut versuchen.",
-			"noDetections": "Noch keine Erkennungen für dieses Dokument.",
+			"noDetections": "Noch keine Erkennungen",
 			"tabs": {
 				"discussion": "Diskussion",
 				"detections": "Erkennungen",
@@ -2524,14 +2336,13 @@
 			"saveTitle": "Titel speichern",
 			"cancelTitle": "Abbrechen",
 			"documentFallback": "Dokument anzeigen",
-			"loadFailed": "Diese Prüfung konnte nicht geladen werden.",
 			"retry": "Erneut versuchen",
 			"delete": {
 				"title": "Prüfung löschen?",
 				"description": "Dies löscht die Prüfung und ihre Diskussion endgültig. Diese Aktion kann nicht rückgängig gemacht werden.",
 				"confirm": "Prüfung löschen"
 			},
-			"noRedactions": "Noch keine Schwärzungen.",
+			"noRedactions": "Noch keine Schwärzungen",
 			"redactionPending": "Ausstehend",
 			"redactionsFailed": "Schwärzungen konnten nicht geladen werden.",
 			"assistant": "Assistent",
@@ -2545,7 +2356,8 @@
 				"deleteDescription": "Dies entfernt den Kommentar dauerhaft aus der Diskussion."
 			},
 			"detection": "Erkennung",
-			"details": "Prüfungsdetails"
+			"details": "Prüfungsdetails",
+			"loadFailed": "Diese Prüfung konnte nicht geladen werden."
 		},
 		"actions": {
 			"submit": "Zur Prüfung einreichen",
@@ -2567,17 +2379,16 @@
 			"approved": "Genehmigt"
 		},
 		"filter": {
-			"all": "Alle",
 			"assignee": "Zuständig",
 			"clearAssignee": "Personenfilter zurücksetzen",
 			"allAssignees": "Alle zugewiesenen Personen",
 			"status": "Status",
-			"allStatuses": "Alle Status",
-			"searchStatuses": "Status suchen…",
-			"noStatuses": "Keine Status gefunden"
+			"allStatuses": "Alle Status"
 		},
 		"empty": {
-			"title": "Keine Prüfungen",
+			"title": "Noch keine Prüfungen",
+			"mine": "Ihnen sind keine Prüfungen zugewiesen",
+			"action": "Dokumente öffnen",
 			"hint": "Prüfungen dieses Arbeitsbereichs, die Ihren Filtern entsprechen, erscheinen hier."
 		},
 		"picker": {
@@ -2604,6 +2415,10 @@
 			"deleteFailed": "Prüfung konnte nicht gelöscht werden. Bitte erneut versuchen.",
 			"noRedaction": "Schwärzen Sie das Dokument, bevor Sie die Prüfung genehmigen.",
 			"accountFailed": "Ihr Konto konnte nicht geladen werden, um Ihre Prüfungen zu finden"
+		},
+		"scope": {
+			"all": "Alle",
+			"mine": "Mir zugewiesen"
 		}
 	},
 	"detections": {
@@ -2612,15 +2427,13 @@
 		"statusHeader": "Status",
 		"file": "Dokument",
 		"started": "Gestartet",
-		"runsFound": "{count} Erkennung | {count} Erkennungen",
-		"noRunsFound": "Keine Erkennungen gefunden",
+		"noRunsFound": "Noch keine Erkennungen",
 		"detectionStatus": {
 			"pending": "Ausstehend",
 			"executing": "Wird ausgeführt",
 			"complete": "Abgeschlossen",
 			"failed": "Fehlgeschlagen"
 		},
-		"noRunsDescription": "Erkennungen erscheinen hier, sobald dieser Arbeitsbereich Dokumente verarbeitet.",
 		"triggeredBy": "Ausgelöst von",
 		"openInStudio": "In Studio öffnen",
 		"menu": "Erkennungsaktionen",
@@ -2643,19 +2456,19 @@
 			"none": "-",
 			"findings": "Befunde"
 		},
-		"openInStudioFailed": "Das Dokument konnte nicht im Studio geöffnet werden."
+		"openStudio": "Studio öffnen"
 	},
 	"table": {
 		"filters": {
 			"label": "Tabellenfilter",
-			"clear": "Filter {filter} zurücksetzen",
-			"search": "{filter} suchen…",
-			"loading": "Optionen werden geladen…",
-			"empty": "Keine passenden Optionen",
 			"reset": "Filter zurücksetzen",
-			"button": "Filter"
+			"button": "Filter",
+			"any": "Alle",
+			"clear": "Filter {filter} zurücksetzen",
+			"empty": "Keine passenden Optionen",
+			"loading": "Optionen werden geladen…",
+			"search": "{filter} suchen…"
 		},
-		"loadingMore": "Weitere Zeilen werden geladen…",
 		"view": {
 			"title": "Anzeige",
 			"columns": "Spalten",
@@ -2666,12 +2479,16 @@
 		"resize": "Breite von {column} ändern",
 		"loaded": "{count} Zeilen geladen",
 		"clearSelection": "Auswahl aufheben ({count})",
+		"empty": {
+			"filtered": "Keine Ergebnisse für diese Filter"
+		},
 		"details": {
-			"title": "Zeilendetails",
 			"description": "Details zur ausgewählten Zeile.",
+			"next": "Nächste Zeile",
 			"previous": "Vorherige Zeile",
-			"next": "Nächste Zeile"
-		}
+			"title": "Zeilendetails"
+		},
+		"loadingMore": "Weitere Zeilen werden geladen…"
 	},
 	"certificates": {
 		"title": "Schwärzungszertifikat",
@@ -2680,8 +2497,6 @@
 		"copyLink": "Prüflink kopieren",
 		"copy": "{name} kopieren",
 		"copied": "Kopiert",
-		"loadFailed": "Das Zertifikat konnte nicht geladen werden.",
-		"unavailable": "Zertifikate werden für Schwärzungen auf dem Server ausgestellt.",
 		"open": "Zertifikat anzeigen",
 		"withheld": {
 			"title": "Geschwärzt"
@@ -2758,21 +2573,22 @@
 		"verification": "Überprüfung",
 		"reference": "Referenz",
 		"verifyHint": "Wer die geschwärzte Datei hat, kann sie hier ohne Konto prüfen.",
-		"derivedPolicy": "Ausgewählte Labels"
+		"derivedPolicy": "Ausgewählte Labels",
+		"loadFailed": "Das Zertifikat konnte nicht geladen werden."
 	},
 	"inbox": {
 		"title": "Posteingang",
 		"today": "Heute",
 		"yesterday": "Gestern",
 		"unread": "Ungelesen",
-		"emptyTitle": "Keine Benachrichtigungen",
-		"emptyDescription": "Dir zugewiesene Prüfungen, Erwähnungen und abgeschlossene Erkennungen erscheinen hier.",
+		"emptyTitle": "Sie sind auf dem neuesten Stand",
 		"markAllRead": "Alle als gelesen markieren",
-		"loadFailed": "Benachrichtigungen konnten nicht geladen werden",
 		"retry": "Erneut versuchen",
 		"markReadFailed": "Die Benachrichtigung konnte nicht als gelesen markiert werden",
 		"loadMoreFailed": "Ältere Benachrichtigungen konnten nicht geladen werden",
-		"markAllReadFailed": "Die Benachrichtigungen konnten nicht als gelesen markiert werden"
+		"markAllReadFailed": "Die Benachrichtigungen konnten nicht als gelesen markiert werden",
+		"emptyDescription": "Dir zugewiesene Prüfungen, Erwähnungen und abgeschlossene Erkennungen erscheinen hier.",
+		"loadFailed": "Benachrichtigungen konnten nicht geladen werden"
 	},
 	"error": {
 		"notFound": {
@@ -2800,5 +2616,29 @@
 			"retry": "Erneut versuchen",
 			"home": "Zur Startseite"
 		}
+	},
+	"billing": {
+		"badges": {
+			"alpha": "ALPHA",
+			"mostPopular": "Am beliebtesten"
+		},
+		"cta": {
+			"currentPlan": "Aktueller Tarif"
+		},
+		"footer": {
+			"pricingLink": "Vollständige Preisdetails anzeigen",
+			"stripeNote": "Alle Zahlungen werden sicher über Stripe abgewickelt."
+		},
+		"headings": {
+			"addonsSubtitle": "Erweitern Sie Ihren Arbeitsbereich mit zusätzlichen Funktionen",
+			"addonsTitle": "Add-ons",
+			"plansSubtitle": "Wählen Sie den Tarif, der am besten zu Ihrem Team passt",
+			"plansTitle": "Tarife"
+		},
+		"price": {
+			"custom": "Individuelle Preise",
+			"perMonth": "/Monat"
+		},
+		"title": "Abrechnung"
 	}
 }

@@ -33,7 +33,6 @@ export function useStudioDetection(
 	documentText: MaybeRefOrGetter<string | null>,
 	docxParts?: MaybeRefOrGetter<Map<string, Uint8Array> | null>,
 	fileName?: MaybeRefOrGetter<string | null>,
-	documentBytes?: () => Promise<Uint8Array>,
 ) {
 	const { t } = useI18n();
 	// Detection runs through the injected provider: the server flow, or the
@@ -260,7 +259,6 @@ export function useStudioDetection(
 					fileId: file,
 					name: toValue(fileName) ?? file,
 					source,
-					bytes: documentBytes ?? (() => Promise.reject(new Error("no bytes"))),
 				},
 				(status) => {
 					if (token === loadToken)

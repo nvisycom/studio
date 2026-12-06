@@ -151,8 +151,6 @@ export interface RedactionTarget {
 	/** The audit being redacted — passed to the local engine; the server path,
 	 *  which has the stored detection, ignores it. */
 	audit: Ref<Audit | null>;
-	/** The document bytes, for the local engine redaction. Omitted on the web. */
-	documentBytes?: () => Promise<Uint8Array>;
 	/** Detected entities of the audit's modality (text/tabular or image). */
 	entities: Ref<StudioEntityView[]>;
 	count: Ref<number>;
@@ -187,15 +185,8 @@ export function useStudioRedaction(target: RedactionTarget) {
 		return p;
 	}
 
-	const {
-		phase,
-		detectionId,
-		detectionFileName,
-		audit,
-		documentBytes,
-		entities,
-		count,
-	} = target;
+	const { phase, detectionId, detectionFileName, audit, entities, count } =
+		target;
 
 	// Redaction lifecycle for the current detection, and the redacted output it
 	// produced (present once done, so the UI can offer a download).
@@ -205,10 +196,10 @@ export function useStudioRedaction(target: RedactionTarget) {
 
 	// Ids of entities the reviewer chose to keep (suppress from redaction).
 	const suppressed = ref<Set<string>>(new Set());
-	// Entities the reviewer added by selecting text — a stable id (for the
-	// document highlight + focus), a label + byte span, and the selected text for
-	// display, to redact what the detection missed. Text-modality only (plain
-	// text) for now.
+	// Entities the reviewer added by selecting text, to redact what the detection
+	// missed: a stable id (for the document highlight and focus), a label and
+	// span, and the selected text for display. A plain-text add carries byte
+	// offsets; a DOCX add carries the source it was marked in.
 	let nextAddedId = 0;
 	const addedTexts = ref<AddedTextEntity[]>([]);
 	// Image entities the reviewer added by drawing a box (region the detection
@@ -574,7 +565,6 @@ export function useStudioRedaction(target: RedactionTarget) {
 				detectionId: detection,
 				edits: buildEditSet(),
 				name: detectionFileName.value ?? detection,
-				bytes: documentBytes ?? (() => Promise.reject(new Error("no bytes"))),
 				audit: current,
 			});
 			// The target detection changed, or the edits moved on — drop this stale

@@ -1,5 +1,6 @@
 import type { WorkspaceDocument as NvisyFile } from "@nvisy/sdk/datatypes";
 import { useLocalStorage } from "@vueuse/core";
+import { toast } from "vue-sonner";
 
 export interface OpenDocument {
 	fileId: string;
@@ -46,6 +47,8 @@ const loadedSlug = ref<string | null>(null);
 let swapWatcherRegistered = false;
 
 export function useStudioDocuments() {
+	const { t } = useI18n();
+	const { wLink } = useWorkspaceLink();
 	const { repository } = useRepository();
 	const { currentWorkspaceSlug, currentWorkspaceId } = useWorkspaces();
 
@@ -307,6 +310,22 @@ export function useStudioDocuments() {
 		});
 	}
 
+	/**
+	 * Open documents in the studio: each starts loading into a tab, and the
+	 * studio opens. The page that asked has moved on by the time a load fails,
+	 * so a failure shows as a toast.
+	 */
+	function openInStudio(...files: { id: string; file?: NvisyFile }[]) {
+		for (const { id, file } of files) {
+			openDocument(id, file).catch((error) => {
+				toast.error(t("studio.openFailed"), {
+					description: getErrorMessage(error, t("common.errors.tryAgain")),
+				});
+			});
+		}
+		return navigateTo(wLink("/studio"));
+	}
+
 	return {
 		// State
 		openFiles: openFilesList,
@@ -315,6 +334,7 @@ export function useStudioDocuments() {
 
 		// Actions
 		openDocument,
+		openInStudio,
 		closeFile,
 		closeOtherFiles,
 		closeFilesToRight,
