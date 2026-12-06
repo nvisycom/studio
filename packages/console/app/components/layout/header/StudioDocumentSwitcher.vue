@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Check, ChevronDown, X } from "@lucide/vue";
+import { Check, ChevronDown, Loader2, X } from "@lucide/vue";
+import type { OpenDocument } from "#console/composables/studio/useStudioDocuments";
 import HeaderBreadcrumb from "./HeaderBreadcrumb.vue";
 import {
 	DropdownMenu,
@@ -14,7 +15,8 @@ import {
  * document open in the studio: pick one to switch to it, or close the current
  * one, the others, or all. Closing
  * the last one returns to the documents list, since the studio has nothing to
- * show without one.
+ * show without one. A document still loading (a restored session) reads as
+ * loading until its name arrives.
  */
 const { t } = useI18n();
 const router = useRouter();
@@ -28,6 +30,13 @@ const {
 	closeAllFiles,
 	setActiveFile,
 } = useStudioDocuments();
+
+function nameOf(file: OpenDocument): string {
+	return file.displayName || t("studio.tabs.loading");
+}
+function iconOf(file: OpenDocument) {
+	return file.isLoading ? Loader2 : getFileIconForExtension(file.fileExtension);
+}
 
 function leaveIfEmpty() {
 	if (openFiles.value.length === 0) router.push(wLink("/documents"));
@@ -55,11 +64,12 @@ function closeAll() {
             class="flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-foreground hover:bg-muted/60 data-[state=open]:bg-muted/60"
           >
             <component
-              :is="getFileIconForExtension(activeFile.fileExtension)"
+              :is="iconOf(activeFile)"
               :size="14"
               class="shrink-0 text-muted-foreground"
+              :class="{ 'animate-spin': activeFile.isLoading }"
             />
-            <span class="truncate">{{ activeFile.displayName }}</span>
+            <span class="truncate">{{ nameOf(activeFile) }}</span>
             <span
               v-if="openFiles.length > 1"
               class="shrink-0 text-xs tabular-nums text-muted-foreground"
@@ -82,17 +92,18 @@ function closeAll() {
               :class="file.fileId === activeFileId ? 'opacity-100' : 'opacity-0'"
             />
             <component
-              :is="getFileIconForExtension(file.fileExtension)"
+              :is="iconOf(file)"
               :size="14"
               class="shrink-0 text-muted-foreground"
+              :class="{ 'animate-spin': file.isLoading }"
             />
-            <span class="min-w-0 flex-1 truncate">{{ file.displayName }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ nameOf(file) }}</span>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem v-if="activeFileId" class="gap-2" @select="close(activeFileId)">
             <X :size="14" class="shrink-0 text-muted-foreground" />
             <span class="min-w-0 truncate">
-              {{ t("studio.tabs.closeNamed", { name: activeFile.displayName }) }}
+              {{ t("studio.tabs.closeNamed", { name: nameOf(activeFile) }) }}
             </span>
           </DropdownMenuItem>
           <DropdownMenuItem

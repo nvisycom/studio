@@ -1514,7 +1514,8 @@
 			"closeOthers": "Andere schließen",
 			"closeAll": "Alle schließen",
 			"openCount": "{n} offen",
-			"closeNamed": "{name} schließen"
+			"closeNamed": "{name} schließen",
+			"loading": "Wird geladen…"
 		},
 		"detections": {
 			"none": "Noch keine Erkennungen",
