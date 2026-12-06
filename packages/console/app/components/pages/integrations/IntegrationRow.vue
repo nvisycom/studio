@@ -6,10 +6,12 @@ import { Button } from "#console/components/ui/button";
 import ProviderLogo from "./ProviderLogo.vue";
 
 /**
- * One integration as a row: its logo, name, and what it does, then one thing
- * on the right: Connect, Connected (a link to it), Not configured (this
- * deployment hasn't set it up), Coming soon, or, for one that lives outside
- * the console, a link to it, named by its package.
+ * One integration as a row: its logo, name, and what it does, then on the
+ * right: Connect, Not configured (this deployment hasn't set it up), Coming
+ * soon, or, for one that lives outside the console, a link to it, named by its
+ * package. A workspace can hold several connections to one service (two
+ * Drive accounts, two buckets), so one already connected shows Connected (a
+ * link to them) beside Connect.
  */
 const props = defineProps<{ provider: CardProvider }>();
 const emit = defineEmits<{ connect: [id: string] }>();
@@ -45,7 +47,7 @@ const linkLabel = computed(() => {
       {{ provider.description }}
     </span>
 
-    <span class="flex min-w-28 justify-end">
+    <span class="flex min-w-28 items-center justify-end gap-2">
       <NuxtLink
         v-if="provider.connectedTo"
         :to="provider.connectedTo"
@@ -55,7 +57,7 @@ const linkLabel = computed(() => {
         {{ t("connections.actions.connected") }}
       </NuxtLink>
       <span
-        v-else-if="provider.availability === 'unconfigured'"
+        v-if="provider.availability === 'unconfigured'"
         class="flex items-center gap-1.5 text-xs text-muted-foreground"
         :title="t('connections.explore.notConfiguredHint')"
       >
@@ -79,7 +81,7 @@ const linkLabel = computed(() => {
         <ArrowUpRight :size="13" aria-hidden="true" />
       </a>
       <Button
-        v-else
+        v-else-if="!external"
         variant="outline"
         size="sm"
         @click="emit('connect', provider.id)"
