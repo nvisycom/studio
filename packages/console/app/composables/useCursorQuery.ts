@@ -67,6 +67,16 @@ export function useCursorQuery<P extends CursorPage<unknown>>(
 		if (ext) ext.nextPageIndicator = 0;
 	}
 
+	// A later load of the same list that lands (an invalidation reloading it,
+	// say) clears the failure, so it isn't reported after recovery.
+	watch(
+		() => query.data.value,
+		() => {
+			if (failedFor.value?.list === listId() && !isLoadingMore.value)
+				failedFor.value = null;
+		},
+	);
+
 	async function loadMore() {
 		if (!query.hasNextPage.value || isLoadingMore.value) return;
 		const key = options.key();

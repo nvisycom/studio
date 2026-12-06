@@ -30,7 +30,7 @@ async function openFolder() {
 		const folder = await pickFolder();
 		if (!folder) return; // Cancelled the picker.
 		await createWorkspaceAsync({
-			displayName: folderName(folder),
+			displayName: folderName(folder) ?? t("workspace.create.defaultName"),
 			folder,
 		} as CreateWorkspace);
 	} catch (error) {
