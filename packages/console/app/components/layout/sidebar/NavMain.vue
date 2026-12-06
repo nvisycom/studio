@@ -12,6 +12,7 @@ import {
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuItem,
+	useSidebar,
 } from "#console/components/ui/sidebar";
 
 interface NavItem {
@@ -25,7 +26,8 @@ interface NavItem {
 
 /**
  * One labelled group of the sidebar. Its label folds the group away, and the
- * item for the current page is highlighted. Without a label the items stand on
+ * item for the current page is highlighted. Collapsed to icons, the label is
+ * hidden, so every group shows its items and the label can't be reached. Without a label the items stand on
  * their own, as the top of the sidebar does.
  */
 const props = withDefaults(
@@ -44,10 +46,19 @@ const props = withDefaults(
 );
 
 const open = ref(true);
+const { state, isMobile } = useSidebar();
+const iconsOnly = computed(
+	() => state.value === "collapsed" && !isMobile.value,
+);
 </script>
 
 <template>
-  <Collapsible v-model:open="open" as-child>
+  <Collapsible
+    :open="open || iconsOnly"
+    :disabled="iconsOnly"
+    as-child
+    @update:open="open = $event"
+  >
     <SidebarGroup class="py-0" :class="{ 'opacity-50': disabled }">
       <CollapsibleTrigger v-if="label" as-child>
         <SidebarGroupLabel

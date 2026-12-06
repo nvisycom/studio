@@ -62,6 +62,12 @@ const footer = computed(() => [
 	},
 ]);
 
+// Whether the page sits under a workspace path. Without a workspace `wLink`
+// gives "/", which every path starts with.
+function underWorkspace(path: string): boolean {
+	return hasWorkspace.value && route.path.startsWith(wLink(path));
+}
+
 // The item for the current page: the longest url the path sits under, so
 // /analytics/logs highlights Activity log rather than Analytics. The workspace
 // home matches only exactly, or it would match every page.
@@ -81,8 +87,7 @@ const activeUrl = computed(() => {
 			best = url;
 	}
 	// The settings pages share one entry, at its first page.
-	if (!best && path.startsWith(wLink("/settings")))
-		best = wLink("/settings/general");
+	if (!best && underWorkspace("/settings")) best = wLink("/settings/general");
 	return best;
 });
 
@@ -91,8 +96,8 @@ const activeUrl = computed(() => {
 const inSettings = computed(
 	() =>
 		route.path.startsWith("/account") ||
-		route.path.startsWith(wLink("/settings")) ||
-		route.path.startsWith(wLink("/billing")),
+		underWorkspace("/settings") ||
+		underWorkspace("/billing"),
 );
 const settingsGroups = computed(() => [
 	...(isAuthenticated.value
@@ -261,7 +266,7 @@ const allDisabled = (items: { disabled?: boolean }[]) =>
           class="flex h-7 items-center gap-2 rounded-md px-2 text-[13px] font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
         >
           <ChevronLeft class="size-4 shrink-0" />
-          <span class="truncate group-data-[collapsible=icon]:hidden">
+          <span class="truncate group-data-[collapsible=icon]:sr-only">
             {{ t("sidebar.backToApp") }}
           </span>
         </NuxtLink>
@@ -301,7 +306,7 @@ const allDisabled = (items: { disabled?: boolean }[]) =>
           @click="openHelpChat"
         >
           <MessagesSquare class="size-4 shrink-0 text-sidebar-foreground/55" />
-          <span class="truncate group-data-[collapsible=icon]:hidden">
+          <span class="truncate group-data-[collapsible=icon]:sr-only">
             {{ t("sidebar.support") }}
           </span>
         </button>
