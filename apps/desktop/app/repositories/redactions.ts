@@ -5,15 +5,15 @@ import type {
 	WorkspaceRedactionsQuery,
 } from "@nvisy/sdk/datatypes";
 import type { Repository } from "#console/repositories/types";
-import { LOCAL_AUTHOR, reconcileFolder } from "./documents";
-import { currentOutputs } from "./runs";
+import { reconcileFolder } from "./documents";
+import { currentRedactions } from "./redaction-records";
+import { LOCAL_AUTHOR } from "./store";
 
 /*
- * The redactions resource of the local store. A local run keeps only its latest
- * redaction (its saved output), and every run of a document writes the same
- * file beside it, so a run's redaction is listed only while that file is still
- * the one it wrote, checked against a fresh scan of the folder. Each one names
- * that file's record as its output document, which downloads like any other.
+ * The redactions resource of the local store: the redaction records whose
+ * output is still the file they wrote, checked against a fresh scan of the
+ * folder. Each one names that file's record as its output document, which
+ * downloads like any other.
  */
 
 /** The local store's redactions resource, newest first. */
@@ -23,26 +23,40 @@ export function createRedactionsRepository(): Repository["redactions"] {
 			workspaceId: string,
 			query?: CursorPagination & WorkspaceRedactionsQuery,
 		): Promise<WorkspaceRedactionResultPage> => {
-			const records = await reconcileFolder(workspaceId);
-			const items = (await currentOutputs(workspaceId, records))
+			const documents = await reconcileFolder(workspaceId);
+			const items = (await currentRedactions(workspaceId, documents))
 				.filter(
-					({ run }) =>
-						(!query?.documentId || run.fileId === query.documentId) &&
-						(!query?.detectionId || run.id === query.detectionId),
+					({ redaction }) =>
+						(!query?.documentId || redaction.documentId === query.documentId) &&
+						(!query?.detectionId ||
+							redaction.detectionId === query.detectionId),
 				)
-				.sort((a, b) => b.output.redactedAt.localeCompare(a.output.redactedAt))
+				.sort((a, b) =>
+					b.redaction.createdAt.localeCompare(a.redaction.createdAt),
+				)
 				.map(
-					({ run, output, file }): WorkspaceRedactionResult => ({
-						id: run.id,
-						detectionId: run.id,
-						createdAt: output.redactedAt,
-						outputDocumentId: file.id,
+					({ redaction, output }): WorkspaceRedactionResult => ({
+						id: redaction.id,
+						detectionId: redaction.detectionId,
+						createdAt: redaction.createdAt,
+						outputDocumentId: output.id,
 						requestedBy: LOCAL_AUTHOR,
 						workspaceId,
-						workspaceHandle: file.workspaceHandle,
+						workspaceHandle: output.workspaceHandle,
 					}),
 				);
-			return { items: query?.limit ? items.slice(0, query.limit) : items };
+			// The cursor is the id of a page's last item. One no longer listed (its
+			// redaction was replaced since) ends the list rather than restarting it.
+			const start = query?.after
+				? items.findIndex((item) => item.id === query.after) + 1
+				: 0;
+			if (query?.after && start === 0) return { items: [] };
+			const end = query?.limit ? start + query.limit : items.length;
+			const last = items[end - 1];
+			return {
+				items: items.slice(start, end),
+				...(end < items.length && last ? { nextCursor: last.id } : {}),
+			};
 		},
 	};
 }

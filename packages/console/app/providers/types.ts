@@ -1,4 +1,5 @@
 import type {
+	Artifacts,
 	Audit,
 	DocumentContext,
 	WorkspaceDetectionSummary,
@@ -44,9 +45,6 @@ export interface DetectionInput {
 	name: string;
 	/** What to detect: a policy set, or a labels run. */
 	source: DetectionSource;
-	/** The document bytes, loaded lazily (the local engine needs them; the
-	 *  server path, which has the stored document, ignores this). */
-	bytes: () => Promise<Uint8Array>;
 }
 
 /** The result of a detection: the audit, and the detection's id when one exists
@@ -76,6 +74,13 @@ export interface DetectionProvider {
 	loadAnalysis(detectionId: string): Promise<Audit>;
 
 	/**
+	 * A detection's enrichment intermediates (an image's OCR layout, an audio
+	 * clip's transcript), or `null` when it has none. Unset on a backend that
+	 * keeps none.
+	 */
+	loadIntermediates?(detectionId: string): Promise<Artifacts | null>;
+
+	/**
 	 * The workspace's detection history, newest-first — backs the detections page.
 	 *
 	 * Optional: the server provider leaves this unset, because the detections page
@@ -86,11 +91,4 @@ export interface DetectionProvider {
 	 * otherwise it falls back to the SDK list.
 	 */
 	list?(workspaceId: string): Promise<WorkspaceDetectionSummary[]>;
-
-	/**
-	 * A detection's analysis (its audit) by id. Optional, paired with {@link list}:
-	 * the local provider returns the stored run's audit; the server provider leaves
-	 * it unset and the detections page uses the SDK's `getAnalysis`.
-	 */
-	getAnalysis?(detectionId: string): Promise<Audit>;
 }

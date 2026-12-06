@@ -30,10 +30,10 @@ export interface RedactionInput {
 	/** The reviewer's decisions, if any (a redaction with none applies the
 	 *  detected entities as the policy dictates). */
 	edits?: EditSet;
-	/** Local-only: the document name, bytes, policies, and audit the engine needs.
-	 *  The server path ignores these — it has the stored detection. */
+	/** The source document's name, which the output is named after. */
 	name: string;
-	bytes: () => Promise<Uint8Array>;
+	/** The audit, which the local engine redacts from; the server has the
+	 *  stored detection. */
 	audit: Audit;
 }
 
