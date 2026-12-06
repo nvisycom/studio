@@ -8,8 +8,6 @@ import type {
  * Composable for workspace invitation operations
  */
 export function useInvites(query?: MaybeRef<ListWorkspaceInvites>) {
-	const { currentWorkspaceId } = useWorkspaceContext();
-
 	const invitesQuery = workspaceQuery(
 		"invites",
 		({ client, workspaceId }) =>
@@ -20,11 +18,7 @@ export function useInvites(query?: MaybeRef<ListWorkspaceInvites>) {
 				}),
 			),
 		{
-			key: () => [
-				"invites",
-				currentWorkspaceId.value,
-				JSON.stringify(toValue(query) ?? null),
-			],
+			extraKey: () => [JSON.stringify(toValue(query) ?? null)],
 			staleTime: 0,
 		},
 	);

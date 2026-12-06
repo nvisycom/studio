@@ -4,11 +4,10 @@ import type { NotificationPayload } from "@nvisy/sdk/datatypes";
  * A notification's human-readable content, expressed as i18n descriptors so
  * the caller renders it: `t(titleKey)` and `t(messageKey, params)`.
  *
- * The API no longer ships a pre-rendered title/message — each notification
- * carries a typed {@link NotificationPayload} discriminated by `type`, with the
- * event data under a nested `data` object, and the client turns it into copy.
- * Keeping that mapping here (rather than in the inbox) keeps the page
- * declarative and the strings in one place.
+ * Each notification carries a typed {@link NotificationPayload} discriminated
+ * by `type`, with the event data under a nested `data` object, and the client
+ * turns it into copy. Keeping that mapping here (rather than in the inbox)
+ * keeps the page declarative and the strings in one place.
  */
 export interface NotificationContent {
 	titleKey: string;
@@ -35,7 +34,7 @@ export function notificationContent(
 	const { type } = payload;
 	switch (type) {
 		case "member.joined":
-			return content("memberJoined", payload.data, "/team");
+			return content("memberJoined", payload.data, "/settings/members");
 		case "review.assigned":
 			return content(
 				"reviewAssigned",

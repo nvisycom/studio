@@ -18,8 +18,6 @@ import {
  * current period's day/week/month buckets for the chart and the sparklines.
  */
 export function useDetectionTrend(range: MaybeRefOrGetter<AnalyticsRange>) {
-	const { currentWorkspaceId } = useWorkspaceContext();
-
 	// "Today" advances at UTC midnight (the server's day boundary), so a page left
 	// open moves its window, and the query key with it, to the new day.
 	const now = ref(new Date());
@@ -57,12 +55,7 @@ export function useDetectionTrend(range: MaybeRefOrGetter<AnalyticsRange>) {
 			return { points: [...prev.points, ...cur.points] };
 		},
 		{
-			key: () => [
-				"analytics-trend",
-				currentWorkspaceId.value,
-				windows.value.current.from,
-				windows.value.current.to,
-			],
+			extraKey: () => [windows.value.current.from, windows.value.current.to],
 		},
 	);
 

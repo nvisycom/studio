@@ -57,3 +57,17 @@ export function certificateState(
 		key: approval === "pending" ? "pending" : "needsReview",
 	};
 }
+
+/** A certificate reference as written: `CERT-` and eight digits. */
+const REFERENCE = /^CERT-\d{8}$/;
+
+/**
+ * Normalize what someone typed or pasted into a certificate reference. Accepts
+ * the full `CERT-12345678`, any letter case, surrounding whitespace, and the
+ * bare eight digits; anything else is `null`.
+ */
+export function normalizeCertificateReference(input: string): string | null {
+	const value = input.trim().toUpperCase();
+	const reference = /^\d{8}$/.test(value) ? `CERT-${value}` : value;
+	return REFERENCE.test(reference) ? reference : null;
+}

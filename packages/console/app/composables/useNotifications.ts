@@ -160,5 +160,7 @@ export function useNotifications() {
 	return {
 		unreadCount: readonly(unreadCount),
 		onArrival,
+		/** The account's client, or a "Not authenticated" error without a session. */
+		requireClient,
 	};
 }

@@ -128,3 +128,21 @@ export function listSummary(values: readonly string[], shown = 2): string {
 	const head = values.slice(0, shown).join(", ");
 	return values.length > shown ? `${head} +${values.length - shown}` : head;
 }
+
+/** A valid username: lowercase letters and digits, single dashes between. */
+export const USERNAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function pathSegments(path: string): string[] {
+	return path.split(/[/\\]/).filter(Boolean);
+}
+
+/** A folder's name: its path's last segment ("/Users/a/Contracts" → "Contracts"). */
+export function folderName(path: string): string {
+	return pathSegments(path).pop() ?? path;
+}
+
+/** A folder path shortened to its last two segments ("…/a/Contracts"). */
+export function shortFolderPath(path: string): string {
+	const parts = pathSegments(path);
+	return parts.length <= 2 ? path : `…/${parts.slice(-2).join("/")}`;
+}

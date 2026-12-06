@@ -2,8 +2,8 @@ import type {
 	CountWorkspaceDocumentStages,
 	DocumentStage,
 	FormatToken,
-	ListWorkspaceDocuments,
 } from "@nvisy/sdk/datatypes";
+import { GROUP_STAGES } from "./useDocumentGroup";
 import { ALL_STAGES } from "./useDocumentStageCounts";
 import { refDebounced } from "@vueuse/core";
 
@@ -20,14 +20,14 @@ import { refDebounced } from "@vueuse/core";
 const searchQuery = ref("");
 const selectedFormats = ref<FormatToken[]>([]);
 
-/** The Documents page's tabs: every original, or those at a few stages. */
+/** The Documents page's tabs: every original, or one group's. */
 export type DocumentsTab = "all" | "review" | "redact" | "redacted";
-/** The stages each tab lists; `all` lists every stage. */
+/** The stages each tab lists, as its group does; `all` lists every stage. */
 const DOCUMENTS_TAB_STAGES: Record<DocumentsTab, DocumentStage[] | null> = {
 	all: null,
-	review: ["in_review"],
-	redact: ["detected"],
-	redacted: ["redacted", "approved"],
+	review: GROUP_STAGES.review,
+	redact: GROUP_STAGES.redact,
+	redacted: GROUP_STAGES.done,
 };
 /** The stages a tab lists, every one for `all`. */
 export function tabStages(tab: DocumentsTab): DocumentStage[] {
@@ -45,13 +45,13 @@ const uploadOpen = ref(false);
 // Shared import trigger: the header button flips this; the page binds the
 // import-from-connection dialog's open state to it.
 const importOpen = ref(false);
-// When an import was started from elsewhere (the integrations page navigates to
-// Files afterwards), the timestamp it started. The Files page reads it on mount
-// to poll for the incoming documents, then clears it.
-const importStartedAt = ref<number | null>(null);
+// Whether an import was started from elsewhere (the integrations page navigates
+// to Documents afterwards). The Documents page reads it on mount to poll for the
+// incoming documents, then clears it.
+const importStarted = ref(false);
 
-/** Format tokens offered in the filter, in display order. */
-export const FORMAT_TOKENS: FormatToken[] = [
+// Format tokens offered in the filter, in display order.
+const FORMAT_TOKENS: FormatToken[] = [
 	"csv",
 	"docx",
 	"htm",
@@ -85,10 +85,8 @@ export function useDocumentsView() {
 		...(search.value && { search: search.value }),
 		...(selectedFormats.value.length && { formats: selectedFormats.value }),
 	}));
-	const documentsQuery = computed<ListWorkspaceDocuments>(() => {
-		const stage = DOCUMENTS_TAB_STAGES[tab.value];
-		return { ...filterQuery.value, ...(stage && { stage }) };
-	});
+	// The stages the tab narrows the list to, or `null` for every one.
+	const tabStageFilter = computed(() => DOCUMENTS_TAB_STAGES[tab.value]);
 
 	const formatOptions = FORMAT_TOKENS.map((value) => ({ value, label: value }));
 
@@ -113,14 +111,14 @@ export function useDocumentsView() {
 	// Mark that an import just started, for a Documents page mounting after a navigation
 	// from elsewhere (the integrations connection row) to pick up.
 	function markImportStarted() {
-		importStartedAt.value = Date.now();
+		importStarted.value = true;
 	}
 
 	// Consume the pending-import marker (returns whether one was set, and clears
 	// it), so the Documents page polls exactly once after the navigation.
 	function takeImportStarted(): boolean {
-		const started = importStartedAt.value !== null;
-		importStartedAt.value = null;
+		const started = importStarted.value;
+		importStarted.value = false;
 		return started;
 	}
 
@@ -130,7 +128,7 @@ export function useDocumentsView() {
 		tab,
 		uploadOpen,
 		importOpen,
-		documentsQuery,
+		tabStageFilter,
 		filterQuery,
 		formatOptions,
 		hasFilters,

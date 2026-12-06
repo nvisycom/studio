@@ -85,9 +85,9 @@ export function useWorkspaces() {
 		);
 	});
 
-	// The active workspace's id — what every workspace-scoped SDK call now takes
-	// (the slug stays in the URL, display-only). Null until the workspace list
-	// resolves and the route slug matches a workspace.
+	// The active workspace's id, which every workspace-scoped call takes (the
+	// handle in the URL is for display). Null until the workspace list resolves
+	// and the route's handle matches a workspace.
 	const currentWorkspaceId = computed<string | null>(
 		() => currentWorkspace.value?.id ?? null,
 	);

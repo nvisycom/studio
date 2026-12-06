@@ -2,9 +2,9 @@ import type { ConnectionConfig, StorageConfig } from "@nvisy/sdk/datatypes";
 import type { CredentialField } from "./shared";
 
 /**
- * Object-storage provider tags studio can create connections for. 0.15 adds AI
- * providers to `ConnectionConfig["provider"]`; the storage connect flow only
- * handles the storage subset, so we narrow to it.
+ * Object-storage provider tags studio can create connections for.
+ * `ConnectionConfig["provider"]` also names AI providers; the storage connect
+ * flow handles only the storage subset, so this narrows to it.
  */
 export type StorageProvider = Extract<
 	ConnectionConfig["provider"],

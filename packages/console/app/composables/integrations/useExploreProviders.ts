@@ -27,7 +27,6 @@ export interface CardProvider {
 	icon: string;
 	kind: ExploreProvider["kind"];
 	availability: Availability;
-	isNew?: boolean;
 	externalUrl?: string;
 	packageName?: string;
 	/** Where its connection lives, once connected. */
@@ -42,9 +41,6 @@ interface ExploreSection {
 	title: string;
 	cards: CardProvider[];
 }
-
-// The connectable categories, in the order the page lists them.
-const SECTION_ORDER = ["cloud-storage", "ai-enhancements", "productivity"];
 
 /**
  * The explore page's view logic: the search and status filters over the
@@ -110,9 +106,7 @@ export function useExploreProviders() {
 	}
 
 	function resolveAvailability(provider: ExploreProvider): Availability {
-		if (provider.kind !== "connectable") {
-			return provider.status === "available" ? "available" : "comingSoon";
-		}
+		if (provider.kind === "recommendation") return provider.status;
 		const gated = catalogAvailable(provider);
 		// SDK-backed: the catalog decides available vs. supported-but-unconfigured.
 		if (gated !== null) return gated ? "available" : "unconfigured";
@@ -136,9 +130,10 @@ export function useExploreProviders() {
 			icon: provider.icon,
 			kind: provider.kind,
 			availability: availability.value.get(provider.id) ?? "comingSoon",
-			isNew: provider.isNew,
-			externalUrl: provider.externalUrl,
-			packageName: provider.packageName,
+			...(provider.kind === "recommendation" && {
+				externalUrl: provider.externalUrl,
+				packageName: provider.packageName,
+			}),
 			connectedTo: connectedTo(provider),
 		};
 	}
@@ -181,16 +176,13 @@ export function useExploreProviders() {
 	// One section per category of connectable services, then the two that
 	// live outside the console: the SDKs, and automation tools.
 	const sections = computed<ExploreSection[]>(() => {
-		const byCategory = SECTION_ORDER.map((key) => {
-			const category = CATEGORIES.find((c) => c.key === key);
-			return {
-				key,
-				title: category ? t(category.nameKey) : key,
-				cards: sectionCards(
-					(p) => p.kind === "connectable" && p.category === key,
-				),
-			};
-		});
+		const byCategory = CATEGORIES.map((category) => ({
+			key: category.key,
+			title: t(category.nameKey),
+			cards: sectionCards(
+				(p) => p.kind === "connectable" && p.category === category.key,
+			),
+		}));
 		return [
 			...byCategory,
 			{

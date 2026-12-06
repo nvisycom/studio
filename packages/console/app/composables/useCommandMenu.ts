@@ -51,7 +51,6 @@ export function useCommandMenu() {
 	const { openUpload } = useDocumentsView();
 	const { open: openHelpChat } = useHelpChat();
 	const { open: openCreateWorkspace } = useCreateWorkspace();
-	const { open: openCreatePolicy } = useCreatePolicy();
 	const { generateCodeAsync } = useInvites();
 
 	function open() {
@@ -83,8 +82,8 @@ export function useCommandMenu() {
 
 	async function createInviteCode() {
 		// The console of the server issuing the code, even if it changes meanwhile.
-		const origin = consoleOrigin.value;
 		try {
+			const origin = await consoleOrigin.resolve();
 			const result = await generateCodeAsync({
 				invitedRole: "editor",
 				expiresIn: "in7Days",
@@ -108,7 +107,7 @@ export function useCommandMenu() {
 			id: "create-policy",
 			label: t("commandMenu.actions.createPolicy"),
 			icon: ShieldCheck,
-			run: () => run(openCreatePolicy),
+			run: () => navTo(wLink("/policies/new")),
 		},
 		{
 			id: "create-api-token",
@@ -134,7 +133,7 @@ export function useCommandMenu() {
 			label: t("commandMenu.actions.inviteMember"),
 			icon: UserPlus,
 			shortcut: "M",
-			run: () => navTo(wLink("/team")),
+			run: () => navTo(wLink("/settings/members")),
 		},
 		{
 			id: "create-invite-code",

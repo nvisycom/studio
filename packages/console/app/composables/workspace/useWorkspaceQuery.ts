@@ -1,27 +1,23 @@
 import type { Nvisy } from "@nvisy/sdk";
 import type {
+	EntryKey,
 	UseMutationOptions,
 	UseQueryOptions,
 	UseQueryReturn,
 } from "@pinia/colada";
 import type { Repository } from "#console/repositories/types";
+import type { CursorPage } from "#console/utils/pagination";
 
 /**
- * Shared plumbing for the workspace-scoped data composables. Every one of them
- * needs the same three things — the SDK client, the active workspace slug, and
- * a "not authenticated / no workspace" guard — plus the same query `key` +
- * `enabled` shape and refresh-on-success wiring. This module owns that so the
- * individual composables read as just their resource calls.
+ * Shared plumbing for the workspace-scoped data composables: the SDK client or
+ * the repository, the active workspace, and the guard, query key and
+ * invalidation every one of them needs, so each composable reads as just its
+ * resource calls.
  */
 
 /**
- * The resolved context a workspace-scoped call needs.
- *
- * `client` is the SDK client, guaranteed non-null here — composables not yet
- * routed through the repository seam call it directly, and those run only on the
- * server-backed path (a live session). `repository` is the seam a routed
- * composable calls instead; see {@link requireRepository} for the offline path
- * that does not require a client.
+ * What a client-backed call needs: the SDK client and the active workspace.
+ * Needs a session, so only a server workspace reaches it.
  */
 export interface WorkspaceContext {
 	client: Nvisy;
@@ -29,9 +25,8 @@ export interface WorkspaceContext {
 }
 
 /**
- * The resolved context a repository-routed call needs: the data source and the
- * workspace, with no client requirement — so it works offline, backed by the
- * local store.
+ * What a repository-backed call needs: the workspace's data source (the server,
+ * or the desktop's local store) and the workspace. Needs no session.
  */
 export interface RepositoryContext {
 	repository: Repository;
@@ -42,26 +37,21 @@ export interface RepositoryContext {
 export function workspaceKey(
 	resource: string,
 	workspaceId: string | null,
-	...extra: Array<string | number | null>
-) {
+	...extra: EntryKey[number][]
+): EntryKey {
 	return [resource, workspaceId, ...extra];
 }
 
 /**
- * Resolve the SDK client / repository + active workspace id, or throw a single
- * canonical error. Use inside a query/mutation body where a workspace is
- * required. The URL is still keyed by slug (display-only); this resolves it to
- * the id every call now takes.
+ * The active workspace, resolved for a call: the client- or repository-backed
+ * context, each throwing one canonical error when it can't be had, and whether
+ * a query may run at all.
  */
 export function useWorkspaceContext() {
 	const { $nvisyClient } = useNuxtApp();
 	const { currentWorkspaceId } = useWorkspaces();
 	const { repository } = useRepository();
 
-	/**
-	 * The client-backed context, for composables not yet routed through the
-	 * repository. Requires a session, so it is only reached on the server path.
-	 */
 	function requireContext(): WorkspaceContext {
 		const client = $nvisyClient.value;
 		const workspaceId = currentWorkspaceId.value;
@@ -70,10 +60,6 @@ export function useWorkspaceContext() {
 		return { client, workspaceId };
 	}
 
-	/**
-	 * The repository-backed context, for routed composables. Needs no session —
-	 * the local store backs it offline.
-	 */
 	function requireRepository(): RepositoryContext {
 		const repo = repository.value;
 		const workspaceId = currentWorkspaceId.value;
@@ -83,63 +69,165 @@ export function useWorkspaceContext() {
 	}
 
 	/**
-	 * True once a data source (server or local) and a workspace id are both
-	 * resolved. A local repository needs no session, so this no longer gates on
-	 * authentication — the desktop app lists and edits local data logged out.
+	 * Whether a data source and a workspace are both resolved. A local
+	 * workspace's repository needs no session, so this doesn't ask for one.
 	 */
 	const enabled = () => !!repository.value && !!currentWorkspaceId.value;
-
-	/** {@link workspaceKey} for the active workspace, read when the key is. */
-	const key =
-		(resource: string, ...extra: Array<string | number | null>) =>
-		() =>
-			workspaceKey(resource, currentWorkspaceId.value, ...extra);
 
 	return {
 		requireContext,
 		requireRepository,
 		enabled,
-		key,
 		currentWorkspaceId,
 	};
 }
 
+/** Options for a workspace-scoped query, beyond its resource and fetcher. */
+type ScopedQueryOptions<T> = Omit<
+	Partial<UseQueryOptions<T>>,
+	"key" | "query" | "enabled"
+> & {
+	/** Key segments after the workspace id, such as the list's filters. */
+	extraKey?: () => EntryKey;
+	/** A condition to fetch on, on top of a workspace being resolved. */
+	enabled?: () => boolean;
+};
+
+/** Options for a workspace-scoped cursor query. */
+interface ScopedCursorQueryOptions {
+	/** Key segments after the workspace id, such as the list's filters. */
+	extraKey?: () => EntryKey;
+	/** A condition to fetch on, on top of a workspace being resolved. */
+	enabled?: () => boolean;
+	staleTime?: number;
+}
+
 /**
- * A `useQuery` scoped to the active workspace. The fetcher receives the
- * resolved `{ client, workspaceSlug }`; the key and `enabled` predicate are
- * wired automatically. Extra `useQuery` options (`extraKey`, `staleTime`, …)
- * pass through.
- *
- * @param resource - Stable resource name used as the first key segment.
- * @param fetch - Fetcher, given the resolved workspace context.
+ * A `useQuery` scoped to the active workspace. Its key is
+ * `[resource, workspaceId, ...extraKey]`, it runs once a workspace is resolved
+ * and `enabled` (if given) holds, and the fetcher gets the client-backed
+ * context.
  */
 export function workspaceQuery<T>(
 	resource: string,
 	fetch: (ctx: WorkspaceContext) => Promise<T>,
-	options?: Partial<UseQueryOptions<T>>,
+	options?: ScopedQueryOptions<T>,
 ): UseQueryReturn<T> {
-	const { requireContext, enabled, key } = useWorkspaceContext();
+	const context = useWorkspaceContext();
+	return scopedQuery(resource, context, context.requireContext, fetch, options);
+}
+
+/**
+ * A {@link workspaceQuery} whose fetcher gets the repository-backed context, so
+ * it reads the local store for a local workspace and the server otherwise.
+ */
+export function repositoryQuery<T>(
+	resource: string,
+	fetch: (ctx: RepositoryContext) => Promise<T>,
+	options?: ScopedQueryOptions<T>,
+): UseQueryReturn<T> {
+	const context = useWorkspaceContext();
+	return scopedQuery(
+		resource,
+		context,
+		context.requireRepository,
+		fetch,
+		options,
+	);
+}
+
+/**
+ * A cursor-paged list ({@link useCursorQuery}) scoped to the active workspace,
+ * keyed and enabled as {@link workspaceQuery}; the fetcher gets the
+ * client-backed context and the cursor.
+ */
+export function workspaceCursorQuery<P extends CursorPage<unknown>>(
+	resource: string,
+	fetchPage: (ctx: WorkspaceContext, after: string | undefined) => Promise<P>,
+	options?: ScopedCursorQueryOptions,
+) {
+	const context = useWorkspaceContext();
+	return scopedCursorQuery(
+		resource,
+		context,
+		context.requireContext,
+		fetchPage,
+		options,
+	);
+}
+
+/** A {@link workspaceCursorQuery} whose fetcher gets the repository-backed context. */
+export function repositoryCursorQuery<P extends CursorPage<unknown>>(
+	resource: string,
+	fetchPage: (ctx: RepositoryContext, after: string | undefined) => Promise<P>,
+	options?: ScopedCursorQueryOptions,
+) {
+	const context = useWorkspaceContext();
+	return scopedCursorQuery(
+		resource,
+		context,
+		context.requireRepository,
+		fetchPage,
+		options,
+	);
+}
+
+type Context = ReturnType<typeof useWorkspaceContext>;
+
+function scopedKey(
+	resource: string,
+	context: Context,
+	extraKey: (() => EntryKey) | undefined,
+) {
+	return () =>
+		workspaceKey(
+			resource,
+			context.currentWorkspaceId.value,
+			...(extraKey?.() ?? []),
+		);
+}
+
+function scopedQuery<C, T>(
+	resource: string,
+	context: Context,
+	resolve: () => C,
+	fetch: (ctx: C) => Promise<T>,
+	options: ScopedQueryOptions<T> = {},
+): UseQueryReturn<T> {
+	const { extraKey, enabled, ...rest } = options;
 	return useQuery<T>({
-		key: key(resource),
-		query: () => fetch(requireContext()),
-		enabled,
-		...options,
+		key: scopedKey(resource, context, extraKey),
+		query: () => fetch(resolve()),
+		...rest,
+		enabled: () => context.enabled() && (enabled?.() ?? true),
+	});
+}
+
+function scopedCursorQuery<C, P extends CursorPage<unknown>>(
+	resource: string,
+	context: Context,
+	resolve: () => C,
+	fetchPage: (ctx: C, after: string | undefined) => Promise<P>,
+	options: ScopedCursorQueryOptions = {},
+) {
+	return useCursorQuery<P>({
+		key: scopedKey(resource, context, options.extraKey),
+		page: (after) => fetchPage(resolve(), after),
+		enabled: () => context.enabled() && (options.enabled?.() ?? true),
+		staleTime: options.staleTime,
 	});
 }
 
 /** Options for {@link workspaceMutation}. Mirrors colada's hooks, ctx-aware. */
 interface WorkspaceMutationOptions<T, V> {
 	/**
-	 * Resource name(s) whose workspace-scoped query to invalidate on success.
+	 * Resource name(s) whose workspace-scoped queries to mark stale on success.
 	 *
-	 * Invalidation goes through the query cache by key ({@link workspaceKey}),
-	 * not by refreshing a specific query instance. This matters: the mutation
-	 * may run from a page that never subscribed to the list query (e.g.
-	 * creating a policy from the templates page), and a bare
-	 * `instance.refresh()` there leaves the cached entry the *destination* page
-	 * reads still marked fresh — so the first insert into an empty list never
-	 * shows until a manual reload. Marking the entry stale by key makes the next
-	 * mount refetch regardless of who mutated.
+	 * This goes through the query cache by key ({@link workspaceKey}), not a
+	 * specific query instance: the mutation may run from a page that never
+	 * subscribed to the list (e.g. creating a policy from the templates page),
+	 * and marking the cached entry stale makes the next page to show it refetch,
+	 * whoever mutated.
 	 */
 	invalidates?: string | string[];
 	onMutate?: UseMutationOptions<T, V>["onMutate"];
@@ -150,11 +238,9 @@ interface WorkspaceMutationOptions<T, V> {
 
 /**
  * A `useMutation` scoped to the active workspace. The mutator receives the
- * resolved context and the mutation variables. Pass `invalidates` (resource
- * name[s]) to mark the matching workspace-scoped queries stale on success; the
- * optimistic lifecycle hooks pass straight through.
- *
- * @param mutate - Mutator, given the workspace context and the variables.
+ * client-backed context and the mutation variables. Pass `invalidates`
+ * (resource name[s]) to mark the matching workspace-scoped queries stale on
+ * success; the optimistic lifecycle hooks pass straight through.
  */
 export function workspaceMutation<T, V = void>(
 	mutate: (ctx: WorkspaceContext, variables: V) => Promise<T>,
@@ -165,28 +251,8 @@ export function workspaceMutation<T, V = void>(
 }
 
 /**
- * A {@link workspaceQuery} routed through the repository seam: the fetcher
- * receives `{ repository, workspaceId }` and needs no session, so it reads from
- * the local store when offline and the server when signed in.
- */
-export function repositoryQuery<T>(
-	resource: string,
-	fetch: (ctx: RepositoryContext) => Promise<T>,
-	options?: Partial<UseQueryOptions<T>>,
-): UseQueryReturn<T> {
-	const { requireRepository, enabled, key } = useWorkspaceContext();
-	return useQuery<T>({
-		key: key(resource),
-		query: () => fetch(requireRepository()),
-		enabled,
-		...options,
-	});
-}
-
-/**
- * A {@link workspaceMutation} routed through the repository seam: the mutator
- * receives `{ repository, workspaceId }` and the variables, and needs no
- * session.
+ * A {@link workspaceMutation} whose mutator gets the repository-backed context,
+ * so it needs no session.
  */
 export function repositoryMutation<T, V = void>(
 	mutate: (ctx: RepositoryContext, variables: V) => Promise<T>,

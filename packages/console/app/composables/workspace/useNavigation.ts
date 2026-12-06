@@ -1,16 +1,20 @@
 import type { LucideIcon } from "@lucide/vue";
 import {
 	BarChart3,
+	Bell,
 	ClipboardCheck,
 	CreditCard,
+	Database,
 	FileSearch,
 	FolderOpen,
+	KeyRound,
 	LayoutDashboard,
 	PenTool,
 	Puzzle,
 	ScanSearch,
 	ShieldCheck,
 	Settings,
+	User,
 	Users,
 	Webhook as WebhookIcon,
 } from "@lucide/vue";
@@ -41,25 +45,14 @@ export interface NavigationGroup {
 }
 
 /**
- * The app's navigation as one source of truth, consumed by both the sidebar and
- * the command menu so a route is declared once and appears in both. Gating
- * (workspace presence, role, feature flags) is applied here, so consumers don't
- * each re-derive it.
- */
-/**
- * Items whose data lives only on the server — no local backend. For a local
- * workspace they have nothing to show, so they're dropped from the nav entirely
- * rather than rendered disabled. Everything else (overview, documents, studio,
- * detections, policies, settings) runs through a local seam and stays.
- *
- * `reviews` is server-only: workspace reviews and their assignees live on the
- * server. A local folder-workspace has no workspace accounts or review queue.
+ * Items whose data lives only on the server. A local workspace has nothing to
+ * show for them, so they're dropped from its navigation rather than greyed.
+ * Reviews and members need workspace accounts; the detections list is a server
+ * view (a local workspace's detections are seen per document in the studio).
  */
 const SERVER_ONLY_ITEMS = new Set([
-	"team",
+	"members",
 	"reviews",
-	// The workspace-wide detections list is a server view; a local workspace's
-	// detections are seen per-file in the studio, not through a list endpoint.
 	"detections",
 	"integrations",
 	"webhooks",
@@ -68,26 +61,43 @@ const SERVER_ONLY_ITEMS = new Set([
 	"billing",
 ]);
 
+/**
+ * The app's navigation, declared once for the sidebar and the command menu:
+ * the workspace home, its groups, the entry to settings, and the settings pages'
+ * own groups. Gating (workspace presence, role, a local workspace's server-only
+ * items) is applied here.
+ */
+
 export function useNavigation() {
 	const { t } = useI18n();
 	const { wLink } = useWorkspaceLink();
 	const { currentWorkspaceSlug, currentWorkspace, currentWorkspaceIsLocal } =
 		useWorkspaces();
+	const { isAuthenticated } = useAuth();
 
-	// The nav gates on the ACTIVE WORKSPACE'S origin, not the session: a local
-	// folder-workspace hides the server-only items (team, integrations, …) and
-	// drops the account-role gate ("no account" means no role locally); a server
-	// workspace shows them even on desktop. Reactive, so switching workspaces
-	// re-filters the nav with no reload.
+	// Gating follows the active workspace, not the session: a local workspace
+	// drops the server-only items and has no role to gate on; a server workspace
+	// shows them, on desktop too.
 	const localWorkspace = currentWorkspaceIsLocal;
 
 	const hasWorkspace = computed(() => !!currentWorkspaceSlug.value);
 	const isAdminOrOwner = computed(() => {
-		// A local workspace has no membership/role; treat automation as ungated.
 		if (localWorkspace.value) return true;
 		const role = currentWorkspace.value?.memberRole;
 		return role === "owner" || role === "admin";
 	});
+
+	/** Drops a local workspace's server-only items, then any group left empty. */
+	function gate(groups: NavigationGroup[]): NavigationGroup[] {
+		return groups
+			.map((group) => ({
+				...group,
+				items: localWorkspace.value
+					? group.items.filter((item) => !SERVER_ONLY_ITEMS.has(item.id))
+					: group.items,
+			}))
+			.filter((group) => group.items.length > 0);
+	}
 
 	// Overview stands alone above the labeled groups (it's the workspace home).
 	const overview = computed<NavigationItem>(() => ({
@@ -99,12 +109,65 @@ export function useNavigation() {
 		disabled: !hasWorkspace.value,
 	}));
 
+	// The workspace's settings pages, and billing beside them, shown but not
+	// yet available.
+	const workspaceSettings = computed<NavigationItem[]>(() => {
+		const disabled = !hasWorkspace.value;
+		return [
+			{
+				id: "settings",
+				title: t("settings.pages.general"),
+				url: wLink("/settings/general"),
+				icon: Settings,
+				disabled,
+			},
+			{
+				id: "settings-data",
+				title: t("settings.pages.data"),
+				url: wLink("/settings/data"),
+				icon: Database,
+				disabled,
+			},
+			{
+				id: "settings-notifications",
+				title: t("settings.pages.notifications"),
+				url: wLink("/settings/notifications"),
+				icon: Bell,
+				disabled,
+			},
+			{
+				id: "members",
+				title: t("settings.pages.members"),
+				url: wLink("/settings/members"),
+				icon: Users,
+				shortcut: "T",
+				disabled,
+			},
+			{
+				id: "billing",
+				title: t("sidebar.billing"),
+				url: wLink("/billing"),
+				icon: CreditCard,
+				disabled: true,
+			},
+		];
+	});
+
+	/** Where settings open from the app: the workspace's general settings. */
+	const settingsEntry = computed<NavigationItem>(() => ({
+		id: "settings",
+		title: t("sidebar.settings"),
+		url: wLink("/settings/general"),
+		icon: Settings,
+		disabled: !hasWorkspace.value,
+	}));
+
 	const groups = computed<NavigationGroup[]>(() => {
 		const workspaceDisabled = !hasWorkspace.value;
-		// Automation is admin/owner-only, matching the sidebar gating.
+		// Automation is admin/owner-only.
 		const automationDisabled = !hasWorkspace.value || !isAdminOrOwner.value;
 
-		const raw: NavigationGroup[] = [
+		return gate([
 			{
 				id: "workspace",
 				label: t("sidebar.workspace"),
@@ -146,14 +209,6 @@ export function useNavigation() {
 						url: wLink("/policies"),
 						icon: ShieldCheck,
 						disabled: automationDisabled,
-					},
-					{
-						id: "team",
-						title: t("sidebar.team"),
-						url: wLink("/team"),
-						icon: Users,
-						shortcut: "T",
-						disabled: workspaceDisabled,
 					},
 				],
 			},
@@ -203,38 +258,55 @@ export function useNavigation() {
 			{
 				id: "settings",
 				label: t("commandMenu.settings"),
-				items: [
-					{
-						id: "billing",
-						title: t("sidebar.billing"),
-						url: wLink("/billing"),
-						icon: CreditCard,
-						shortcut: "B",
-						disabled: workspaceDisabled,
-					},
-					{
-						id: "settings",
-						title: t("sidebar.settings"),
-						url: wLink("/settings/general"),
-						icon: Settings,
-						disabled: workspaceDisabled,
-					},
-				],
+				items: workspaceSettings.value,
 			},
-		];
-
-		// A local workspace drops the server-only items (they have no local data).
-		const filtered = localWorkspace.value
-			? raw.map((group) => ({
-					...group,
-					items: group.items.filter((item) => !SERVER_ONLY_ITEMS.has(item.id)),
-				}))
-			: raw;
-
-		// Keep only non-empty groups (role/workspace gating, or the local-workspace
-		// filter above, can empty one out).
-		return filtered.filter((group) => group.items.length > 0);
+		]);
 	});
 
-	return { overview, groups, hasWorkspace, isAdminOrOwner };
+	// The settings pages' own navigation: the account's pages, then the
+	// workspace's.
+	const settingsGroups = computed<NavigationGroup[]>(() =>
+		gate([
+			...(isAuthenticated.value
+				? [
+						{
+							id: "account",
+							label: t("sidebar.account"),
+							items: [
+								{
+									id: "profile",
+									title: t("sidebar.profile"),
+									url: "/account/general",
+									icon: User,
+								},
+								{
+									id: "tokens",
+									title: t("sidebar.apiTokens"),
+									url: "/account/tokens",
+									icon: KeyRound,
+								},
+							],
+						},
+					]
+				: []),
+			...(hasWorkspace.value
+				? [
+						{
+							id: "workspace",
+							label: t("sidebar.workspace"),
+							items: workspaceSettings.value,
+						},
+					]
+				: []),
+		]),
+	);
+
+	return {
+		overview,
+		groups,
+		settingsEntry,
+		settingsGroups,
+		hasWorkspace,
+		isAdminOrOwner,
+	};
 }

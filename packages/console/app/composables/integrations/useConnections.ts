@@ -76,7 +76,7 @@ export function useConnections() {
 	const startSyncMutation = workspaceMutation(
 		({ client, workspaceId }, connectionId: string) =>
 			client.syncs.startSync(workspaceId, connectionId),
-		{ invalidates: "connections" },
+		{ invalidates: ["connections", "syncs"] },
 	);
 
 	// Verify a connection is reachable with its stored credentials.
@@ -109,6 +109,7 @@ export function useConnections() {
 			{ client, workspaceId },
 			{ connectionId, fileIds }: { connectionId: string; fileIds: string[] },
 		) => client.connections.exportFiles(workspaceId, connectionId, { fileIds }),
+		{ invalidates: "syncs" },
 	);
 
 	// Mint a short-lived provider access token for a browser file picker (Google
@@ -138,7 +139,7 @@ export function useConnections() {
 				files,
 			}: { connectionId: string; files: { id: string; name: string }[] },
 		) => client.connections.importFiles(workspaceId, connectionId, { files }),
-		{ invalidates: "connections" },
+		{ invalidates: ["connections", "syncs"] },
 	);
 
 	return {
