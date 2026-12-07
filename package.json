@@ -36,7 +36,7 @@
 		"audit": "better-npm-audit audit --level moderate"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.9",
+		"@biomejs/biome": "^2.6.10",
 		"@types/node": "^26.6.11",
 		"better-npm-audit": "^3.11.0",
 		"cross-env": "^10.1.0",

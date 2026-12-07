@@ -28,18 +28,18 @@
 		"ci:cargo": "cd tauri && cargo +nightly fmt --all -- --check && cargo clippy --all-features --all-targets -- -D warnings && cargo machete && cargo deny check all"
 	},
 	"dependencies": {
-		"@lucide/vue": "^1.84.0",
+		"@lucide/vue": "^1.87.0",
 		"@nvisy/console": "*",
 		"@nvisy/sdk": "^0.68.0",
-		"@tauri-apps/api": "~2.12.5",
+		"@tauri-apps/api": "~2.13.0",
 		"@tauri-apps/plugin-deep-link": "^2.6.3",
-		"@tauri-apps/plugin-http": "^2.9.0",
+		"@tauri-apps/plugin-http": "^2.10.0",
 		"@tauri-apps/plugin-opener": "^2.7.3",
-		"nuxt": "^4.7.0",
-		"vue": "^3.5.46",
-		"vue-router": "^5.5.3"
+		"nuxt": "^4.7.1",
+		"vue": "^3.5.47",
+		"vue-router": "^5.6.1"
 	},
 	"devDependencies": {
-		"@tauri-apps/cli": "~2.12.6"
+		"@tauri-apps/cli": "~2.13.0"
 	}
 }
