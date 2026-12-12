@@ -14,7 +14,9 @@ const { relativeTime } = useRelativeTime();
 
 const SHOWN = 6;
 
-const { activities, isLoading } = useActivities({ pageSize: 8 });
+const { activities, isLoading, error, refresh } = useActivities({
+	pageSize: 8,
+});
 
 // Activities whose payload didn't decode carry no localizable copy, so they're
 // dropped; a few extra are fetched so the list still fills.
@@ -44,6 +46,8 @@ const recent = computed(() =>
     :view-all-to="wLink('/analytics/logs')"
     :is-empty="!recent.length"
     :is-loading="isLoading && !activities?.length"
+    :error="error"
+    @retry="refresh()"
     :empty-text="t('overview.activity.empty')"
   >
     <li v-for="activity in recent" :key="activity.id" class="flex gap-3 px-4 py-2.5">
