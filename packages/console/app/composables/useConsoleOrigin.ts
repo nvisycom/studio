@@ -24,9 +24,12 @@ export function useConsoleOrigin() {
 	return {
 		/** The origin, or `null` until the server has answered. */
 		origin: computed(() => (isPending.value ? null : pick())),
-		/** The origin, once the server has answered. */
+		/** The origin, once the server selected when it returns has answered. A
+		 * server picked during the wait is waited for in turn, so a fallback is
+		 * never returned for a server that just hasn't answered yet. */
 		resolve: async (): Promise<string> => {
-			await settled();
+			do await settled();
+			while (isPending.value);
 			return pick();
 		},
 	};

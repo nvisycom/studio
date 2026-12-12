@@ -2,13 +2,13 @@ import type { InvitePreview } from "@nvisy/sdk/datatypes";
 
 /**
  * An invite link's code: what it invites to (readable once signed in), and
- * accepting or declining it. Accepting refreshes the workspace list so the
+ * accepting or declining it. Accepting refetches the workspace list so the
  * joined workspace is there to land in.
  */
 export function useInviteCode(code: MaybeRefOrGetter<string>) {
 	const { $nvisyClient } = useNuxtApp();
 	const { isAuthenticated } = useAuth();
-	const { refresh: refreshWorkspaces } = useWorkspaces();
+	const { refetch: refetchWorkspaces } = useWorkspaces();
 
 	function requireClient() {
 		const client = $nvisyClient.value;
@@ -23,31 +23,32 @@ export function useInviteCode(code: MaybeRefOrGetter<string>) {
 		enabled: () => !!toValue(code) && isAuthenticated.value,
 	});
 
-	const acceptMutation = useMutation({
-		mutation: () =>
+	// One mutation for both replies, so its error is always the last reply's.
+	const replyMutation = useMutation({
+		mutation: (acceptInvite: boolean) =>
 			requireClient().invites.replyToInviteCode(toValue(code), {
-				acceptInvite: true,
+				acceptInvite,
 			}),
-		onSuccess: () => refreshWorkspaces(),
+		async onSuccess(_reply, acceptInvite) {
+			if (acceptInvite) await refetchWorkspaces();
+		},
 	});
-	const declineMutation = useMutation({
-		mutation: () =>
-			requireClient().invites.replyToInviteCode(toValue(code), {
-				acceptInvite: false,
-			}),
-	});
+	const isReplying = (accept: boolean) =>
+		computed(
+			() =>
+				replyMutation.isLoading.value &&
+				replyMutation.variables.value === accept,
+		);
 
 	return {
 		preview: previewQuery.data,
 		isLoading: previewQuery.isLoading,
 		error: previewQuery.error,
-		acceptAsync: acceptMutation.mutateAsync,
-		isAccepting: acceptMutation.isLoading,
-		declineAsync: declineMutation.mutateAsync,
-		isDeclining: declineMutation.isLoading,
+		acceptAsync: () => replyMutation.mutateAsync(true),
+		isAccepting: isReplying(true),
+		declineAsync: () => replyMutation.mutateAsync(false),
+		isDeclining: isReplying(false),
 		/** Why accepting or declining failed, the last time it did. */
-		replyError: computed(
-			() => acceptMutation.error.value ?? declineMutation.error.value,
-		),
+		replyError: replyMutation.error,
 	};
 }
