@@ -17,7 +17,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use notify::{EventKind, RecommendedWatcher, RecursiveMode};
@@ -82,7 +82,7 @@ const DEBOUNCE: Duration = Duration::from_millis(750);
 /// The active watcher, held in app state so setting a new folder replaces the
 /// previous one. Dropping a watcher stops it.
 #[derive(Default)]
-pub struct WatchState(Mutex<Option<Debouncer<RecommendedWatcher, RecommendedCache>>>);
+pub struct WatchState(Mutex<Option<Watcher>>);
 
 /// A file surfaced from the watched folder, sent to the frontend to upload.
 #[derive(Clone, Serialize)]
@@ -94,6 +94,9 @@ struct FolderFile {
     /// The workspace the frontend should upload it to (the folder's binding).
     workspace_id: String,
 }
+
+/// The running watcher, if any.
+type Watcher = Debouncer<RecommendedWatcher, RecommendedCache>;
 
 /// Start (or restart) watching `config.folder`, binding auto-uploads to
 /// `config.workspace_id` and accepting only files whose extension is in
@@ -109,6 +112,50 @@ pub fn set_folder<R: Runtime>(
     config: &WatchConfig,
     accepted: &HashSet<String>,
 ) -> Result<()> {
+    let mut active = lock(app);
+    // Replace any previous watcher (dropping it stops it) and persist the config.
+    *active = Some(watcher(app, config, accepted)?);
+    store_config(app, Some(config));
+    Ok(())
+}
+
+/// Stop watching and clear the persisted config.
+pub fn clear<R: Runtime>(app: &AppHandle<R>) {
+    let mut active = lock(app);
+    *active = None; // dropping the debouncer stops the watch
+    store_config(app, None);
+}
+
+/// Arm the watcher for the persisted folder with the accepted-extension
+/// allowlist (`extensions`, the frontend's own source of truth, never persisted
+/// here), then emit the folder's current backlog. Disallowed files are skipped
+/// before they are read.
+pub fn scan<R: Runtime>(app: &AppHandle<R>, extensions: Vec<String>) {
+    let accepted = extensions.into_iter().collect();
+    let armed = {
+        // The config is read under the lock a pick or a clear holds while it
+        // changes the config, so the watcher armed here is for the folder
+        // stored now, never one a newer pick has replaced.
+        let mut active = lock(app);
+        let Some(config) = config(app) else {
+            return;
+        };
+        match watcher(app, &config, &accepted) {
+            Ok(watcher) => *active = Some(watcher),
+            Err(error) => log::warn!("failed to arm the watched folder on scan: {error}"),
+        }
+        config
+    };
+    emit_backlog(app, &armed, &accepted);
+}
+
+/// A watcher for `config.folder` that reads each new or changed file it accepts
+/// and emits it for `config.workspace_id`.
+fn watcher<R: Runtime>(
+    app: &AppHandle<R>,
+    config: &WatchConfig,
+    accepted: &HashSet<String>,
+) -> Result<Watcher> {
     let path = PathBuf::from(&config.folder);
     if !path.is_dir() {
         return Err(Error::NotAFolder(path));
@@ -139,37 +186,7 @@ pub fn set_folder<R: Runtime>(
         }
     })?;
     debouncer.watch(&path, RecursiveMode::Recursive)?;
-
-    // Replace any previous watcher (dropping it stops it) and persist the config.
-    *state(app)
-        .0
-        .lock()
-        .map_err(|_| Error::Poisoned("watch state"))? = Some(debouncer);
-    store_config(app, Some(config));
-    Ok(())
-}
-
-/// Stop watching and clear the persisted config.
-pub fn clear<R: Runtime>(app: &AppHandle<R>) {
-    if let Ok(mut guard) = state(app).0.lock() {
-        *guard = None; // dropping the debouncer stops the watch
-    }
-    store_config(app, None);
-}
-
-/// Arm the watcher for the persisted folder with the accepted-extension
-/// allowlist (`extensions`, the frontend's own source of truth, never persisted
-/// here), then emit the folder's current backlog. Disallowed files are skipped
-/// before they are read.
-pub fn scan<R: Runtime>(app: &AppHandle<R>, extensions: Vec<String>) {
-    let Some(config) = config(app) else {
-        return;
-    };
-    let accepted = extensions.into_iter().collect();
-    if let Err(error) = set_folder(app, &config, &accepted) {
-        log::warn!("failed to arm the watched folder on scan: {error}");
-    }
-    emit_backlog(app, &config, &accepted);
+    Ok(debouncer)
 }
 
 /// Read and emit one file if it's a supported, readable, in-limit regular file.
@@ -240,6 +257,14 @@ fn is_accepted(path: &Path, accepted: &HashSet<String>) -> bool {
         .is_some_and(|ext| accepted.contains(&ext.to_ascii_lowercase()))
 }
 
-fn state<R: Runtime>(app: &AppHandle<R>) -> tauri::State<'_, WatchState> {
+/// The active watcher, locked. A pick, a scan and a clear each hold it from
+/// reading or writing the config until the watcher matches it. A panic while it
+/// was held leaves nothing half-changed (the slot is replaced whole), so a
+/// poisoned lock is taken as is.
+fn lock<R: Runtime>(app: &AppHandle<R>) -> MutexGuard<'_, Option<Watcher>> {
     app.state::<WatchState>()
+        .inner()
+        .0
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
 }
