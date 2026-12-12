@@ -83,7 +83,8 @@
 			"loading": "Loading labels…",
 			"uncategorized": "Other",
 			"remove": "Remove {name}",
-			"search": "Search labels…"
+			"search": "Search labels…",
+			"custom": "Custom"
 		},
 		"tagInput": {
 			"placeholder": "Add a tag",

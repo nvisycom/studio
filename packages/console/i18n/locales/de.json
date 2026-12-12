@@ -83,7 +83,8 @@
 			"loading": "Labels werden geladen…",
 			"uncategorized": "Andere",
 			"remove": "{name} entfernen",
-			"search": "Labels suchen…"
+			"search": "Labels suchen…",
+			"custom": "Benutzerdefiniert"
 		},
 		"tagInput": {
 			"placeholder": "Tag hinzufügen",
