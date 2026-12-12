@@ -33,6 +33,10 @@ import { sha256Hex } from "~/utils/hash";
  *   - backoff: a batch that fails with a retryable error (5xx/408/429, the
  *     server is busy) waits and retries; a batch that fails for a client reason
  *     (4xx) is dropped, since retrying won't help.
+ *
+ * A batch that still can't be delivered (the server stayed busy or couldn't be
+ * reached, the local folder refused the write) is put back for a later pass, up
+ * to `MAX_REQUEUES` times per file, so a lasting failure doesn't retry forever.
  */
 interface FolderFile {
 	name: string;
@@ -53,6 +57,8 @@ const UPLOAD_BATCH = 8;
 const BATCH_GAP = 300;
 /** Attempts for a batch that keeps hitting retryable (server-busy) errors. */
 const MAX_ATTEMPTS = 5;
+/** Times a file is put back for a later pass after its batch failed. */
+const MAX_REQUEUES = 5;
 /** First backoff delay; doubles each retry, capped at `MAX_BACKOFF`. */
 const BASE_BACKOFF = 500;
 const MAX_BACKOFF = 8000;
@@ -82,8 +88,25 @@ export default defineNuxtPlugin((nuxtApp) => {
 	const queue: FolderFile[] = [];
 	let draining = false;
 
-	/** Delay before retrying a batch the server was too busy to accept. */
+	/** Delay before retrying a batch that couldn't be delivered. */
 	const REQUEUE_DELAY = 5_000;
+	/** How many times each file has been put back after its batch failed. */
+	const requeues = new WeakMap<FolderFile, number>();
+
+	/** Put files back for a later pass, dropping any already put back
+	 * `MAX_REQUEUES` times, then wait before the next batch. */
+	async function requeue(items: FolderFile[]) {
+		for (const item of items) {
+			const count = (requeues.get(item) ?? 0) + 1;
+			if (count > MAX_REQUEUES) {
+				console.error("[watch] giving up on", item.name);
+				continue;
+			}
+			requeues.set(item, count);
+			queue.push(item);
+		}
+		await sleep(REQUEUE_DELAY);
+	}
 
 	/** Drop files whose content the workspace already holds (no bytes sent), and
 	 * return the rest as ready-to-upload `File`s (paired with the source event, so
@@ -171,7 +194,10 @@ export default defineNuxtPlugin((nuxtApp) => {
 						),
 					);
 				} catch (error) {
+					// Retrying the whole batch is safe: content the folder already holds
+					// is returned as is, not written again.
 					console.error("[watch] failed to add files to the folder", error);
+					await requeue(batch);
 				}
 				continue;
 			}
@@ -185,16 +211,13 @@ export default defineNuxtPlugin((nuxtApp) => {
 						prepared.map((p) => p.file),
 						workspaceId,
 					);
-					if (result === "retry") {
-						// Transient server outage — requeue these files (not the ones
-						// already on the server) and back off, so nothing is lost.
-						queue.push(...prepared.map((p) => p.source));
-						await sleep(REQUEUE_DELAY);
-					}
+					// The server stayed busy: put back the files it doesn't hold yet.
+					if (result === "retry") await requeue(prepared.map((p) => p.source));
 				}
 			} catch (error) {
-				// A failure while hashing/checking existence — log and move on.
+				// The existence check failed (the server unreachable): try again later.
 				console.error("[watch] failed to prepare batch", error);
+				await requeue(batch);
 			}
 		}
 		draining = false;
@@ -204,20 +227,27 @@ export default defineNuxtPlugin((nuxtApp) => {
 	// accepted-extension allowlist (the frontend is the single source of truth;
 	// Rust never persists it), so arm it once at startup, which also emits the
 	// backlog; only once the listener is in place, so the backlog isn't missed.
-	// Files for a server workspace wait for sign-in, so drain once the client is
-	// ready.
+	// A server workspace's backlog can't upload before sign-in, so its folder is
+	// armed only then rather than read into the queue to wait.
+	async function arm() {
+		const watched = await invoke<WatchedFolder | null>("watch_folder");
+		const local = watched
+			? await isLocal(watched.workspaceId).catch(() => false)
+			: true;
+		if (!local) await until(client).toBeTruthy();
+		await invoke("scan_watch_folder", { extensions: [...ACCEPTED_EXTENSIONS] });
+	}
 	listen<FolderFile>("folder-file", (event) => {
-		const { name } = event.payload;
-		if (!isAcceptedFileName(name)) return; // unsupported type
+		if (!isAcceptedFileName(event.payload.name)) return; // unsupported type
 		queue.push(event.payload);
 		void drain();
 	})
-		.then(() =>
-			invoke("scan_watch_folder", { extensions: [...ACCEPTED_EXTENSIONS] }),
-		)
+		.then(arm)
 		.catch((error) =>
 			console.error("[watch] failed to watch the folder", error),
 		);
+	// Files for a server workspace wait for sign-in, so drain once the client is
+	// ready.
 	until(client)
 		.toBeTruthy()
 		.then(() => void drain());
