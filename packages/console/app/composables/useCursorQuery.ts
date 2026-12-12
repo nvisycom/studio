@@ -20,7 +20,6 @@ interface CursorQueryOptions<P extends CursorPage<unknown>> {
 export function useCursorQuery<P extends CursorPage<unknown>>(
 	options: CursorQueryOptions<P>,
 ) {
-	const queryCache = useQueryCache();
 	const query = useInfiniteQuery({
 		key: options.key,
 		query: async ({ pageParam, signal }) => {
@@ -53,20 +52,6 @@ export function useCursorQuery<P extends CursorPage<unknown>>(
 	const failedFor = ref<{ list: string; error: Error } | null>(null);
 	const isLoadingMore = computed(() => loadingMoreFor.value === listId());
 
-	/**
-	 * Colada keeps a failed next-page load as the entry's next fetch, so an
-	 * invalidation (after a delete, say) would retry that page instead of
-	 * reloading the list. Clearing it makes every fetch but `loadMore`'s reload
-	 * the loaded pages; `loadMore` asks for the next page itself. This is
-	 * colada's untyped `nextPageIndicator` entry extension.
-	 */
-	function forgetFailedPage(key: EntryKey) {
-		const ext = queryCache.get(key)?.ext as
-			| { nextPageIndicator?: number }
-			| undefined;
-		if (ext) ext.nextPageIndicator = 0;
-	}
-
 	// A later load of the same list that lands (an invalidation reloading it,
 	// say) clears the failure, so it isn't reported after recovery.
 	watch(
@@ -79,14 +64,12 @@ export function useCursorQuery<P extends CursorPage<unknown>>(
 
 	async function loadMore() {
 		if (!query.hasNextPage.value || isLoadingMore.value) return;
-		const key = options.key();
 		const list = listId();
 		loadingMoreFor.value = list;
 		failedFor.value = null;
 		try {
 			await query.loadNextPage({ throwOnError: true });
 		} catch (error) {
-			forgetFailedPage(key);
 			if (listId() === list)
 				failedFor.value = {
 					list,
