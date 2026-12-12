@@ -156,22 +156,30 @@ function retargetScope(from: string, to: string) {
 function removeScope(key: string) {
 	const removed = scopes.value.find((s) => s.key === key);
 	scopes.value = scopes.value.filter((s) => s.key !== key);
+	if (!removed) return;
+	const name = scopeName(removed);
+	committedScopeNames.delete(key);
 	// A condition left pointing nowhere asks for a scope again.
-	if (removed && !scopeNames.value.includes(removed.name.trim()))
-		retargetScope(removed.name.trim(), "");
+	if (!scopeNames.value.includes(name)) retargetScope(name, "");
 }
-// The name a scope had when its field took focus: a rename moves its rules once
-// it's done (on blur), not through every name typed on the way, which could
-// match another scope's for a moment.
-const scopeNameAtFocus = new Map<string, string>();
+// Each scope's name as its rules refer to it: the last non-empty name it had
+// when its field lost focus. A rename moves the rules once it's done (on blur),
+// not through every name typed on the way, which could match another scope's
+// for a moment; a field cleared and left keeps the old name, so the next name
+// typed still renames from it.
+const committedScopeNames = new Map<string, string>();
+function scopeName(scope: EditableScope): string {
+	return committedScopeNames.get(scope.key) ?? scope.name.trim();
+}
 function startRename(scope: EditableScope) {
-	scopeNameAtFocus.set(scope.key, scope.name.trim());
+	if (!committedScopeNames.has(scope.key))
+		committedScopeNames.set(scope.key, scope.name.trim());
 }
 function finishRename(scope: EditableScope) {
-	const before = scopeNameAtFocus.get(scope.key) ?? "";
-	scopeNameAtFocus.delete(scope.key);
+	const before = scopeName(scope);
 	const after = scope.name.trim();
 	if (!after || before === after) return;
+	committedScopeNames.set(scope.key, after);
 	// Only while no other scope still answers to the old name.
 	if (!scopeNames.value.includes(before)) retargetScope(before, after);
 }
@@ -389,6 +397,8 @@ function populate(policy: WorkspacePolicy | null) {
 		scopes.value = [];
 		unreadable.value = null;
 	}
+	// The scopes are new (fresh keys), so no rename is under way.
+	committedScopeNames.clear();
 	selected.value = rules.value[0]?.key ?? "fallback";
 	// Capture baselines after populating, so change tracking starts clean.
 	nextTick(() => {
