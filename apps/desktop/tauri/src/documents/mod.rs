@@ -173,6 +173,16 @@ impl WorkspaceFolders {
         self.bindings.lock().ok()?.get(workspace_id).cloned()
     }
 
+    /// Whether `path` is inside the folder bound to `workspace_id`, so already
+    /// one of that workspace's documents. False for an unbound workspace (a
+    /// server one) and for a path that can't be resolved.
+    pub fn holds(&self, workspace_id: &str, path: &Path) -> bool {
+        let Some(folder) = self.folder_of(workspace_id) else {
+            return false;
+        };
+        std::fs::canonicalize(path).is_ok_and(|path| path.starts_with(folder))
+    }
+
     /// Drop `workspace_id`'s binding (on workspace delete), persisting the change
     /// so the map doesn't keep a deleted workspace's folder.
     fn unbind(&self, workspace_id: &str) {
@@ -295,24 +305,27 @@ pub async fn documents_write(
 
 /// Create the file `resolved` names (the folder's file for the relative `path`),
 /// or the first free numbered name beside it, holding `data`, and return the
-/// relative path written. Every candidate is in the directory [`resolve`]
-/// checked, and `create_new` refuses any entry already there, a symlink
-/// included, so nothing is overwritten. A write that fails partway removes its
-/// file, so no truncated file is left for the next scan to index.
+/// relative path written. Only the final component is numbered, so every
+/// candidate is a distinct name in the directory [`resolve`] checked, and
+/// `create_new` refuses any entry already there, a symlink included, so nothing
+/// is overwritten. A write that fails partway removes its file, so no truncated
+/// file is left for the next scan to index.
 fn write_new(resolved: &Path, path: &str, data: &[u8]) -> Result<String> {
     let parent = resolved.parent().ok_or(Error::NotRelative)?;
+    let name = resolved
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or(Error::NotRelative)?;
+    let dir = path.strip_suffix(name).ok_or(Error::NotRelative)?;
     std::fs::create_dir_all(parent)?;
     let mut n = 0;
     loop {
         let candidate = if n == 0 {
-            path.to_owned()
+            name.to_owned()
         } else {
-            numbered(path, n)
+            numbered(name, n)
         };
-        let name = Path::new(&candidate)
-            .file_name()
-            .ok_or(Error::NotRelative)?;
-        let target = parent.join(name);
+        let target = parent.join(&candidate);
         let opened = OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -329,19 +342,15 @@ fn write_new(resolved: &Path, path: &str, data: &[u8]) -> Result<String> {
             let _ = std::fs::remove_file(&target);
             return Err(err.into());
         }
-        return Ok(candidate);
+        return Ok(format!("{dir}{candidate}"));
     }
 }
 
-/// `path` with ` (n)` before its extension: `a/report.pdf` becomes
-/// `a/report (1).pdf`, and a name with no extension gets it at the end.
-fn numbered(path: &str, n: u32) -> String {
-    let name_start = path.rfind('/').map_or(0, |slash| slash + 1);
-    let ext_start = path[name_start..]
-        .rfind('.')
-        .filter(|dot| *dot > 0)
-        .map_or(path.len(), |dot| name_start + dot);
-    format!("{} ({n}){}", &path[..ext_start], &path[ext_start..])
+/// A file name with ` (n)` before its extension: `report.pdf` becomes
+/// `report (1).pdf`, and a name with no extension gets it at the end.
+fn numbered(name: &str, n: u32) -> String {
+    let ext_start = name.rfind('.').filter(|dot| *dot > 0).unwrap_or(name.len());
+    format!("{} ({n}){}", &name[..ext_start], &name[ext_start..])
 }
 
 /// Delete one document from a workspace's folder. A no-op if it is already gone.
@@ -635,12 +644,36 @@ mod tests {
     #[test]
     fn numbered_goes_before_the_extension() {
         assert_eq!(numbered("report.pdf", 1), "report (1).pdf");
-        assert_eq!(
-            numbered("a/b.c/report.tar.gz", 2),
-            "a/b.c/report.tar (2).gz"
-        );
+        assert_eq!(numbered("report.tar.gz", 2), "report.tar (2).gz");
         assert_eq!(numbered("notes", 1), "notes (1)");
         assert_eq!(numbered(".env", 1), ".env (1)");
+    }
+
+    #[test]
+    fn holds_only_files_in_the_bound_folder() {
+        let dir = TempDir::new("holds");
+        let other = TempDir::new("holds-other");
+        let folders = bound(&dir.path());
+        std::fs::write(dir.0.join("in.pdf"), b"x").unwrap();
+        std::fs::write(other.0.join("out.pdf"), b"x").unwrap();
+        assert!(folders.holds(WS, &dir.0.join("in.pdf")));
+        assert!(!folders.holds(WS, &other.0.join("out.pdf")));
+        assert!(!folders.holds("ws-unknown", &dir.0.join("in.pdf")));
+    }
+
+    #[test]
+    fn write_new_numbers_only_the_file_name() {
+        let dir = TempDir::new("write-new-nested");
+        let folders = bound(&dir.path());
+        let nested = resolve(&folders, WS, "v1.0/notes").unwrap();
+        assert_eq!(
+            write_new(&nested, "v1.0/notes", b"one").unwrap(),
+            "v1.0/notes"
+        );
+        assert_eq!(
+            write_new(&nested, "v1.0/notes", b"two").unwrap(),
+            "v1.0/notes (1)"
+        );
     }
 
     #[test]

@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use super::dialog::read_file;
+use crate::documents::WorkspaceFolders;
 use crate::error::{Error, Result};
 use crate::store;
 
@@ -197,6 +198,12 @@ fn emit_file<R: Runtime>(
     accepted: &HashSet<String>,
 ) {
     if !path.is_file() || !is_accepted(path, accepted) {
+        return;
+    }
+    // A file already in the workspace's own folder is already one of its
+    // documents (the folder scan indexes it, redaction outputs included), so
+    // uploading it would only copy it into itself.
+    if app.state::<WorkspaceFolders>().holds(workspace_id, path) {
         return;
     }
     // Apply the same effective upload cap as native drops, so an oversized file
