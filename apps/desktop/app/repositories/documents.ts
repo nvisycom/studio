@@ -11,6 +11,7 @@ import type {
 } from "@nvisy/sdk/datatypes";
 import type { Repository } from "#console/repositories/types";
 import { sha256Hex } from "~/utils/hash";
+import { keyedQueue } from "~/utils/queue";
 import { ensureBound, readFile, workspaceHandle } from "./folder";
 import { currentRedactions } from "./redaction-records";
 import {
@@ -77,22 +78,6 @@ function splitName(fileName: string): {
 	};
 }
 
-/**
- * A path not already in `taken` (lower-cased paths), disambiguating a collision
- * as `name (n).ext`. Compared without case, since the default macOS and Windows
- * file systems treat `Report.pdf` and `report.pdf` as one file.
- */
-function uniquePath(name: string, taken: Set<string>): string {
-	if (!taken.has(name.toLowerCase())) return name;
-	const dot = name.lastIndexOf(".");
-	const base = dot > 0 ? name.slice(0, dot) : name;
-	const ext = dot > 0 ? name.slice(dot) : "";
-	for (let n = 1; ; n++) {
-		const candidate = `${base} (${n})${ext}`;
-		if (!taken.has(candidate.toLowerCase())) return candidate;
-	}
-}
-
 /** The record to persist for a document (its path indexes the folder file). */
 function toRecord(doc: LocalDocument): StoreRecord {
 	return {
@@ -125,25 +110,12 @@ async function allRecords(workspaceId: string): Promise<LocalDocument[]> {
 	);
 }
 
-/** Each workspace's folder work, chained so it runs one task at a time. */
-const folderQueues = new Map<string, Promise<unknown>>();
-
 /**
  * Run `work` once the workspace's earlier folder work has finished, so a scan
  * never interleaves with another scan or a write and two of them never index
  * the same file.
  */
-function inFolderQueue<T>(
-	workspaceId: string,
-	work: () => Promise<T>,
-): Promise<T> {
-	const run = (folderQueues.get(workspaceId) ?? Promise.resolve()).then(work);
-	folderQueues.set(
-		workspaceId,
-		run.catch(() => undefined),
-	);
-	return run;
-}
+const inFolderQueue = keyedQueue();
 
 /** A reconcile queued but not yet started, per workspace, for callers to share. */
 const queuedReconciles = new Map<string, Promise<LocalDocument[]>>();
@@ -283,29 +255,34 @@ function extensionsOf(formats: FormatToken[]): Set<string> {
 interface NewDocument {
 	workspaceId: string;
 	workspaceHandle: string;
-	path: string;
+	/** The file name the upload asks for. */
+	name: string;
 	bytes: Uint8Array<ArrayBuffer>;
 	hash: string;
 }
 
-/** Write an upload into the folder and persist its record, returning the doc. */
+/**
+ * Write an upload into the folder and persist its record, returning the doc.
+ * A name the folder already holds gets a free `name (n).ext`, which Rust picks
+ * as it creates the file, so nothing on disk is overwritten.
+ */
 async function writeDocument(upload: NewDocument): Promise<LocalDocument> {
 	// The filename shares the payload, so it goes through JSON and the bytes are
 	// a plain number array (same tradeoff as `save_file`). The read path uses a
 	// raw response because previews fetch bytes far more often.
-	await invoke("documents_write", {
+	const path = await invoke<string>("documents_write", {
 		workspaceId: upload.workspaceId,
-		path: upload.path,
+		path: upload.name,
 		data: Array.from(upload.bytes),
 	});
 	const now = new Date().toISOString();
-	const { displayName, extension } = splitName(upload.path);
+	const { displayName, extension } = splitName(path);
 	const doc: LocalDocument = {
 		id: crypto.randomUUID(),
-		path: upload.path,
+		path,
 		displayName,
 		extension,
-		originalFilename: upload.path,
+		originalFilename: upload.name,
 		size: upload.bytes.byteLength,
 		hash: upload.hash,
 		kind: "original",
@@ -404,12 +381,14 @@ export function createDocumentsRepository(): Repository["documents"] {
 			documents: Blob | Blob[],
 		): Promise<WorkspaceDocument[]> =>
 			inFolderQueue(workspaceId, async () => {
-				// The folder as it is on disk, so an upload neither takes the name of
-				// a file not yet indexed nor re-adds content already there.
+				// The folder as it is on disk, so an upload doesn't re-add an
+				// original already there. A redacted output with the same bytes is
+				// not one: the upload becomes an original of its own.
 				const existing = await reconcile(workspaceId);
 				const handle = await workspaceHandle(workspaceId);
-				const byHash = new Map(existing.map((d) => [d.hash, d]));
-				const usedPaths = new Set(existing.map((d) => d.path.toLowerCase()));
+				const byHash = new Map(
+					existing.filter((d) => d.kind === "original").map((d) => [d.hash, d]),
+				);
 				const blobs = Array.isArray(documents) ? documents : [documents];
 				const out: WorkspaceDocument[] = [];
 				for (const [index, blob] of blobs.entries()) {
@@ -420,13 +399,10 @@ export function createDocumentsRepository(): Repository["documents"] {
 						out.push(same);
 						continue;
 					}
-					// A name already taken gets a unique "name (n).ext".
-					const path = uniquePath(name, usedPaths);
-					usedPaths.add(path.toLowerCase());
 					const doc = await writeDocument({
 						workspaceId,
 						workspaceHandle: handle,
-						path,
+						name,
 						bytes,
 						hash,
 					});

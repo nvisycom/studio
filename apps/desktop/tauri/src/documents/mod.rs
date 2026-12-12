@@ -277,43 +277,71 @@ pub async fn documents_read(
 }
 
 /// Write an uploaded document into a workspace's folder at `path` (relative to
-/// the folder bound to `workspace_id`), creating parent directories as needed.
-/// Refuses to replace a file already at `path`, so an upload never overwrites a
-/// document the folder holds, and removes its own file if the write fails. The bytes arrive as a plain argument, like
-/// `save_file`: writes are occasional, so the read path's raw response isn't
-/// needed here.
+/// the folder bound to `workspace_id`), creating parent directories as needed,
+/// and return the path it was written to. A file already at `path` is never
+/// replaced: the upload takes the first free `name (n).ext` beside it instead.
+/// The bytes arrive as a plain argument, like `save_file`: writes are
+/// occasional, so the read path's raw response isn't needed here.
 #[tauri::command]
 pub async fn documents_write(
     folders: State<'_, WorkspaceFolders>,
     workspace_id: String,
     path: String,
     data: Vec<u8>,
-) -> Result<()> {
+) -> Result<String> {
     let resolved = resolve(&folders, &workspace_id, &path)?;
-    crate::blocking(move || {
-        if let Some(parent) = resolved.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let mut file = match OpenOptions::new()
+    crate::blocking(move || write_new(&resolved, &path, &data)).await
+}
+
+/// Create the file `resolved` names (the folder's file for the relative `path`),
+/// or the first free numbered name beside it, holding `data`, and return the
+/// relative path written. Every candidate is in the directory [`resolve`]
+/// checked, and `create_new` refuses any entry already there, a symlink
+/// included, so nothing is overwritten. A write that fails partway removes its
+/// file, so no truncated file is left for the next scan to index.
+fn write_new(resolved: &Path, path: &str, data: &[u8]) -> Result<String> {
+    let parent = resolved.parent().ok_or(Error::NotRelative)?;
+    std::fs::create_dir_all(parent)?;
+    let mut n = 0;
+    loop {
+        let candidate = if n == 0 {
+            path.to_owned()
+        } else {
+            numbered(path, n)
+        };
+        let name = Path::new(&candidate)
+            .file_name()
+            .ok_or(Error::NotRelative)?;
+        let target = parent.join(name);
+        let opened = OpenOptions::new()
             .write(true)
             .create_new(true)
-            .open(&resolved)
-        {
+            .open(&target);
+        let mut file = match opened {
             Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
-                return Err(Error::Exists(resolved));
+                n += 1;
+                continue;
             }
             opened => opened?,
         };
-        // A write that fails partway leaves no truncated file behind, which the
-        // next scan would index and which would block a retry under this name.
-        if let Err(err) = file.write_all(&data) {
+        if let Err(err) = file.write_all(data) {
             drop(file);
-            let _ = std::fs::remove_file(&resolved);
+            let _ = std::fs::remove_file(&target);
             return Err(err.into());
         }
-        Ok(())
-    })
-    .await
+        return Ok(candidate);
+    }
+}
+
+/// `path` with ` (n)` before its extension: `a/report.pdf` becomes
+/// `a/report (1).pdf`, and a name with no extension gets it at the end.
+fn numbered(path: &str, n: u32) -> String {
+    let name_start = path.rfind('/').map_or(0, |slash| slash + 1);
+    let ext_start = path[name_start..]
+        .rfind('.')
+        .filter(|dot| *dot > 0)
+        .map_or(path.len(), |dot| name_start + dot);
+    format!("{} ({n}){}", &path[..ext_start], &path[ext_start..])
 }
 
 /// Delete one document from a workspace's folder. A no-op if it is already gone.
@@ -602,6 +630,34 @@ mod tests {
         assert!(
             matches!(std::fs::remove_file(&resolved), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
         );
+    }
+
+    #[test]
+    fn numbered_goes_before_the_extension() {
+        assert_eq!(numbered("report.pdf", 1), "report (1).pdf");
+        assert_eq!(
+            numbered("a/b.c/report.tar.gz", 2),
+            "a/b.c/report.tar (2).gz"
+        );
+        assert_eq!(numbered("notes", 1), "notes (1)");
+        assert_eq!(numbered(".env", 1), ".env (1)");
+    }
+
+    #[test]
+    fn write_new_never_overwrites() {
+        let dir = TempDir::new("write-new");
+        let folders = bound(&dir.path());
+        let first = resolve(&folders, WS, "report.pdf").unwrap();
+        assert_eq!(
+            write_new(&first, "report.pdf", b"one").unwrap(),
+            "report.pdf"
+        );
+        assert_eq!(
+            write_new(&first, "report.pdf", b"two").unwrap(),
+            "report (1).pdf"
+        );
+        assert_eq!(std::fs::read(dir.0.join("report.pdf")).unwrap(), b"one");
+        assert_eq!(std::fs::read(dir.0.join("report (1).pdf")).unwrap(), b"two");
     }
 
     #[test]
