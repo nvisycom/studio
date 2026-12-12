@@ -83,13 +83,18 @@ interface RowContext {
 	redactionCounts: Map<string, number>;
 }
 
-/** The handle and redaction counts for a workspace's detection rows. */
+/**
+ * The handle and redaction counts for a workspace's detection rows. A folder
+ * that can't be read (moved, on a disconnected drive) leaves the counts empty
+ * rather than hiding the stored history.
+ */
 async function rowContext(ws: string): Promise<RowContext> {
 	const redactionCounts = new Map<string, number>();
-	for (const { redaction } of await currentRedactions(
-		ws,
-		await reconcileFolder(ws),
-	)) {
+	const documents = await reconcileFolder(ws).catch((error) => {
+		console.warn("[detections] couldn't read the workspace folder", error);
+		return [];
+	});
+	for (const { redaction } of await currentRedactions(ws, documents)) {
 		redactionCounts.set(
 			redaction.detectionId,
 			(redactionCounts.get(redaction.detectionId) ?? 0) + 1,
