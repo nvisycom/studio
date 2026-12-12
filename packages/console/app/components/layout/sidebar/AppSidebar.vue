@@ -147,7 +147,7 @@ const settingsGroups = computed(() => [
 							: [
 									{
 										title: t("sidebar.members"),
-										url: wLink("/team"),
+										url: wLink("/settings/members"),
 										icon: Users,
 									},
 									{
