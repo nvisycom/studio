@@ -34,13 +34,13 @@ export async function listRedactionRecords(
 	);
 }
 
-/** Save a redaction, dropping the records of earlier ones it overwrote. */
+/**
+ * Save a redaction, then drop the records of earlier ones it overwrote. Saved
+ * first, so a save that fails leaves the earlier records as they were. The
+ * caller must have written this redaction's output last, which a workspace's
+ * one-at-a-time redactions ensure.
+ */
 export async function saveRedaction(redaction: LocalRedaction): Promise<void> {
-	for (const earlier of await listRedactionRecords(redaction.workspaceId)) {
-		if (earlier.path === redaction.path) {
-			await storeDelete("redactions", earlier.id);
-		}
-	}
 	await storeUpsert("redactions", {
 		id: redaction.id,
 		workspaceId: redaction.workspaceId,
@@ -49,6 +49,11 @@ export async function saveRedaction(redaction: LocalRedaction): Promise<void> {
 		updatedAt: redaction.createdAt,
 		body: JSON.stringify(redaction),
 	});
+	for (const earlier of await listRedactionRecords(redaction.workspaceId)) {
+		if (earlier.path === redaction.path && earlier.id !== redaction.id) {
+			await storeDelete("redactions", earlier.id);
+		}
+	}
 }
 
 /** A redaction whose output is still on disk, with that file's record. */
