@@ -31,6 +31,7 @@
 			"policies": "Richtlinien",
 			"integrations": "Integrationen",
 			"analytics": "Analysen",
+			"billing": "Abrechnung",
 			"settings": "Einstellungen",
 			"webhooks": "Webhooks",
 			"reviews": "Prüfungen",
@@ -2624,6 +2625,66 @@
 		},
 		"cta": {
 			"currentPlan": "Aktueller Tarif"
+		},
+		"plans": {
+			"free": {
+				"name": "Free",
+				"description": "Für Einzelpersonen und kleine Teams für den Einstieg",
+				"cta": "Aktueller Tarif",
+				"features": {
+					"teamMembers": "Bis zu 3 Teammitglieder",
+					"documents": "100 Dokumente",
+					"storage": "1 GB Speicher",
+					"analytics": "Basis-Analysen",
+					"support": "Community-Support"
+				}
+			},
+			"pro": {
+				"name": "Pro",
+				"description": "Für wachsende Teams, die mehr Leistung benötigen",
+				"cta": "Auf Pro upgraden",
+				"features": {
+					"teamMembers": "Bis zu 20 Teammitglieder",
+					"documents": "Unbegrenzte Dokumente",
+					"storage": "50 GB Speicher",
+					"analytics": "Erweiterte Analysen",
+					"support": "Priorisierter Support",
+					"apiAccess": "API-Zugriff",
+					"integrations": "Individuelle Integrationen"
+				}
+			},
+			"enterprise": {
+				"name": "Enterprise",
+				"description": "Für große Organisationen mit individuellen Anforderungen",
+				"cta": "Vertrieb kontaktieren",
+				"features": {
+					"teamMembers": "Unbegrenzte Teammitglieder",
+					"documents": "Unbegrenzte Dokumente",
+					"storage": "Unbegrenzter Speicher",
+					"analytics": "Enterprise-Analysen",
+					"support": "Dedizierter Support",
+					"sso": "SSO & SAML",
+					"contracts": "Individuelle Verträge",
+					"sla": "SLA-Garantien"
+				}
+			}
+		},
+		"addons": {
+			"webhooks": {
+				"name": "Webhooks",
+				"description": "Echtzeit-Ereignisbenachrichtigungen an Ihre Endpunkte",
+				"docLabel": "Webhooks-Dokumentation lesen"
+			},
+			"aiInsights": {
+				"name": "AI Insights",
+				"description": "Erweiterte KI-gestützte Analysen und Empfehlungen",
+				"docLabel": "AI-Insights-Dokumentation lesen"
+			},
+			"onPremise": {
+				"name": "On-Premise-Runtimes",
+				"description": "Führen Sie die Verarbeitung auf Ihrer eigenen Infrastruktur aus",
+				"docLabel": "On-Premise-Dokumentation lesen"
+			}
 		},
 		"footer": {
 			"pricingLink": "Vollständige Preisdetails anzeigen",
