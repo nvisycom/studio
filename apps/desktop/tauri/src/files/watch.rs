@@ -87,6 +87,7 @@ pub struct WatchState(Mutex<Option<Watcher>>);
 
 /// A file surfaced from the watched folder, sent to the frontend to upload.
 #[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct FolderFile {
     /// The file's base name.
     name: String,
@@ -200,10 +201,10 @@ fn emit_file<R: Runtime>(
     if !path.is_file() || !is_accepted(path, accepted) {
         return;
     }
-    // A file already in the workspace's own folder is already one of its
-    // documents (the folder scan indexes it, redaction outputs included), so
-    // uploading it would only copy it into itself.
-    if app.state::<WorkspaceFolders>().holds(workspace_id, path) {
+    // A file the workspace's own folder scan indexes is already one of its
+    // documents (redaction outputs included), so uploading it would only copy it
+    // into itself.
+    if app.state::<WorkspaceFolders>().indexes(workspace_id, path) {
         return;
     }
     // Apply the same effective upload cap as native drops, so an oversized file

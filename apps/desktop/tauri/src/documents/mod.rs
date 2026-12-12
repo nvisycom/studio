@@ -24,6 +24,7 @@
 //! array — the way Tauri v2 recommends for binary payloads.
 
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
@@ -173,14 +174,21 @@ impl WorkspaceFolders {
         self.bindings.lock().ok()?.get(workspace_id).cloned()
     }
 
-    /// Whether `path` is inside the folder bound to `workspace_id`, so already
-    /// one of that workspace's documents. False for an unbound workspace (a
+    /// Whether the scan of the folder bound to `workspace_id` indexes `path`, so
+    /// it is already one of that workspace's documents: it is inside the folder
+    /// and no entry on the way is hidden. False for an unbound workspace (a
     /// server one) and for a path that can't be resolved.
-    pub fn holds(&self, workspace_id: &str, path: &Path) -> bool {
+    pub fn indexes(&self, workspace_id: &str, path: &Path) -> bool {
         let Some(folder) = self.folder_of(workspace_id) else {
             return false;
         };
-        std::fs::canonicalize(path).is_ok_and(|path| path.starts_with(folder))
+        let Ok(path) = std::fs::canonicalize(path) else {
+            return false;
+        };
+        path.strip_prefix(&folder).is_ok_and(|rel| {
+            rel.components()
+                .all(|component| !is_hidden(component.as_os_str()))
+        })
     }
 
     /// Drop `workspace_id`'s binding (on workspace delete), persisting the change
@@ -409,8 +417,7 @@ fn scan_dir(root: &Path, dir: &Path, out: &mut ScanResult) -> Result<()> {
         let entry = entry?;
         let path = entry.path();
         let name = entry.file_name();
-        // Skip hidden entries (dotfiles, .DS_Store, and the like).
-        if name.to_string_lossy().starts_with('.') {
+        if is_hidden(&name) {
             continue;
         }
         let Ok(file_type) = entry.file_type() else {
@@ -435,6 +442,12 @@ fn scan_dir(root: &Path, dir: &Path, out: &mut ScanResult) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Whether a folder entry is hidden (a dotfile, `.DS_Store`, a dot-folder and
+/// everything in it), which the scan leaves out.
+fn is_hidden(name: &OsStr) -> bool {
+    name.to_string_lossy().starts_with('.')
 }
 
 /// Stream a file through the hasher, returning `(size, lowercase-hex SHA-256)`
@@ -650,15 +663,18 @@ mod tests {
     }
 
     #[test]
-    fn holds_only_files_in_the_bound_folder() {
-        let dir = TempDir::new("holds");
-        let other = TempDir::new("holds-other");
+    fn indexes_what_the_scan_would() {
+        let dir = TempDir::new("indexes");
+        let other = TempDir::new("indexes-other");
         let folders = bound(&dir.path());
+        std::fs::create_dir_all(dir.0.join(".inbox")).unwrap();
         std::fs::write(dir.0.join("in.pdf"), b"x").unwrap();
+        std::fs::write(dir.0.join(".inbox/report.pdf"), b"x").unwrap();
         std::fs::write(other.0.join("out.pdf"), b"x").unwrap();
-        assert!(folders.holds(WS, &dir.0.join("in.pdf")));
-        assert!(!folders.holds(WS, &other.0.join("out.pdf")));
-        assert!(!folders.holds("ws-unknown", &dir.0.join("in.pdf")));
+        assert!(folders.indexes(WS, &dir.0.join("in.pdf")));
+        assert!(!folders.indexes(WS, &dir.0.join(".inbox/report.pdf")));
+        assert!(!folders.indexes(WS, &other.0.join("out.pdf")));
+        assert!(!folders.indexes("ws-unknown", &dir.0.join("in.pdf")));
     }
 
     #[test]
