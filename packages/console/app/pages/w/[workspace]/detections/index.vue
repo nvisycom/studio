@@ -29,26 +29,6 @@ const { wLink } = useWorkspaceLink();
 const { resolveAvatarUrl } = useAvatarUrl();
 const { openInStudio } = useStudioDocuments();
 
-// Detection-detail sheet: opened from a row click or the "See details" action.
-// It follows the row as the list refreshes, so a running detection completes in
-// place; a row a filter has since dropped keeps showing as last seen.
-const detailId = ref<string | null>(null);
-const lastDetail = ref<WorkspaceDetectionSummary | null>(null);
-const isDetailOpen = ref(false);
-const detailDetection = computed(
-	() =>
-		sortedDetections.value.find((d) => d.id === detailId.value) ??
-		lastDetail.value,
-);
-watch(detailDetection, (detection) => {
-	if (detection) lastDetail.value = detection;
-});
-function openDetails(detection: WorkspaceDetectionSummary) {
-	detailId.value = detection.id;
-	lastDetail.value = detection;
-	isDetailOpen.value = true;
-}
-
 // A stable base name for an exported audit: the source file (sans extension)
 // plus the short detection id, so multiple detections of one file don't collide.
 // The CSV export is delivered as a zip archive (entities.csv, provenance.csv,
@@ -133,7 +113,7 @@ const detectionsFilter = computed<DetectionsFilter>(() => ({
 	...(fileFilter.value && { documentId: fileFilter.value }),
 }));
 
-const { detections, isLoading, error, refresh, downloadAudit } =
+const { detections, isLoading, downloadAudit } =
 	useDetections(detectionsFilter);
 
 // The API filters; we only ensure newest-first ordering.
@@ -142,6 +122,26 @@ const sortedDetections = computed(() =>
 		b.startedAt.localeCompare(a.startedAt),
 	),
 );
+
+// Detection-detail sheet: opened from a row click or the "See details" action.
+// It follows the row as the list refreshes, so a running detection completes in
+// place; a row a filter has since dropped keeps showing as last seen.
+const detailId = ref<string | null>(null);
+const lastDetail = ref<WorkspaceDetectionSummary | null>(null);
+const isDetailOpen = ref(false);
+const detailDetection = computed(
+	() =>
+		sortedDetections.value.find((d) => d.id === detailId.value) ??
+		lastDetail.value,
+);
+watch(detailDetection, (detection) => {
+	if (detection) lastDetail.value = detection;
+});
+function openDetails(detection: WorkspaceDetectionSummary) {
+	detailId.value = detection.id;
+	lastDetail.value = detection;
+	isDetailOpen.value = true;
+}
 
 const columns = computed<VirtualColumn<WorkspaceDetectionSummary>[]>(() => [
 	{
@@ -200,8 +200,6 @@ const columns = computed<VirtualColumn<WorkspaceDetectionSummary>[]>(() => [
         :row-actions="rowActions"
         :menu-label="t('detections.menu')"
         :empty="{ icon: History, title: t('detections.noRunsFound') }"
-        :error="error"
-        @retry="refresh()"
         @row-click="openDetails"
       >
         <template #empty-action>
