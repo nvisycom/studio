@@ -14,6 +14,7 @@ import {
 import { policyDefinitions } from "~/repositories/policies";
 import { getRun } from "~/repositories/runs";
 import { sha256Hex } from "~/utils/hash";
+import { keyedQueue } from "~/utils/queue";
 
 /*
  * The local, engine-backed redaction provider: applies the reviewer's edits to a
@@ -44,41 +45,57 @@ function toRedactionOutput(
 	};
 }
 
+/**
+ * Each workspace's redactions, run one at a time: every redaction of a document
+ * writes the same output file, so the engine's write and the record of it go
+ * together before the next redaction starts, and the newest record is always
+ * the one for the file on disk.
+ */
+const inRedactionQueue = keyedQueue();
+
 /** Build the local, engine-backed redaction provider. */
 export function createLocalRedactionProvider(
 	repository: Repository,
 	workspaceId: () => string,
 ): RedactionProvider {
-	return {
-		async produce(input: RedactionInput): Promise<RedactionOutput> {
-			const ws = workspaceId();
-			const run = await getRun(input.detectionId);
-			if (!run) throw new Error(`local run ${input.detectionId} not found`);
-			// Redact with the policies the run was detected with.
-			const policies = await policyDefinitions(repository, ws, run.policyIds);
-			// The input document is on disk; the engine reads it by (workspaceId,
-			// path), redacts, and writes the sibling output itself.
-			const document = await locateDocument(ws, run.fileId);
-			const redacted = await invoke<Redacted>("redact", {
-				request: {
-					document,
-					policies,
-					audit: input.audit,
-					edits: input.edits,
-				},
-			});
+	/** Redact a run's document and record the output the engine wrote. */
+	async function redact(
+		ws: string,
+		input: RedactionInput,
+	): Promise<RedactionOutput> {
+		const run = await getRun(input.detectionId);
+		if (!run) throw new Error(`local run ${input.detectionId} not found`);
+		// Redact with the policies the run was detected with.
+		const policies = await policyDefinitions(repository, ws, run.policyIds);
+		// The input document is on disk; the engine reads it by (workspaceId,
+		// path), redacts, and writes the sibling output itself.
+		const document = await locateDocument(ws, run.fileId);
+		const redacted = await invoke<Redacted>("redact", {
+			request: {
+				document,
+				policies,
+				audit: input.audit,
+				edits: input.edits,
+			},
+		});
 
-			const redaction: LocalRedaction = {
-				id: crypto.randomUUID(),
-				workspaceId: ws,
-				detectionId: run.id,
-				documentId: run.fileId,
-				path: redacted.path,
-				sha256: redacted.sha256,
-				createdAt: new Date().toISOString(),
-			};
-			await saveRedaction(redaction);
-			return toRedactionOutput(redaction, await readFile(ws, redacted.path));
+		const redaction: LocalRedaction = {
+			id: crypto.randomUUID(),
+			workspaceId: ws,
+			detectionId: run.id,
+			documentId: run.fileId,
+			path: redacted.path,
+			sha256: redacted.sha256,
+			createdAt: new Date().toISOString(),
+		};
+		await saveRedaction(redaction);
+		return toRedactionOutput(redaction, await readFile(ws, redacted.path));
+	}
+
+	return {
+		produce: (input: RedactionInput): Promise<RedactionOutput> => {
+			const ws = workspaceId();
+			return inRedactionQueue(ws, () => redact(ws, input));
 		},
 
 		// The output the run's newest redaction wrote, so the studio offers its
