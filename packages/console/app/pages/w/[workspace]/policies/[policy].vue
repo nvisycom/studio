@@ -23,11 +23,6 @@ const { t } = useI18n();
 const route = useRoute();
 const { wLink } = useWorkspaceLink();
 
-definePageMeta({
-	pageCategory: "header.category.policies",
-	hideCategory: true,
-});
-
 const policyId = computed(() => route.params.policy as string);
 const isNew = computed(() => policyId.value === "new");
 
