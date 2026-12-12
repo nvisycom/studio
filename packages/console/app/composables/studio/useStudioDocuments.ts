@@ -1,5 +1,5 @@
 import type { WorkspaceDocument as NvisyFile } from "@nvisy/sdk/datatypes";
-import { useLocalStorage } from "@vueuse/core";
+import { until, useLocalStorage } from "@vueuse/core";
 import { toast } from "vue-sonner";
 
 export interface OpenDocument {
@@ -92,22 +92,25 @@ export function useStudioDocuments() {
 	}
 
 	// Download a tab's metadata + content and fill it in. Assumes the tab is
-	// already registered (addLoadingTab). Safe to run many in parallel. Fetches
-	// against the workspace the tabs currently belong to (loadedSlug) and drops
-	// the result if the workspace switched away mid-download. A file that fails
-	// to load has its tab closed, so opening it again retries, and the failure
-	// is rethrown for the caller to report.
+	// already registered (addLoadingTab). Safe to run many in parallel. Only the
+	// tab it started for is touched: a tab closed meanwhile, reopened (a new
+	// entry), or swapped out with its workspace drops the result. A file that
+	// fails to load has its tab closed, so opening it again retries, and the
+	// failure is rethrown for the caller to report.
 	async function fetchIntoTab(fileId: string, file?: NvisyFile) {
-		const workspaceSlug = loadedSlug.value ?? currentWorkspaceSlug.value;
-		const workspaceId = currentWorkspaceId.value;
+		const tab = openFiles.value.get(fileId);
+		const isCurrent = () => !!tab && openFiles.value.get(fileId) === tab;
 		try {
-			// Documents flow through the repository seam — the server when signed in,
-			// the local folder when offline — so the studio loads a file the same way
-			// in both. No auth gate: the local repository needs no session.
+			// Documents flow through the repository seam (the server when signed in,
+			// the local folder when offline), so the studio loads a file the same
+			// way in both. On a fresh load the workspace's id and data source arrive
+			// after its slug, so a restore waits for them rather than failing.
+			await until(
+				() => !!repository.value?.documents && !!currentWorkspaceId.value,
+			).toBe(true);
 			const documents = repository.value?.documents;
-			if (!documents || !workspaceSlug || !workspaceId) {
-				throw new Error("No data source available");
-			}
+			const workspaceId = currentWorkspaceId.value;
+			if (!isCurrent() || !documents || !workspaceId) return;
 
 			const fileData =
 				file ?? (await documents.getDocument(workspaceId, fileId));
@@ -116,10 +119,7 @@ export function useStudioDocuments() {
 				workspaceId,
 				fileId,
 			);
-
-			// Ignore if the workspace switched away, or the tab was closed, while
-			// this download was in flight.
-			if (loadedSlug.value !== workspaceSlug || !openFiles.value.has(fileId)) {
+			if (!isCurrent()) {
 				if (contentUrl) URL.revokeObjectURL(contentUrl);
 				return;
 			}
@@ -132,8 +132,7 @@ export function useStudioDocuments() {
 			});
 			persist();
 		} catch (error) {
-			if (loadedSlug.value === workspaceSlug && openFiles.value.has(fileId))
-				closeFile(fileId);
+			if (isCurrent()) closeFile(fileId);
 			throw error;
 		}
 	}
