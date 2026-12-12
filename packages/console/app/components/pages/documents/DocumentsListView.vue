@@ -238,7 +238,7 @@ const totalSize = computed(() => virtualizer.value.getTotalSize());
         >
           <Loader2 v-if="entry.group.isLoadingMore" :size="13" class="animate-spin" />
           {{
-            t("documents.list.showMore", {
+            t("documents.list.showMoreLeft", {
               n: entry.group.remaining,
             })
           }}

@@ -31,6 +31,7 @@
 			"policies": "Policies",
 			"integrations": "Integrations",
 			"analytics": "Analytics",
+			"billing": "Billing",
 			"settings": "Settings",
 			"webhooks": "Webhooks",
 			"reviews": "Reviews",
@@ -2624,6 +2625,66 @@
 		},
 		"cta": {
 			"currentPlan": "Current plan"
+		},
+		"plans": {
+			"free": {
+				"name": "Free",
+				"description": "For individuals and small teams getting started",
+				"cta": "Current plan",
+				"features": {
+					"teamMembers": "Up to 3 team members",
+					"documents": "100 documents",
+					"storage": "1 GB storage",
+					"analytics": "Basic analytics",
+					"support": "Community support"
+				}
+			},
+			"pro": {
+				"name": "Pro",
+				"description": "For growing teams that need more power",
+				"cta": "Upgrade to Pro",
+				"features": {
+					"teamMembers": "Up to 20 team members",
+					"documents": "Unlimited documents",
+					"storage": "50 GB storage",
+					"analytics": "Advanced analytics",
+					"support": "Priority support",
+					"apiAccess": "API access",
+					"integrations": "Custom integrations"
+				}
+			},
+			"enterprise": {
+				"name": "Enterprise",
+				"description": "For large organizations with custom needs",
+				"cta": "Contact sales",
+				"features": {
+					"teamMembers": "Unlimited team members",
+					"documents": "Unlimited documents",
+					"storage": "Unlimited storage",
+					"analytics": "Enterprise analytics",
+					"support": "Dedicated support",
+					"sso": "SSO & SAML",
+					"contracts": "Custom contracts",
+					"sla": "SLA guarantees"
+				}
+			}
+		},
+		"addons": {
+			"webhooks": {
+				"name": "Webhooks",
+				"description": "Real-time event notifications to your endpoints",
+				"docLabel": "Read webhooks docs"
+			},
+			"aiInsights": {
+				"name": "AI Insights",
+				"description": "Advanced AI-powered analytics and recommendations",
+				"docLabel": "Read AI Insights docs"
+			},
+			"onPremise": {
+				"name": "On-Premise Runtimes",
+				"description": "Run processing on your own infrastructure",
+				"docLabel": "Read On-Premise docs"
+			}
 		},
 		"footer": {
 			"pricingLink": "View full pricing details",
