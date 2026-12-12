@@ -1,8 +1,9 @@
 <div align="center">
 
-<img src=".github/assets/logo.png" alt="Nvisy Studio" width="104" height="104" />
-
-# Nvisy Studio
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-text-dark.png" />
+  <img src=".github/assets/logo-text.png" alt="Nvisy Studio" width="568" height="76" />
+</picture>
 
 **Detect and redact sensitive data across your documents.**
 
