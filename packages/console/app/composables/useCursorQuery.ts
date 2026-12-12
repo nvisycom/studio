@@ -15,16 +15,22 @@ interface CursorQueryOptions<P extends CursorPage<unknown>> {
  * under the list's key. A refetch reloads each loaded page, so the list keeps
  * its length; a different key starts again from the first page. `loadMore`
  * rejects when its page fails, and the failure stays as `loadMoreError` until
- * the next try. After such a failure the list's next fetch, whatever starts it,
- * tries that page again rather than reloading the pages before it (colada keeps
- * the failed load pending).
+ * the next try or the list's next successful load.
  */
 export function useCursorQuery<P extends CursorPage<unknown>>(
 	options: CursorQueryOptions<P>,
 ) {
+	const queryCache = useQueryCache();
 	const query = useInfiniteQuery({
 		key: options.key,
-		query: ({ pageParam }) => options.page(pageParam),
+		query: async ({ pageParam, signal }) => {
+			const page = await options.page(pageParam);
+			// A fetch is aborted when its list is left mid-way (a filter changed);
+			// pages fetched after that read the new filters, so none of it is kept
+			// under this key.
+			signal.throwIfAborted();
+			return page;
+		},
 		initialPageParam: undefined as string | undefined,
 		getNextPageParam: (last) => last.nextCursor,
 		enabled: () => options.enabled?.() ?? true,
@@ -47,14 +53,30 @@ export function useCursorQuery<P extends CursorPage<unknown>>(
 	const failedFor = ref<{ list: string; error: Error } | null>(null);
 	const isLoadingMore = computed(() => loadingMoreFor.value === listId());
 
+	/**
+	 * Colada keeps a failed next-page load as the entry's next fetch, so an
+	 * invalidation (after a delete, say) would retry that page instead of
+	 * reloading the list. Clearing it makes every fetch but `loadMore`'s reload
+	 * the loaded pages; `loadMore` asks for the next page itself. This is
+	 * colada's untyped `nextPageIndicator` entry extension.
+	 */
+	function forgetFailedPage(key: EntryKey) {
+		const ext = queryCache.get(key)?.ext as
+			| { nextPageIndicator?: number }
+			| undefined;
+		if (ext) ext.nextPageIndicator = 0;
+	}
+
 	async function loadMore() {
 		if (!query.hasNextPage.value || isLoadingMore.value) return;
+		const key = options.key();
 		const list = listId();
 		loadingMoreFor.value = list;
 		failedFor.value = null;
 		try {
 			await query.loadNextPage({ throwOnError: true });
 		} catch (error) {
+			forgetFailedPage(key);
 			if (listId() === list)
 				failedFor.value = {
 					list,
