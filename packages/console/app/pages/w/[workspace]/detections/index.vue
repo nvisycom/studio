@@ -113,7 +113,7 @@ const detectionsFilter = computed<DetectionsFilter>(() => ({
 	...(fileFilter.value && { documentId: fileFilter.value }),
 }));
 
-const { detections, isLoading, downloadAudit } =
+const { detections, isLoading, error, refresh, downloadAudit } =
 	useDetections(detectionsFilter);
 
 // The API filters; we only ensure newest-first ordering.
@@ -200,6 +200,8 @@ const columns = computed<VirtualColumn<WorkspaceDetectionSummary>[]>(() => [
         :row-actions="rowActions"
         :menu-label="t('detections.menu')"
         :empty="{ icon: History, title: t('detections.noRunsFound') }"
+        :error="error"
+        @retry="refresh()"
         @row-click="openDetails"
       >
         <template #empty-action>

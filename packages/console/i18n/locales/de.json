@@ -2442,6 +2442,7 @@
 		},
 		"resize": "Breite von {column} ändern",
 		"loaded": "{count} Zeilen geladen",
+		"refreshFailed": "Aktualisierung fehlgeschlagen. Es werden die zuletzt geladenen Zeilen angezeigt.",
 		"clearSelection": "Auswahl aufheben ({count})",
 		"empty": {
 			"filtered": "Keine Ergebnisse für diese Filter"

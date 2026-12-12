@@ -46,7 +46,8 @@ const props = withDefaults(
 		 * button's count and its reset; with any set, an empty result says
 		 * nothing matches and offers the reset. */
 		activeFilterCount?: number;
-		/** Why the rows couldn't load; shown in their place, with a retry. */
+		/** Why the rows couldn't load or refresh, with a retry: in their place
+		 * while there are none, in the footer over the rows last loaded. */
 		error?: unknown;
 		columns: VirtualColumn<TRow>[];
 		/** Multi-select state (adds the leading checkbox column when present). */
@@ -89,7 +90,7 @@ const emit = defineEmits<{
 	/** Fired on row click; default behavior toggles selection when present. */
 	"row-click": [row: TRow];
 	"reset-filters": [];
-	/** Fired by the error state's retry. */
+	/** Fired by the retry on a failed load or refresh. */
 	retry: [];
 	/** Fired on row double-click or Enter, for a primary "open" action. */
 	"row-dblclick": [row: TRow];
@@ -633,9 +634,16 @@ const [DefineToolbar, ReuseToolbar] = createReusableTemplate<{
       </Table>
     </div>
 
-    <!-- Nothing to count while the table is empty (its empty state says so). -->
+    <!-- Nothing to count while the table is empty (its empty state says so). A
+         refresh that failed keeps the rows it had and says so here, with a
+         retry. -->
     <div v-if="rows.length > 0" class="flex h-9 shrink-0 items-center justify-between gap-3 border-t border-border/60 px-4 text-xs tabular-nums text-muted-foreground">
-      <span>{{ t("table.loaded", { count: rows.length }) }}</span>
+      <span v-if="error" class="flex min-w-0 items-center gap-2">
+        <AlertTriangle :size="13" class="shrink-0 text-destructive" />
+        <span class="truncate">{{ t("table.refreshFailed") }}</span>
+        <Button variant="ghost" size="sm" class="h-7 text-xs" @click="emit('retry')">{{ t("error.actions.retry") }}</Button>
+      </span>
+      <span v-else>{{ t("table.loaded", { count: rows.length }) }}</span>
       <Button v-if="selectedCount" variant="ghost" size="sm" class="h-7 text-xs" @click="clearSelection">{{ t("table.clearSelection", { count: selectedCount }) }}</Button>
     </div>
   </div>

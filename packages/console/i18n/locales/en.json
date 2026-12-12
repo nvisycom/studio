@@ -2442,6 +2442,7 @@
 		},
 		"resize": "Resize {column}",
 		"loaded": "{count} rows loaded",
+		"refreshFailed": "Couldn't refresh. Showing the rows last loaded.",
 		"clearSelection": "Clear selection ({count})",
 		"empty": {
 			"filtered": "No results match your filters"
