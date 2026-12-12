@@ -142,11 +142,6 @@ async function saveTitle() {
 	}
 }
 
-definePageMeta({
-	pageCategory: "header.category.reviews",
-	hideCategory: true,
-});
-
 async function runTransition(run: (reviewId: string) => Promise<unknown>) {
 	try {
 		await run(reviewId.value);
