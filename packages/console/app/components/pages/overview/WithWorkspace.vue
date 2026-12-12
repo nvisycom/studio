@@ -25,10 +25,20 @@ const { relativeTime } = useRelativeTime();
 const { resolveAvatarUrl } = useAvatarUrl();
 const { currentWorkspaceIsLocal: isLocal } = useWorkspaces();
 
-const { documents, isLoading: isLoadingDocuments } = useDocuments({
+const {
+	documents,
+	isLoading: isLoadingDocuments,
+	error: documentsError,
+	refresh: refreshDocuments,
+} = useDocuments({
 	pageSize: 5,
 });
-const { detections, isLoading: isLoadingDetections } = useDetections();
+const {
+	detections,
+	isLoading: isLoadingDetections,
+	error: detectionsError,
+	refresh: refreshDetections,
+} = useDetections();
 
 const recentDetections = computed(() =>
 	[...(detections.value ?? [])]
@@ -65,6 +75,8 @@ const DETECTION_STATUS_ICON: Record<
           :view-all-to="wLink('/detections')"
           :is-empty="!recentDetections.length"
           :is-loading="isLoadingDetections && !detections?.length"
+          :error="detectionsError"
+          @retry="refreshDetections()"
           :empty-text="t('overview.recentDetections.empty')"
           :empty-action="{
             label: t('overview.recentDetections.action'),
@@ -119,6 +131,8 @@ const DETECTION_STATUS_ICON: Record<
           :view-all-to="wLink('/documents')"
           :is-empty="!recentDocuments.length"
           :is-loading="isLoadingDocuments && !recentDocuments.length"
+          :error="documentsError"
+          @retry="refreshDocuments()"
           :empty-text="t('overview.recentDocuments.empty')"
           :empty-action="{
             label: t('overview.recentDocuments.action'),

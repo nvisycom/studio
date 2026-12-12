@@ -33,5 +33,7 @@ export function useDocuments(options: UseDocumentsOptions = {}) {
 	return {
 		documents: computed(() => documentsQuery.data.value?.items ?? []),
 		isLoading: documentsQuery.isLoading,
+		error: documentsQuery.error,
+		refresh: documentsQuery.refresh,
 	};
 }

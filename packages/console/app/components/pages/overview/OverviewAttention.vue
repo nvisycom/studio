@@ -22,6 +22,8 @@ const {
 	reviews: awaitingApproval,
 	total: awaitingApprovalTotal,
 	isLoading: isLoadingAssigned,
+	error: assignedError,
+	refresh: refreshAssigned,
 } = useReviews(
 	computed(() =>
 		accountId.value
@@ -32,6 +34,8 @@ const {
 const {
 	reviews: authored,
 	isLoading: isLoadingAuthored,
+	error: authoredError,
+	refresh: refreshAuthored,
 	hasMore: authoredHasMore,
 	loadMore: loadMoreAuthored,
 	isLoadingMore: isLoadingMoreAuthored,
@@ -109,6 +113,14 @@ const total = computed(
 		sentBack.value.length,
 );
 
+// Either list failing to load means the panel can't say what needs you: it
+// shows what the other has and offers to load both again.
+const loadError = computed(() => assignedError.value ?? authoredError.value);
+function retryLoad() {
+	refreshAssigned();
+	refreshAuthored();
+}
+
 const REASON_ICON: Record<Reason, Component> = {
 	approve: ClipboardCheck,
 	changes: MessageSquareWarning,
@@ -118,11 +130,13 @@ const REASON_ICON: Record<Reason, Component> = {
 <template>
   <OverviewList
     :title="t('overview.attention.title')"
-    :count="total"
+    :count="loadError ? undefined : total"
     :view-all-to="wLink('/reviews')"
     :is-empty="!items.length"
     :is-loading="isLoading"
     :empty-text="t('overview.attention.empty')"
+    :error="loadError"
+    @retry="retryLoad"
   >
     <li v-for="item in items" :key="item.review.id">
       <NuxtLink

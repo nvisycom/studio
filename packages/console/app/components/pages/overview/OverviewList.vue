@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { ArrowRight } from "@lucide/vue";
+import { Button } from "#console/components/ui/button";
 import { Skeleton } from "#console/components/ui/skeleton";
 import SectionHeader from "#console/components/shared/SectionHeader.vue";
 
 /**
  * A titled section of the overview: a header row with an optional "View
  * all" link, dense rows (the default slot, rendered as `<li>`s), and a
- * one-line empty state that carries the action to fill it.
+ * one-line empty state that carries the action to fill it. A load that failed
+ * says so with a retry, in the empty state's place or after the rows it has,
+ * so a failure never reads as "nothing here".
  */
 defineProps<{
 	title: string;
@@ -17,6 +20,13 @@ defineProps<{
 	isLoading?: boolean;
 	emptyText: string;
 	emptyAction?: { label: string; to: string };
+	/** Why the section's rows couldn't load. */
+	error?: unknown;
+}>();
+
+const emit = defineEmits<{
+	/** Fired by the retry on a failed load. */
+	retry: [];
 }>();
 
 const { t } = useI18n();
@@ -44,7 +54,22 @@ const { t } = useI18n();
       class="divide-y divide-border/60 border-b border-border/60 text-[13px]"
     >
       <slot />
+      <li v-if="error" class="flex h-10 items-center gap-3 px-4 text-xs text-muted-foreground">
+        <span class="min-w-0 flex-1 truncate">{{ t("common.errors.loadFailed") }}</span>
+        <Button variant="ghost" size="sm" @click="emit('retry')">
+          {{ t("error.actions.retry") }}
+        </Button>
+      </li>
     </ul>
+    <div
+      v-else-if="error"
+      class="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3 text-[13px] text-muted-foreground"
+    >
+      <span>{{ t("common.errors.loadFailed") }}</span>
+      <Button variant="ghost" size="sm" @click="emit('retry')">
+        {{ t("error.actions.retry") }}
+      </Button>
+    </div>
     <div
       v-else
       class="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3 text-[13px] text-muted-foreground"
