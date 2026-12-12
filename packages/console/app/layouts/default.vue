@@ -2,20 +2,12 @@
 import AppSidebar from "#console/components/layout/sidebar/AppSidebar.vue";
 import AppHeader from "#console/components/layout/AppHeader.vue";
 import CommandMenu from "#console/components/layout/CommandMenu.vue";
-import CreateWorkspaceSheet from "#console/components/shared/CreateWorkspaceSheet.vue";
 import { Loader2 } from "@lucide/vue";
 import {
 	SidebarInset,
 	SidebarProvider,
 	SidebarRail,
 } from "#console/components/ui/sidebar";
-import { Toaster } from "#console/components/ui/sonner";
-import "vue-sonner/style.css";
-
-// The command palette and the create-workspace sheet are shell-wide singletons
-// (driven by useCommandMenu / useCreateWorkspace), mounted once here rather than
-// inside a sidebar item — any trigger anywhere opens the one instance.
-const { isOpen: createWorkspaceOpen } = useCreateWorkspace();
 
 // The guard checks the URL's workspace only: an account page falls back to the
 // last workspace, and a stale one there must not bounce the page.
@@ -68,12 +60,7 @@ const showPage = computed(
     </SidebarInset>
   </SidebarProvider>
 
-  <!-- Shell-wide singletons: the ⌘K palette and the create-workspace sheet, so
-       any trigger (palette, page button, overview step) opens the one instance. -->
+  <!-- The ⌘K palette, mounted once for the shell so any trigger opens the one
+       instance. -->
   <CommandMenu />
-  <CreateWorkspaceSheet v-model:open="createWorkspaceOpen" />
-
-  <ClientOnly>
-    <Toaster />
-  </ClientOnly>
 </template>
