@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { ExtraLabel } from "#console/composables/studio/useLabelOptions";
 import { X } from "@lucide/vue";
 // Bare reka-ui input (just the `<input>`): our themed `ComboboxInput` wraps the
 // field in a search-icon + bordered box built for a command palette, whose
@@ -26,26 +25,16 @@ defineOptions({ inheritAttrs: false });
 
 const model = defineModel<string[]>({ default: () => [] });
 
-const props = withDefaults(
-	defineProps<{
-		placeholder?: string;
-		contentClass?: string;
-		/** Drop the field's own border/padding when it sits inside another box. */
-		borderless?: boolean;
-		/** Shows the chosen labels only, with no way to change them. */
-		readonly?: boolean;
-		/**
-		 * Extra, non-catalogue labels to offer (e.g. a policy's own custom
-		 * labels). Grouped under their own section at the top of the list.
-		 */
-		extraLabels?: ExtraLabel[];
-	}>(),
-	{ extraLabels: () => [] },
-);
+defineProps<{
+	placeholder?: string;
+	contentClass?: string;
+	/** Drop the field's own border/padding when it sits inside another box. */
+	borderless?: boolean;
+	/** Shows the chosen labels only, with no way to change them. */
+	readonly?: boolean;
+}>();
 
-const { sections, labelName, isLoading } = useLabelOptions(
-	() => props.extraLabels,
-);
+const { sections, labelName, isLoading } = useLabelOptions();
 
 function remove(id: string) {
 	model.value = model.value.filter((v) => v !== id);
