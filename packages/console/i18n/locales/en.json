@@ -26,7 +26,6 @@
 			"policies": "Policies",
 			"integrations": "Integrations",
 			"analytics": "Analytics",
-			"billing": "Billing",
 			"settings": "Settings",
 			"webhooks": "Webhooks",
 			"reviews": "Reviews",
@@ -77,8 +76,7 @@
 			"loading": "Loading labels…",
 			"uncategorized": "Other",
 			"remove": "Remove {name}",
-			"search": "Search labels…",
-			"custom": "Custom"
+			"search": "Search labels…"
 		},
 		"tagInput": {
 			"placeholder": "Add a tag",

@@ -26,7 +26,6 @@
 			"policies": "Richtlinien",
 			"integrations": "Integrationen",
 			"analytics": "Analysen",
-			"billing": "Abrechnung",
 			"settings": "Einstellungen",
 			"webhooks": "Webhooks",
 			"reviews": "Prüfungen",
@@ -77,8 +76,7 @@
 			"loading": "Labels werden geladen…",
 			"uncategorized": "Andere",
 			"remove": "{name} entfernen",
-			"search": "Labels suchen…",
-			"custom": "Benutzerdefiniert"
+			"search": "Labels suchen…"
 		},
 		"tagInput": {
 			"placeholder": "Tag hinzufügen",
