@@ -94,7 +94,9 @@ export function useStudioDocuments() {
 	// Download a tab's metadata + content and fill it in. Assumes the tab is
 	// already registered (addLoadingTab). Safe to run many in parallel. Fetches
 	// against the workspace the tabs currently belong to (loadedSlug) and drops
-	// the result if the workspace switched away mid-download.
+	// the result if the workspace switched away mid-download. A file that fails
+	// to load has its tab closed, so opening it again retries, and the failure
+	// is rethrown for the caller to report.
 	async function fetchIntoTab(fileId: string, file?: NvisyFile) {
 		const workspaceSlug = loadedSlug.value ?? currentWorkspaceSlug.value;
 		const workspaceId = currentWorkspaceId.value;
@@ -130,23 +132,22 @@ export function useStudioDocuments() {
 			});
 			persist();
 		} catch (error) {
-			console.error("Failed to load file:", error);
-			const existing = openFiles.value.get(fileId);
-			if (existing && loadedSlug.value === workspaceSlug) {
-				openFiles.value.set(fileId, { ...existing, isLoading: false });
-			}
+			if (loadedSlug.value === workspaceSlug && openFiles.value.has(fileId))
+				closeFile(fileId);
+			throw error;
 		}
 	}
 
 	// Open a file (add to open files and set as active)
 	async function openDocument(fileId: string, file?: NvisyFile) {
-		// Claim ownership only when no workspace owns the tabs yet (the very first
-		// open). Never re-attribute existing tabs here: if this runs after the
-		// active workspace changed but before the swap watcher fires, overwriting
-		// loadedSlug would relabel the previous workspace's tabs and make the
+		// The very first open, before any workspace owns the tabs, brings back
+		// the workspace's saved tabs first, so this one joins them rather than
+		// replacing them. Never re-attribute existing tabs here: if this runs
+		// after the active workspace changed but before the swap watcher fires,
+		// claiming them would relabel the previous workspace's tabs and make the
 		// watcher skip the swap. Transitions are the watcher's job.
 		if (!loadedSlug.value && currentWorkspaceSlug.value)
-			loadedSlug.value = currentWorkspaceSlug.value;
+			void loadSession(currentWorkspaceSlug.value);
 
 		// If already open, just set as active
 		if (openFiles.value.has(fileId)) {
@@ -264,7 +265,8 @@ export function useStudioDocuments() {
 	// Load a workspace's persisted tabs into memory. Marks the in-memory tabs as
 	// belonging to `slug` first, so persist() writes back under the right key.
 	// All tabs are registered synchronously (so they appear at once, not one by
-	// one), then their content downloads in parallel.
+	// one, and before anything opened right after), then their content downloads
+	// in parallel. A saved file that no longer loads just loses its tab.
 	async function loadSession(slug: string) {
 		loadedSlug.value = slug;
 		const session = persistedSessions.value[slug];
@@ -281,7 +283,12 @@ export function useStudioDocuments() {
 		persist();
 
 		// Download all content concurrently.
-		await Promise.all(session.ids.map((fileId) => fetchIntoTab(fileId)));
+		const loads = await Promise.allSettled(
+			session.ids.map((fileId) => fetchIntoTab(fileId)),
+		);
+		for (const load of loads)
+			if (load.status === "rejected")
+				console.warn("[studio] couldn't restore a tab", load.reason);
 	}
 
 	// Re-open the persisted tabs for the current workspace (e.g. after a
