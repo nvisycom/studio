@@ -45,8 +45,6 @@ definePageMeta({
 const {
 	policies,
 	isLoading,
-	error,
-	refresh,
 	deletePolicyAsync,
 	isDeleting,
 	promotePolicyAsync,
@@ -221,8 +219,6 @@ async function confirmDelete() {
         @row-click="openEdit"
         :menu-label="t('policies.table.menu')"
         :empty="{ icon: ShieldCheck, title: t('policies.empty.title') }"
-        :error="error"
-        @retry="refresh()"
       >
         <template #toolbar-filters>
           <!-- Kind filter: narrow to authored / derived (client-side). -->
