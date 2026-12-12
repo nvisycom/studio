@@ -36,13 +36,13 @@
 		"audit": "better-npm-audit audit --level moderate"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.9",
+		"@biomejs/biome": "^2.6.10",
 		"@types/node": "^26.6.11",
 		"better-npm-audit": "^4.2.2",
 		"cross-env": "^10.1.0",
 		"license-checker-rseidelsohn": "^5.0.1",
 		"typescript": "^6.0.3",
-		"vue-tsc": "^3.3.14"
+		"vue-tsc": "^3.4.1"
 	},
 	"overrides": {
 		"vite": "^8.2.0",
