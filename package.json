@@ -38,7 +38,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.9",
 		"@types/node": "^26.6.11",
-		"better-npm-audit": "^3.11.0",
+		"better-npm-audit": "^4.2.2",
 		"cross-env": "^10.1.0",
 		"license-checker-rseidelsohn": "^5.0.1",
 		"typescript": "^6.0.3",
