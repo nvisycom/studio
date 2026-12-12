@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ExtraLabel } from "#console/composables/studio/useLabelOptions";
 import { ChevronsUpDown } from "@lucide/vue";
 import { Button } from "#console/components/ui/button";
 import LabelOptionList from "./LabelOptionList.vue";
@@ -11,9 +12,10 @@ import {
 } from "#console/components/ui/combobox";
 
 /**
- * A single-label picker over the label catalogue. The model is the chosen
- * label id, or "" for none. Compact enough for a table row; labels are grouped
- * by category and filtered by name.
+ * A single-label picker over the global catalogue (plus any `extraLabels`, e.g.
+ * a policy's own custom labels). The model is the chosen label id, or "" for
+ * none. Compact enough for a table row; labels are grouped by category and
+ * filtered by name.
  */
 const { t } = useI18n();
 
@@ -21,12 +23,19 @@ defineOptions({ inheritAttrs: false });
 
 const model = defineModel<string>({ default: "" });
 
-defineProps<{
-	placeholder?: string;
-	contentClass?: string;
-}>();
+const props = withDefaults(
+	defineProps<{
+		placeholder?: string;
+		contentClass?: string;
+		/** Extra, non-catalogue labels (e.g. custom labels), grouped first. */
+		extraLabels?: ExtraLabel[];
+	}>(),
+	{ extraLabels: () => [] },
+);
 
-const { sections, labelName, isLoading } = useLabelOptions();
+const { sections, labelName, isLoading } = useLabelOptions(
+	() => props.extraLabels,
+);
 </script>
 
 <template>
