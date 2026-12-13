@@ -130,13 +130,19 @@ async function render(url: string, target: HTMLElement) {
 				pdf: {
 					pdfLib: {
 						...pdfLib,
-						// SuperDoc hands over the file's bytes, which PDF.js takes as
-						// `data` in its options object. SuperDoc only logs a document
-						// that fails to load, so the failure is reported from here.
-						getDocument: (source: ArrayBuffer | Uint8Array) => {
-							const task = pdfLib.getDocument({ data: source });
-							task.promise.catch(fail);
-							return task;
+						// SuperDoc passes the source already shaped for this PDF.js
+						// version, but only logs a document that fails to load, so the
+						// failure is reported from here: both a rejected load and the
+						// synchronous throw PDF.js gives for a source it can't read.
+						getDocument: (source: Parameters<typeof pdfLib.getDocument>[0]) => {
+							try {
+								const task = pdfLib.getDocument(source);
+								task.promise.catch(fail);
+								return task;
+							} catch (error) {
+								fail(error);
+								throw error;
+							}
 						},
 					},
 					setWorker: false,
