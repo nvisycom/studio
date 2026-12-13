@@ -29,9 +29,11 @@ const props = defineProps<{
 	 * Portal target for the card — the preview's scroll container. Teleporting the
 	 * card there (instead of `<body>`) makes it a scroll sibling of the chip, so it
 	 * moves natively with the content (no reposition lag) and is clipped by the
-	 * pane's rounded inset instead of floating over its edge.
+	 * pane's rounded inset instead of floating over its edge. It's also the card's
+	 * collision boundary, so a chip near the pane's edge shifts the card inward
+	 * rather than letting the pane cut it off.
 	 */
-	to?: string | HTMLElement | null;
+	to?: HTMLElement | null;
 }>();
 
 const emit = defineEmits<{
@@ -121,12 +123,17 @@ const location = computed(() => {
          space (not viewport-fixed), which is what lets it ride the scroll instead
          of being re-placed every frame. `update-position-strategy="always"` still
          re-measures the virtual anchor (no DOM ancestry) each frame so it re-pins
-         after a chip rebuild. `z-[5]` keeps it under the sticky header (z-10). -->
+         after a chip rebuild. The container is also the collision boundary
+         (the default is the viewport, which reaches past the pane), so the card
+         shifts or flips to stay inside it. `z-[5]` keeps it under the sticky
+         header (z-10). -->
     <PopoverContent
       side="bottom"
       align="start"
       :side-offset="6"
       :to="to ?? undefined"
+      :collision-boundary="to"
+      :collision-padding="8"
       position-strategy="absolute"
       update-position-strategy="always"
       class="w-64 p-0 z-[5]"
