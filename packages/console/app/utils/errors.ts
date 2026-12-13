@@ -1,4 +1,4 @@
-import { NvisyApiError } from "@nvisy/sdk";
+import { NvisyApiError, NvisyError } from "@nvisy/sdk";
 
 /**
  * Resolve a user-facing message from an unknown thrown value, falling back to
@@ -21,4 +21,22 @@ export function getErrorMessage(err: unknown, fallback: string): string {
  */
 export function isPayloadTooLarge(err: unknown): boolean {
 	return err instanceof NvisyApiError && err.statusCode === 413;
+}
+
+/**
+ * The statuses a gateway in front of the API (the dev proxy, a load balancer)
+ * answers with itself when the API behind it isn't there: down, restarting, or
+ * still starting.
+ */
+export const GATEWAY_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
+
+/**
+ * Whether a thrown value means the server isn't there, rather than that it
+ * answered with an error: nothing answered (the SDK turns a failed request into
+ * a plain `NvisyError`), or a gateway answered for it. A request that waits it
+ * out may succeed once the server is back.
+ */
+export function isUnreachable(err: unknown): boolean {
+	if (err instanceof NvisyApiError) return GATEWAY_STATUSES.has(err.statusCode);
+	return err instanceof NvisyError;
 }

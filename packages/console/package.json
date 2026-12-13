@@ -18,6 +18,7 @@
 		"@nvisy/sdk": "^0.68.0",
 		"@pinia/colada": "^2.0.3",
 		"@pinia/colada-nuxt": "^1.2.1",
+		"@pinia/colada-plugin-retry": "^1.0.4",
 		"@pinia/nuxt": "^1.0.3",
 		"@tailwindcss/vite": "^4.3.5",
 		"@tanstack/vue-table": "^9.3.1",

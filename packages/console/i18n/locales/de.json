@@ -39,7 +39,8 @@
 			"tryAgain": "Bitte versuchen Sie es erneut.",
 			"generic": "Etwas ist schiefgelaufen",
 			"loadFailed": "Konnte nicht geladen werden",
-			"timedOut": "Der Server hat nicht rechtzeitig geantwortet."
+			"timedOut": "Der Server hat nicht rechtzeitig geantwortet.",
+			"unreachable": "Der Server ist nicht erreichbar. Er ist möglicherweise offline oder startet noch."
 		},
 		"time": {
 			"justNow": "Gerade eben",
