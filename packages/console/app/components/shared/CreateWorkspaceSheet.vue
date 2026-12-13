@@ -34,6 +34,7 @@ import { RASTER_POLICIES } from "#console/utils/raster";
 import {
 	defaultRetentionForm,
 	formToRetention,
+	retentionValuesEqual,
 } from "#console/utils/retention";
 import { slugify } from "#console/utils/naming";
 import SidePanel from "./SidePanel.vue";
@@ -84,6 +85,11 @@ const description = ref("");
 const slug = computed(() => slugify(displayName.value));
 const raster = ref<RasterPolicy>("auto");
 const retention = ref(defaultRetentionForm());
+const changedRetention = computed(() => {
+	const values = formToRetention(retention.value);
+	const defaults = formToRetention(defaultRetentionForm());
+	return retentionValuesEqual(values, defaults) ? undefined : values;
+});
 
 // Review approval policy (SDK defaults: one approval; the author may approve).
 const minApprovals = ref(1);
@@ -147,7 +153,8 @@ async function chooseFolder() {
 async function createWorkspace() {
 	const name = displayName.value.trim();
 	// A local workspace carries its folder (and skips the server-only settings);
-	// a remote one carries the slug + raster/retention.
+	// a remote one carries the slug + raster/retention. Retention is sent only
+	// when it differs from the server's default, which then applies as-is.
 	const workspaceData: CreateWorkspace =
 		mode.value === "local"
 			? ({ displayName: name, folder: folder.value } as CreateWorkspace)
@@ -157,7 +164,7 @@ async function createWorkspace() {
 					description: description.value.trim() || undefined,
 					settings: {
 						raster: raster.value,
-						retention: formToRetention(retention.value),
+						retention: changedRetention.value,
 						review: {
 							minApprovals: minApprovals.value,
 							authorCanApprove: authorCanApprove.value,

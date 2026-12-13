@@ -26,10 +26,9 @@ import {
 } from "#console/components/pages/settings";
 import { RASTER_POLICIES } from "#console/utils/raster";
 import {
-	RETENTION_TARGETS,
 	defaultRetentionForm,
 	formToRetention,
-	retentionEquals,
+	retentionValuesEqual,
 	retentionToForm,
 } from "#console/utils/retention";
 
@@ -73,14 +72,6 @@ function sectionsOf(settings: WorkspaceSettings) {
 }
 type Sections = ReturnType<typeof sectionsOf>;
 
-function sameRetention(
-	a: Sections["retention"],
-	b: Sections["retention"],
-): boolean {
-	return RETENTION_TARGETS.every((target) =>
-		retentionEquals(a[target], b[target]),
-	);
-}
 function sameReview(a: Sections["review"], b: Sections["review"]): boolean {
 	return (
 		a.minApprovals === b.minApprovals &&
@@ -107,7 +98,7 @@ const changed = computed<Record<Section, boolean>>(() => {
 	const now = edited.value;
 	return {
 		raster: !!was && now.raster !== was.raster,
-		retention: !!was && !sameRetention(now.retention, was.retention),
+		retention: !!was && !retentionValuesEqual(now.retention, was.retention),
 		review: !!was && !sameReview(now.review, was.review),
 	};
 });
@@ -123,7 +114,7 @@ watch(
 			previous?.id === workspace.id ? sectionsOf(previous.settings) : null;
 		const now = edited.value;
 		if (!prev || prev.raster === now.raster) raster.value = next.raster;
-		if (!prev || sameRetention(prev.retention, now.retention))
+		if (!prev || retentionValuesEqual(prev.retention, now.retention))
 			retention.value = retentionToForm(workspace.settings.retention);
 		if (!prev || sameReview(prev.review, now.review))
 			review.value = { ...next.review };
