@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { scrollWithin } from "#console/utils/scroll";
 import { FileText, FileX, Loader2 } from "@lucide/vue";
 import { EmptyState } from "#console/components/shared";
 import EntityDetailPopover from "../entities/EntityDetailPopover.vue";
@@ -275,18 +276,21 @@ const activeChipEl = computed<{ getBoundingClientRect(): DOMRect } | null>(
 	},
 );
 
-// Reveal the page a paginated (PDF) entity sits on. The PDF viewer renders pages
-// lazily (pdf.js only paints a page, and its text layer, once it scrolls near the
-// viewport), so a chip on an unrendered page does not exist yet. Every page's
-// container div is in the DOM from the start with its placeholder height, so
-// scrolling that container into view brings the page near the viewport, which
-// triggers the lazy render — and once the text layer paints, the highlighter adds
-// the chip. Returns whether the page container was found.
+// Reveal the page a paginated (PDF) entity sits on. pdf.js draws only the pages
+// near the viewport, and the PDF view paints a page's highlights when it's drawn,
+// so a chip on an undrawn page does not exist yet. Every page's div is in the DOM
+// from the start at its full size, so scrolling it into view brings the page near
+// the viewport, which draws it — and with it the chip. Returns whether the page
+// was found.
 function revealPage(page: number): boolean {
 	const pageEl = rootEl.value?.querySelector<HTMLElement>(
-		`.sd-pdf-viewer-page[data-page-number="${page}"]`,
+		`.studio-pdf .page[data-page-number="${page}"]`,
 	);
-	pageEl?.scrollIntoView({ block: "center", behavior: "instant" });
+	if (pageEl && rootEl.value)
+		scrollWithin(pageEl, rootEl.value, {
+			block: "center",
+			behavior: "instant",
+		});
 	return !!pageEl;
 }
 
@@ -295,10 +299,11 @@ function revealPage(page: number): boolean {
 // before the floating layer measures it — otherwise the popover is positioned
 // off-screen (an entity that needed scrolling shows no popover) or against the
 // pre-scroll rect (it lands detached from the chip). When the chip isn't painted
-// yet (a lazily-rendered PDF page), reveal its page and retry for a few frames
-// until the text layer paints the chip; `attempts` bounds that wait so a chip that
-// never appears (e.g. a metadata-only entity) doesn't spin.
-function focusChip(id: string, attempts = 20, revealed = false) {
+// yet (a PDF page not drawn yet), reveal its page and retry each frame until the
+// page draws its chip; `attempts` bounds that wait (about two seconds, a slow
+// page's draw) so a chip that never appears (e.g. a metadata-only entity) doesn't
+// spin.
+function focusChip(id: string, attempts = 120, revealed = false) {
 	if (props.activeEntityId !== id) return;
 	const chip = findChip(id);
 	if (chip) {
@@ -309,13 +314,16 @@ function focusChip(id: string, attempts = 20, revealed = false) {
 		// nudge: the popover's `update-position-strategy="always"` already tracks
 		// the anchor every frame, so a `resize` dispatch here only double-updates
 		// and makes the popover wobble as the scroll settles.
-		if (!isChipInView(chip))
-			chip.scrollIntoView({ block: "nearest", behavior: "instant" });
+		if (!isChipInView(chip) && rootEl.value)
+			scrollWithin(chip, rootEl.value, {
+				block: "nearest",
+				behavior: "instant",
+			});
 		return;
 	}
 	// Chip not painted yet. For a paginated entity, reveal its page once (which
-	// triggers the lazy render), then poll for the chip the page's text layer will
-	// paint — without re-scrolling, so the user isn't fought frame to frame.
+	// draws it), then poll for the chip the page's draw paints — without
+	// re-scrolling, so the user isn't fought frame to frame.
 	const page = activeEntity.value?.page;
 	if (!revealed && page != null) revealed = revealPage(page);
 	if (attempts > 0)

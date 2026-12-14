@@ -20,7 +20,7 @@ const open = defineModel<boolean>("open", { required: true });
 
 const emit = defineEmits<{
 	"open-in-studio": [fileId: string];
-	"download-audit": [format: "json" | "csv"];
+	"download-report": [format: "json" | "csv"];
 }>();
 
 const { resolveAvatarUrl } = useAvatarUrl();
@@ -36,21 +36,21 @@ const triggeredByAvatar = computed(() =>
 	resolveAvatarUrl(props.detection?.triggeredBy.avatarUrl),
 );
 
-/** The analysis and its audit exist once the detection is complete. */
+/** The report exists once the detection is complete. */
 const isComplete = computed(() => props.detection?.status === "complete");
 
-// The analysis, read while the sheet is open on a complete detection.
+// The report, read while the sheet is open on a complete detection.
 const {
-	audit,
-	isLoading: auditLoading,
-	error: auditError,
-} = useDetectionAnalysis(() =>
+	report,
+	isLoading: reportLoading,
+	error: reportError,
+} = useDetectionReport(() =>
 	open.value && isComplete.value ? (props.detection?.id ?? null) : null,
 );
 
-// Entities of whatever modality the audit is, so an image detection counts its
+// Entities of whatever modality the report is, so an image detection counts its
 // boxes.
-const { count } = useStudioEntities(audit);
+const { count } = useStudioEntities(report);
 
 const statusDot = computed(() => {
 	switch (props.detection?.status) {
@@ -63,10 +63,10 @@ const statusDot = computed(() => {
 	}
 });
 
-/** The findings line: the count once the analysis is in. */
+/** The findings line: the count once the report is in. */
 const findingsLabel = computed(() => {
-	if (auditLoading.value) return t("detections.detail.detectionLoading");
-	if (auditError.value) return t("detections.detail.detectionUnavailable");
+	if (reportLoading.value) return t("detections.detail.detectionLoading");
+	if (reportError.value) return t("detections.detail.detectionUnavailable");
 	return t("detections.detail.detections", { count: count.value });
 });
 
@@ -80,8 +80,8 @@ function openInStudio() {
 	if (props.detection) emit("open-in-studio", props.detection.inputDocumentId);
 }
 
-function downloadAudit(format: "json" | "csv") {
-	if (isComplete.value) emit("download-audit", format);
+function downloadReport(format: "json" | "csv") {
+	if (isComplete.value) emit("download-report", format);
 }
 </script>
 
@@ -123,7 +123,7 @@ function downloadAudit(format: "json" | "csv") {
         </dd>
         <template v-if="isComplete">
           <dt>{{ t("detections.detail.findings") }}</dt>
-          <dd :class="(auditLoading || auditError) && 'text-muted-foreground'">
+          <dd :class="(reportLoading || reportError) && 'text-muted-foreground'">
             {{ findingsLabel }}
           </dd>
         </template>
@@ -159,14 +159,14 @@ function downloadAudit(format: "json" | "csv") {
       </dl>
     </div>
 
-    <!-- Downloads on the left (only once there's an audit), Studio on the right. -->
+    <!-- Downloads on the left (only once there's a report), Studio on the right. -->
     <template v-if="detection" #footer>
       <template v-if="isComplete">
-        <Button variant="ghost" size="sm" @click="downloadAudit('json')">
+        <Button variant="ghost" size="sm" @click="downloadReport('json')">
           <FileJson :size="14" />
           {{ t("detections.detail.downloadJson") }}
         </Button>
-        <Button variant="ghost" size="sm" @click="downloadAudit('csv')">
+        <Button variant="ghost" size="sm" @click="downloadReport('csv')">
           <FileSpreadsheet :size="14" />
           {{ t("detections.detail.downloadCsv") }}
         </Button>

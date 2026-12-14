@@ -29,11 +29,11 @@ const { wLink } = useWorkspaceLink();
 const { resolveAvatarUrl } = useAvatarUrl();
 const { openInStudio } = useStudioDocuments();
 
-// A stable base name for an exported audit: the source file (sans extension)
+// A stable base name for an exported report: the source file (sans extension)
 // plus the short detection id, so multiple detections of one file don't collide.
-// The CSV export is delivered as a zip archive (entities.csv, provenance.csv,
+// The CSV export is delivered as a zip archive (entities.csv, trail.csv,
 // reviews.csv), so its download is named `.zip`, not `.csv`.
-function auditFileName(
+function reportFileName(
 	detection: WorkspaceDetectionSummary,
 	format: "json" | "csv",
 ): string {
@@ -41,17 +41,21 @@ function auditFileName(
 		detection.inputDocumentName || detection.inputDocumentId
 	).replace(/\.[^.]+$/, "");
 	const ext = format === "csv" ? "zip" : "json";
-	return `${base}-audit-${detection.id.slice(0, 8)}.${ext}`;
+	return `${base}-report-${detection.id.slice(0, 8)}.${ext}`;
 }
 
-async function downloadDetectionAudit(
+async function downloadDetectionReport(
 	detection: WorkspaceDetectionSummary,
 	format: "json" | "csv",
 ) {
 	try {
-		await downloadAudit(detection.id, format, auditFileName(detection, format));
+		await downloadReport(
+			detection.id,
+			format,
+			reportFileName(detection, format),
+		);
 	} catch (error) {
-		toast.error(t("detections.auditDownloadFailed"), {
+		toast.error(t("detections.reportDownloadFailed"), {
 			description: getErrorMessage(error, t("common.errors.tryAgain")),
 		});
 	}
@@ -72,17 +76,17 @@ function rowActions(detection: WorkspaceDetectionSummary): RowAction[] {
 			select: () => openInStudio({ id: detection.inputDocumentId }),
 		},
 		{
-			key: "audit-json",
-			label: t("detections.downloadAuditJson"),
+			key: "report-json",
+			label: t("detections.downloadReportJson"),
 			icon: FileJson,
 			separatorBefore: true,
-			select: () => downloadDetectionAudit(detection, "json"),
+			select: () => downloadDetectionReport(detection, "json"),
 		},
 		{
-			key: "audit-csv",
-			label: t("detections.downloadAuditCsv"),
+			key: "report-csv",
+			label: t("detections.downloadReportCsv"),
 			icon: FileSpreadsheet,
-			select: () => downloadDetectionAudit(detection, "csv"),
+			select: () => downloadDetectionReport(detection, "csv"),
 		},
 	];
 }
@@ -113,7 +117,7 @@ const detectionsFilter = computed<DetectionsFilter>(() => ({
 	...(fileFilter.value && { documentId: fileFilter.value }),
 }));
 
-const { detections, isLoading, error, refresh, downloadAudit } =
+const { detections, isLoading, error, refresh, downloadReport } =
 	useDetections(detectionsFilter);
 
 // The API filters; we only ensure newest-first ordering.
@@ -230,7 +234,7 @@ const columns = computed<VirtualColumn<WorkspaceDetectionSummary>[]>(() => [
       v-model:open="isDetailOpen"
       :detection="detailDetection"
       @open-in-studio="(id: string) => openInStudio({ id })"
-      @download-audit="(format) => detailDetection && downloadDetectionAudit(detailDetection, format)"
+      @download-report="(format) => detailDetection && downloadDetectionReport(detailDetection, format)"
     />
   </div>
 </template>

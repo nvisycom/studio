@@ -1,5 +1,6 @@
-import type { Audit } from "@nvisy/sdk/datatypes";
+import type { ReportSummary } from "@nvisy/sdk/datatypes";
 import type { MaybeRefOrGetter } from "vue";
+import type { StudioContent } from "#console/composables/studio/useStudioContent";
 import type { CategorizedGroup } from "#console/composables/studio/useEntities";
 import type { TextEntityView } from "#console/composables/studio/useTextEntities";
 import type { ImageEntityView } from "#console/composables/studio/useImageEntities";
@@ -20,7 +21,7 @@ export type StudioEntityView =
 export type StudioCategorizedGroup = CategorizedGroup<StudioEntityView>;
 
 /**
- * The studio's unified entity view over a detection's audit. An audit previews a
+ * The studio's unified entity view over a detection's report. A report previews a
  * single document, whose sole report part has one modality (see
  * {@link soleReportPart}), so this dispatches to the matching per-
  * modality composable and exposes one entity stream + grouped list + count,
@@ -29,20 +30,19 @@ export type StudioCategorizedGroup = CategorizedGroup<StudioEntityView>;
  * modality produced it.
  */
 export function useStudioEntities(
-	audit: MaybeRefOrGetter<Audit | null>,
-	documentText?: MaybeRefOrGetter<string | null>,
-	docxParts?: MaybeRefOrGetter<Map<string, Uint8Array> | null>,
+	report: MaybeRefOrGetter<ReportSummary | null>,
+	content?: MaybeRefOrGetter<StudioContent | null>,
 ) {
 	// All run (composables can't be called conditionally); each returns [] for a
-	// modality that isn't its own, so exactly one is active for a given audit. Pick
-	// that one by the audit's modality and surface its stream, so the branch is
+	// modality that isn't its own, so exactly one is active for a given report. Pick
+	// that one by the report's modality and surface its stream, so the branch is
 	// expressed once.
-	const text = useTextEntities(audit, documentText, docxParts);
-	const image = useImageEntities(audit);
-	const audio = useAudioEntities(audit);
+	const text = useTextEntities(report, content);
+	const image = useImageEntities(report);
+	const audio = useAudioEntities(report);
 
 	const active = computed(() => {
-		switch (soleReportPart(toValue(audit)?.report)?.modality) {
+		switch (soleReportPart(toValue(report))?.modality) {
 			case "image":
 				return image;
 			case "audio":

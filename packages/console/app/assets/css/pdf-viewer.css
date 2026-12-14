@@ -1,0 +1,134 @@
+/*
+ * The part of pdf.js's viewer stylesheet (pdfjs-dist/web/pdf_viewer.css) the
+ * studio's PDF view uses: page sizing, the canvas, and the selectable text
+ * layer, scoped to the view. The full stylesheet is mostly the annotation
+ * editor and viewer chrome, and sets app-wide classes and `:root` variables, so
+ * only this subset is loaded, with the PDF view.
+ *
+ * pdf.js sizes pages and text from these variables: it sets `--scale-factor`,
+ * `--user-unit`, `--scale-round-*`, `--min-font-size`, `--font-height`,
+ * `--scale-x` and `--rotate` itself. Keep in step with pdfjs-dist when it
+ * updates. The page frame and spacing are the shared preview styles' (see
+ * preview.css).
+ */
+
+.studio-pdf .pdfViewer {
+	--scale-factor: 1;
+}
+
+.studio-pdf .pdfViewer .page {
+	--user-unit: 1;
+	--total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+	--scale-round-x: 1px;
+	--scale-round-y: 1px;
+
+	direction: ltr;
+	position: relative;
+	overflow: visible;
+}
+
+.studio-pdf .canvasWrapper {
+	overflow: hidden;
+	width: 100%;
+	height: 100%;
+
+	canvas {
+		position: absolute;
+		top: 0;
+		left: 0;
+		margin: 0;
+		display: block;
+		width: 100%;
+		height: 100%;
+		contain: content;
+
+		&.detailView {
+			image-rendering: pixelated;
+		}
+	}
+}
+
+.studio-pdf .textLayer {
+	color-scheme: only light;
+
+	position: absolute;
+	text-align: initial;
+	inset: 0;
+	overflow: clip;
+	opacity: 1;
+	line-height: 1;
+	letter-spacing: normal;
+	word-spacing: normal;
+	text-size-adjust: none;
+	forced-color-adjust: none;
+	transform-origin: 0 0;
+	caret-color: CanvasText;
+	z-index: 0;
+
+	:is(span, br) {
+		color: transparent;
+		position: absolute;
+		white-space: pre;
+		cursor: text;
+		transform-origin: 0% 0%;
+		user-select: text;
+	}
+
+	--min-font-size: 1;
+	--text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+	--min-font-size-inv: calc(1 / var(--min-font-size));
+
+	> :not(.markedContent),
+	.markedContent span:not(.markedContent) {
+		z-index: 1;
+
+		--font-height: 0;
+		font-size: calc(var(--text-scale-factor) * var(--font-height));
+
+		--scale-x: 1;
+		--rotate: 0deg;
+		transform: rotate(var(--rotate)) scaleX(var(--scale-x))
+			scale(var(--min-font-size-inv));
+	}
+
+	.markedContent {
+		display: contents;
+	}
+
+	span[role="img"] {
+		user-select: none;
+		cursor: default;
+	}
+
+	::selection {
+		background: color-mix(in srgb, AccentColor, transparent 50%);
+		color: transparent;
+	}
+
+	br::selection {
+		background: transparent;
+	}
+
+	.endOfContent {
+		display: block;
+		position: absolute;
+		inset: 100% 0 0;
+		z-index: 0;
+		cursor: default;
+		user-select: none;
+	}
+
+	&.selecting .endOfContent {
+		top: 0;
+	}
+}
+
+.studio-pdf [data-main-rotation="90"] {
+	transform: rotate(90deg) translateY(-100%);
+}
+.studio-pdf [data-main-rotation="180"] {
+	transform: rotate(180deg) translate(-100%, -100%);
+}
+.studio-pdf [data-main-rotation="270"] {
+	transform: rotate(270deg) translateX(-100%);
+}

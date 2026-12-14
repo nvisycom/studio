@@ -135,7 +135,7 @@
 					"label": "Retention",
 					"description": "How long to keep each kind of data.",
 					"targets": {
-						"auditLogs": "Audit trails",
+						"reports": "Reports",
 						"intermediates": "Enrichment data",
 						"originalDocuments": "Original documents",
 						"redactedDocuments": "Redacted documents"
@@ -1240,7 +1240,9 @@
 			"revealInDocument": "Reveal in document",
 			"occurrences": "{n} occurrences",
 			"runFailed": "Detection failed. Please try again.",
+			"loadFailed": "Couldn't load this detection's findings. Please try again.",
 			"bytes": "bytes {start}–{end}",
+			"page": "Page {page}",
 			"timeSpan": "{start}–{end}",
 			"idleTitle": "No detections yet",
 			"idleHint": "Run a detection to find sensitive data.",
@@ -1260,6 +1262,8 @@
 			"trail": {
 				"kept": "Kept",
 				"empty": "No audit trail for this finding.",
+				"loading": "Loading the audit trail.",
+				"loadFailed": "Couldn't load the audit trail for this finding.",
 				"competing": "vs {label} ({confidence})",
 				"competingLabel": "vs {label}",
 				"kind": {
@@ -1306,6 +1310,7 @@
 			"colN": "col {n}",
 			"detail": {
 				"confidence": "Confidence",
+				"confidenceValue": "Confidence {value}",
 				"location": "Location",
 				"source": "Detected by",
 				"byUser": "You",
@@ -1316,6 +1321,8 @@
 			"colNamed": "col {n} ({name})",
 			"uncategorized": "Uncategorized",
 			"metadata": "Metadata",
+			"hidden": "Hidden",
+			"hiddenHint": "In the file’s text but not shown on the page, so there’s nothing to highlight.",
 			"categories": {
 				"identity": "Identity",
 				"contact": "Contact",
@@ -2333,9 +2340,9 @@
 		"triggeredBy": "Triggered by",
 		"openInStudio": "Open in Studio",
 		"menu": "Detection actions",
-		"downloadAuditJson": "Download audit trail (JSON)",
-		"downloadAuditCsv": "Download audit trail (CSV)",
-		"auditDownloadFailed": "Couldn't download the audit trail",
+		"downloadReportJson": "Download report (JSON)",
+		"downloadReportCsv": "Download report (CSV)",
+		"reportDownloadFailed": "Couldn't download the report",
 		"seeDetails": "See details",
 		"detail": {
 			"status": "Status",

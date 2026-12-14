@@ -135,7 +135,7 @@
 					"label": "Aufbewahrung",
 					"description": "Wie lange die jeweiligen Daten aufbewahrt werden.",
 					"targets": {
-						"auditLogs": "Audit-Trails",
+						"reports": "Berichte",
 						"intermediates": "Anreicherungsdaten",
 						"originalDocuments": "Originaldokumente",
 						"redactedDocuments": "Geschwärzte Dokumente"
@@ -1240,7 +1240,9 @@
 			"revealInDocument": "Im Dokument anzeigen",
 			"occurrences": "{n} Vorkommen",
 			"runFailed": "Erkennung fehlgeschlagen. Bitte erneut versuchen.",
+			"loadFailed": "Die Befunde dieser Erkennung konnten nicht geladen werden. Bitte erneut versuchen.",
 			"bytes": "Bytes {start}–{end}",
+			"page": "Seite {page}",
 			"timeSpan": "{start}–{end}",
 			"idleTitle": "Noch keine Erkennungen",
 			"idleHint": "Führen Sie eine Erkennung aus, um sensible Daten zu finden.",
@@ -1260,6 +1262,8 @@
 			"trail": {
 				"kept": "Behalten",
 				"empty": "Kein Audit-Trail für diesen Befund.",
+				"loading": "Audit-Trail wird geladen.",
+				"loadFailed": "Der Audit-Trail für diesen Befund konnte nicht geladen werden.",
 				"competing": "vs. {label} ({confidence})",
 				"competingLabel": "vs. {label}",
 				"kind": {
@@ -1306,6 +1310,7 @@
 			"colN": "Sp. {n}",
 			"detail": {
 				"confidence": "Konfidenz",
+				"confidenceValue": "Konfidenz {value}",
 				"location": "Position",
 				"source": "Erkannt von",
 				"byUser": "Sie",
@@ -1316,6 +1321,8 @@
 			"colNamed": "Sp. {n} ({name})",
 			"uncategorized": "Ohne Kategorie",
 			"metadata": "Metadaten",
+			"hidden": "Verborgen",
+			"hiddenHint": "Im Text der Datei, aber nicht auf der Seite sichtbar, daher gibt es nichts hervorzuheben.",
 			"categories": {
 				"identity": "Identität",
 				"contact": "Kontakt",
@@ -2333,9 +2340,9 @@
 		"triggeredBy": "Ausgelöst von",
 		"openInStudio": "In Studio öffnen",
 		"menu": "Erkennungsaktionen",
-		"downloadAuditJson": "Audit-Trail herunterladen (JSON)",
-		"downloadAuditCsv": "Audit-Trail herunterladen (CSV)",
-		"auditDownloadFailed": "Der Audit-Trail konnte nicht heruntergeladen werden",
+		"downloadReportJson": "Bericht herunterladen (JSON)",
+		"downloadReportCsv": "Bericht herunterladen (CSV)",
+		"reportDownloadFailed": "Der Bericht konnte nicht heruntergeladen werden",
 		"seeDetails": "Details anzeigen",
 		"detail": {
 			"status": "Status",

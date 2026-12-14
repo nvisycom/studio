@@ -1,10 +1,9 @@
-import type { Audit } from "@nvisy/sdk/datatypes";
+import type { ReportSummary } from "@nvisy/sdk/datatypes";
 import type { MaybeRefOrGetter } from "vue";
 import {
 	type BaseEntityView,
 	type CategorizedGroup as CategorizedGroupBase,
 	categorize,
-	isDropped,
 	provenance,
 } from "#console/composables/studio/useEntities";
 
@@ -38,37 +37,36 @@ export interface ImageBox {
 export type ImageCategorizedGroup = CategorizedGroupBase<ImageEntityView>;
 
 /**
- * Flatten a detection's audit into image entities with bounding boxes — the shape
+ * Flatten a detection's report into image entities with bounding boxes — the shape
  * the image preview overlays. Only the `image` body modality yields any; a
- * non-image (or absent) audit returns nothing.
+ * non-image (or absent) report returns nothing.
  */
-export function useImageEntities(audit: MaybeRefOrGetter<Audit | null>) {
+export function useImageEntities(
+	report: MaybeRefOrGetter<ReportSummary | null>,
+) {
 	const { resolveLabel, labelName } = useLabels();
 
 	const entities = computed<ImageEntityView[]>(() => {
-		const body = soleReportPart(toValue(audit)?.report);
+		const body = soleReportPart(toValue(report));
 		if (body?.modality !== "image") return [];
-		return body.entities
-			.filter((e) => !isDropped(e))
-			.map((e) => {
-				const bbox = e.location.bounding_box;
-				return {
-					id: e.id,
-					modality: "image" as const,
-					label: e.label,
-					category: resolveLabel(e.label)?.category ?? null,
-					confidence: e.confidence,
-					box: {
-						minX: bbox.min.x,
-						minY: bbox.min.y,
-						maxX: bbox.max.x,
-						maxY: bbox.max.y,
-					},
-					...(e.location.page !== undefined ? { page: e.location.page } : {}),
-					...provenance(e),
-					audit: e.audit,
-				} satisfies ImageEntityView;
-			});
+		return body.entities.map((e) => {
+			const bbox = e.location.bounding_box;
+			return {
+				id: e.id,
+				modality: "image" as const,
+				label: e.label,
+				category: resolveLabel(e.label)?.category ?? null,
+				confidence: e.confidence,
+				box: {
+					minX: bbox.min.x,
+					minY: bbox.min.y,
+					maxX: bbox.max.x,
+					maxY: bbox.max.y,
+				},
+				...(e.location.page !== undefined ? { page: e.location.page } : {}),
+				...provenance(e),
+			} satisfies ImageEntityView;
+		});
 	});
 
 	const count = computed(() => entities.value.length);

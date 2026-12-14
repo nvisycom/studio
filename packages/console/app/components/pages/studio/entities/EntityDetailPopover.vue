@@ -9,8 +9,9 @@ import {
 
 /**
  * A small detail card shown below the focused entity chip: its label,
- * confidence, and location (byte range for text, cell for tabular). Anchored to
- * the chip element (`reference`) so it floats just beneath the highlight.
+ * confidence, and location (page for PDF, byte range for other text, cell for
+ * tabular). Anchored to the chip element (`reference`) so it floats just
+ * beneath the highlight.
  *
  * One instance per view, driven by the shared active entity — not one popover
  * per chip.
@@ -110,6 +111,9 @@ const location = computed(() => {
 		const row = props.withHeaders ? e.cell.row : e.cell.row + 1;
 		return t("studio.audit.cell", { column: col, row });
 	}
+	// A PDF entity's offsets are into a page's text, which the reviewer never
+	// sees, so it's located by its page.
+	if (e.page != null) return t("studio.audit.page", { page: e.page });
 	return t("studio.audit.bytes", { start: e.start, end: e.end });
 });
 </script>

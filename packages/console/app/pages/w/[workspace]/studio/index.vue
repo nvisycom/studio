@@ -94,9 +94,9 @@ function openComments() {
 	else showReview();
 }
 
-// The active file's content, derived from its preview blob in the shapes the
-// audit panel needs: flat text (text files) and DOCX part bytes (docx).
-const { documentText, docxParts } = useStudioContent(
+// The active file's content, derived from its preview blob in the shape its
+// entity values come from: flat text, DOCX part bytes, or PDF glyphs.
+const { content } = useStudioContent(
 	() => activeFile.value?.contentUrl,
 	() => detectionSource.value,
 );
@@ -106,8 +106,7 @@ const { documentText, docxParts } = useStudioContent(
 // (results list), and the document preview (inline highlights).
 const detection = useStudioDetection(
 	() => activeFile.value?.fileId ?? null,
-	() => documentText.value,
-	() => docxParts.value,
+	content,
 	() => activeFile.value?.displayName ?? null,
 );
 
@@ -154,7 +153,6 @@ const redaction = useStudioRedaction({
 	phase: detection.phase,
 	detectionId: detection.detectionId,
 	detectionFileName: detection.detectionFileName,
-	audit: detection.audit,
 	entities: detection.entities,
 	count: detection.count,
 });
@@ -479,6 +477,7 @@ const auditProps = computed(() => ({
 
     <!-- The full audit trail for a finding, opened from the review table. -->
     <EntityAuditModal
+      :detection-id="detection.detectionId.value"
       :entity="auditModalEntity"
       @close="auditModalEntity = null"
     />

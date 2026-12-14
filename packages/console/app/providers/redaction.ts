@@ -1,4 +1,4 @@
-import type { Audit, EditSet } from "@nvisy/sdk/datatypes";
+import type { EditSet } from "@nvisy/sdk/datatypes";
 
 /*
  * The redaction seam — the mirror of the detection seam, over the shared
@@ -32,9 +32,6 @@ export interface RedactionInput {
 	edits?: EditSet;
 	/** The source document's name, which the output is named after. */
 	name: string;
-	/** The audit, which the local engine redacts from; the server has the
-	 *  stored detection. */
-	audit: Audit;
 }
 
 /** The redaction backend the studio applies edits through. */

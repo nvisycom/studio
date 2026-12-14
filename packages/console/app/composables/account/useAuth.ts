@@ -110,11 +110,24 @@ export function useAuth() {
 		workspaceCookie.value = null;
 
 		// Drop every cached query so the next account never sees the previous
-		// user's data. Without this, colada keeps entries (e.g. the workspace
-		// list) across logout→login; a stale-but-"fresh" entry then makes
-		// refresh() a no-op, so a newly-created workspace never appears until a
-		// hard reload.
-		for (const entry of queryCache.getEntries()) queryCache.remove(entry);
+		// user's data, and a "fresh" entry can't make the next account's
+		// refresh() a no-op (a newly created workspace would never appear). An
+		// entry a mounted component still reads (a 401 lands mid-page) can't be
+		// removed: the component would keep the detached entry and never see
+		// another fetch. So it is emptied in place and marked stale instead, and
+		// refetches once its component asks again.
+		for (const entry of queryCache.getEntries()) {
+			if (entry.deps.size) {
+				queryCache.setEntryState(entry, {
+					data: undefined,
+					error: null,
+					status: "pending",
+				});
+				queryCache.invalidate(entry);
+			} else {
+				queryCache.remove(entry);
+			}
+		}
 	}
 
 	async function logout() {

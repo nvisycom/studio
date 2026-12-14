@@ -17,20 +17,20 @@ homepage = { workspace = true }
 
 [dependencies]
 # The stateless detect/redact pipeline. `all-modalities` compiles in every
-# codec; `audit-*` produce the JSON/CSV/zip audit the console downloads;
-# `codec-sniff` decodes a file whose extension is missing or wrong; `pioneer`
-# (hosted GLiNER NER), `google-document-ai` (hosted OCR), and `deepgram`
-# (hosted STT) ship the remote backends a deployment TOML may name, so any TOML
-# naming a supported provider works without recompiling (bentoml and the
-# OpenAI/Anthropic/Google LLM backends are always compiled in regardless).
+# codec; `export-*` write a pending report as the CSV tables (or their zip)
+# the console downloads; `codec-sniff` decodes a file whose extension is
+# missing or wrong; `pioneer` (hosted GLiNER NER), `google-document-ai` (hosted
+# OCR), and `deepgram` (hosted STT) ship the remote backends a deployment TOML
+# may name, so any TOML naming a supported provider works without recompiling
+# (bentoml and the OpenAI/Anthropic/Google LLM backends are always compiled in
+# regardless).
 # `codec-mp3` and `codec-pdf-render` stay opt-in (MP3 patent licensing; a native
 # PDF-render dependency).
 elide-runtime = { workspace = true, features = [
 	"all-modalities",
 	"codec-sniff",
-	"audit-json",
-	"audit-csv",
-	"audit-zip",
+	"export-csv",
+	"export-zip",
 	"pioneer",
 	"google-document-ai",
 	"deepgram",
@@ -39,6 +39,7 @@ elide-runtime = { workspace = true, features = [
 # The host drives the async analyze/anonymize calls.
 tokio = { workspace = true, features = ["rt"] }
 
-# Reading a serialized audit back through the engine (it is Serialize but not
-# Deserialize; the engine rebuilds its report against the codec registry).
+# Reading a serialized pending report back through the engine (it is Serialize
+# but not Deserialize; the engine rebuilds its report against the codec
+# registry).
 serde_json = { workspace = true }

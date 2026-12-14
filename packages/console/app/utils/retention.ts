@@ -20,7 +20,7 @@ export const RETENTION_MODES: RetentionMode[] = ["ephemeral", "persistent"];
 
 /** The retention scopes a workspace configures. */
 export const RETENTION_TARGETS = [
-	"auditLogs",
+	"reports",
 	"intermediates",
 	"originalDocuments",
 	"redactedDocuments",
@@ -53,7 +53,7 @@ export function fieldToRetention(f: RetentionField): Retention {
 /** The whole form -> the SDK retention object for `WorkspaceSettings`. */
 export function formToRetention(form: RetentionForm): RetentionValues {
 	return {
-		auditLogs: fieldToRetention(form.auditLogs),
+		reports: fieldToRetention(form.reports),
 		intermediates: fieldToRetention(form.intermediates),
 		originalDocuments: fieldToRetention(form.originalDocuments),
 		redactedDocuments: fieldToRetention(form.redactedDocuments),
@@ -68,7 +68,7 @@ export function formToRetention(form: RetentionForm): RetentionValues {
 const EPHEMERAL: Retention = { mode: "ephemeral" };
 export function retentionToForm(r?: RetentionSettings): RetentionForm {
 	return {
-		auditLogs: retentionToField(r?.auditLogs ?? EPHEMERAL),
+		reports: retentionToField(r?.reports ?? EPHEMERAL),
 		intermediates: retentionToField(r?.intermediates ?? EPHEMERAL),
 		originalDocuments: retentionToField(r?.originalDocuments ?? EPHEMERAL),
 		redactedDocuments: retentionToField(r?.redactedDocuments ?? EPHEMERAL),

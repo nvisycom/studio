@@ -38,6 +38,7 @@ import type { Component } from "vue";
 export type DetectionSource =
 	| "text"
 	| "docx-parts"
+	| "pdf-glyphs"
 	| "transcript"
 	| "image-ocr"
 	| "none";
@@ -125,10 +126,12 @@ export const STUDIO_RENDERERS: readonly StudioRenderer[] = [
 		kind: "pdf",
 		extensions: ["pdf"],
 		component: () => import("./PdfView.vue"),
-		// The PDF view highlights entities by their page-local byte offsets against
-		// pdf.js's own text layer, so it needs no fetched source text to map against
-		// (unlike the text/DOCX views) — nothing to source here.
-		detectionSource: "none",
+		// The PDF view highlights entities by the page geometry the audit carries;
+		// their values are read off the glyphs inside those boxes.
+		detectionSource: "pdf-glyphs",
+		// pdf.js scrolls its own absolutely positioned container, which fills
+		// this wrapper.
+		wrapperClass: "relative h-full",
 	},
 ];
 

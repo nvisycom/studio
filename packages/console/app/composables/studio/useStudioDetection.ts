@@ -1,9 +1,9 @@
 import type {
-	Audit,
 	WorkspaceDetection,
 	WorkspaceDetectionSummary,
 } from "@nvisy/sdk/datatypes";
 import type { MaybeRefOrGetter } from "vue";
+import type { StudioContent } from "#console/composables/studio/useStudioContent";
 import type { DetectionSource } from "#console/providers/types";
 
 /** Lifecycle phase of the studio's detection. `complete` = analysis ready. */
@@ -30,8 +30,7 @@ export type StudioDetectionPhase =
  */
 export function useStudioDetection(
 	fileId: MaybeRefOrGetter<string | null>,
-	documentText: MaybeRefOrGetter<string | null>,
-	docxParts?: MaybeRefOrGetter<Map<string, Uint8Array> | null>,
+	content: MaybeRefOrGetter<StudioContent | null>,
 	fileName?: MaybeRefOrGetter<string | null>,
 ) {
 	const { t } = useI18n();
@@ -101,58 +100,68 @@ export function useStudioDetection(
 
 	const phase = ref<StudioDetectionPhase>("idle");
 	const detectionStatus = ref<WorkspaceDetection["status"] | null>(null);
-	const audit = ref<Audit | null>(null);
 	const errorMessage = ref("");
 
-	// The detection backing the shown audit — the target for redaction. Set
-	// whenever an audit is shown (fresh or restored); cleared when there's none.
+	// The detection whose report is shown — the target for redaction. Set when a
+	// complete detection is shown (fresh or restored); cleared when there's none.
 	const detectionId = ref<string | null>(null);
 	// The active file's display name, so a redacted download gets a sensible name.
 	const detectionFileName = ref<string | null>(null);
 
-	// Unified entity stream across modalities (text/tabular from the flat text or
-	// DOCX parts; image from the audit's boxes), so the audit list, count, and
-	// redaction work the same whether the file is a document or an image.
+	// The shown detection's report, through the cached per-detection query: a
+	// stored report never changes, so switching back to a detection (or
+	// reopening its file) shows it without fetching again.
+	const queryCache = useQueryCache();
+	const { currentWorkspaceId } = useWorkspaceContext();
+	const reportQuery = useDetectionReport(detectionId);
+	const report = reportQuery.report;
+
+	// Unified entity stream across modalities (text/tabular valued from the
+	// document's content; image from the report's boxes), so the audit list,
+	// count, and redaction work the same whether the file is a document or an
+	// image.
 	const { entities, categorizedGroups, count } = useStudioEntities(
-		audit,
-		documentText,
-		docxParts,
+		report,
+		content,
 	);
 
 	// The file's detections, newest-first — the list the reviewer picks from. On
-	// file open it's fetched and the newest is auto-selected (its audit shown), so
-	// opening a file still lands on a result, with the rest a switch away. A new
-	// run prepends its detection and selects it.
+	// file open it's fetched and the newest is auto-selected (its report shown),
+	// so opening a file still lands on a result, with the rest a switch away. A
+	// new run prepends its detection and selects it.
 	const detections = ref<WorkspaceDetectionSummary[]>([]);
 	const selectedDetectionId = ref<string | null>(null);
-	// A load token so a slow `loadAnalysis` for a detection the user has since
-	// switched away from (or a file that changed) can't overwrite newer state.
+	// A load token so a slow list fetch or poll for a file or detection the user
+	// has since switched away from can't overwrite newer state.
 	let loadToken = 0;
 
-	/** Fetch and show a completed detection's audit (the `complete` path). */
-	async function showAnalysis(id: string, token: number, file: string | null) {
+	/** Settle a shown detection's phase from its report query: complete once the
+	 *  report is in, failed once fetching it has failed. */
+	function settleReport() {
+		if (phase.value !== "restoring" || !detectionId.value) return;
+		if (report.value) {
+			detectionStatus.value = "complete";
+			phase.value = "complete";
+		} else if (reportQuery.error.value && !reportQuery.isLoading.value) {
+			errorMessage.value = t("studio.audit.loadFailed");
+			phase.value = "failed";
+		}
+	}
+	watch([report, reportQuery.error, reportQuery.isLoading], settleReport);
+
+	/** Show a complete detection's report (the `complete` path). */
+	function showReport(id: string) {
 		phase.value = "restoring";
 		detectionStatus.value = null;
 		errorMessage.value = "";
-		audit.value = null;
-		detectionId.value = null;
-		try {
-			const loaded = await requireProvider().loadAnalysis(id);
-			if (token !== loadToken || toValue(fileId) !== file) return;
-			audit.value = loaded;
-			detectionId.value = id;
-			detectionStatus.value = "complete";
-			phase.value = "complete";
-		} catch {
-			if (token === loadToken) {
-				errorMessage.value = t("studio.audit.runFailed");
-				phase.value = "failed";
-			}
-		}
+		detectionId.value = id;
+		// A report already cached shows at once; otherwise the query fetches it
+		// and the watch above settles the phase.
+		if (report.value) settleReport();
 	}
 
 	/** Poll a still-pending selected detection until it settles, then show its
-	 *  analysis (or its failure). Bounded by the load token so a file/selection
+	 *  report (or its failure). Bounded by the load token so a file/selection
 	 *  change cancels it. */
 	async function pollPending(id: string, token: number, file: string | null) {
 		while (token === loadToken && toValue(fileId) === file) {
@@ -169,7 +178,7 @@ export function useStudioDetection(
 			const row = rows.find((d) => d.id === id);
 			if (!row) return; // gone
 			detectionStatus.value = row.status;
-			if (row.status === "complete") return showAnalysis(id, token, file);
+			if (row.status === "complete") return showReport(id);
 			if (row.status === "failed") {
 				errorMessage.value = t("studio.audit.runFailed");
 				phase.value = "failed";
@@ -178,11 +187,11 @@ export function useStudioDetection(
 		}
 	}
 
-	/** Show a specific detection: load its audit and make it the active one. A
-	 *  completed detection's analysis is fetched; a pending one shows its status
+	/** Show a specific detection: load its report and make it the active one. A
+	 *  completed detection's report is fetched; a pending one shows its status
 	 *  and is polled until it settles; a failed one shows the failure. This is a
 	 *  displayed selection, distinct from a run started via `run()`. */
-	async function loadDetection(id: string) {
+	function loadDetection(id: string) {
 		const file = toValue(fileId);
 		const row = detections.value.find((d) => d.id === id);
 		if (!row) return;
@@ -192,15 +201,13 @@ export function useStudioDetection(
 			row.inputDocumentName ?? toValue(fileName) ?? null;
 		detectionStatus.value = row.status;
 		if (row.status === "complete") {
-			await showAnalysis(id, token, file);
+			showReport(id);
 		} else if (row.status === "failed") {
-			audit.value = null;
 			detectionId.value = null;
 			errorMessage.value = t("studio.audit.runFailed");
 			phase.value = "failed";
 		} else {
 			// Pending: show the running state and poll until it settles.
-			audit.value = null;
 			detectionId.value = null;
 			errorMessage.value = "";
 			phase.value = "running";
@@ -250,7 +257,6 @@ export function useStudioDetection(
 		phase.value = "running";
 		detectionStatus.value = "pending";
 		errorMessage.value = "";
-		audit.value = null;
 		detectionId.value = null;
 		detectionFileName.value = toValue(fileName) ?? null;
 		try {
@@ -266,10 +272,14 @@ export function useStudioDetection(
 				},
 			);
 			if (token !== loadToken || toValue(fileId) !== file) return;
-			audit.value = result.audit;
-			detectionId.value = result.detectionId;
+			// The run hands back its report, so seed the cache with it rather than
+			// fetching it again.
+			queryCache.setQueryData(
+				detectionReportKey(currentWorkspaceId.value, result.detectionId),
+				result.report,
+			);
 			selectedDetectionId.value = result.detectionId;
-			phase.value = "complete";
+			showReport(result.detectionId);
 			// Refresh the list so the new detection appears (and future switches see
 			// it); best-effort — the run already shows its own result above.
 			void requireProvider()
@@ -282,12 +292,10 @@ export function useStudioDetection(
 			// Fire a native "detection complete" notification (local events only;
 			// the seam's pref check + device gate decide whether it actually shows).
 			const name = toValue(fileName) ?? file;
-			// Dropped entities stay in the report for the record but aren't
-			// findings, so they don't count.
-			let count = 0;
-			for (const part of result.audit.report.parts ?? [])
-				for (const entity of part.entities ?? [])
-					if (!isDropped(entity)) count += 1;
+			const count = result.report.parts.reduce(
+				(total, part) => total + part.entities.length,
+				0,
+			);
 			notifyLocal("detection.completed", {
 				title: t("studio.notify.detectionComplete.title"),
 				body: t("studio.notify.detectionComplete.body", count, {
@@ -312,13 +320,12 @@ export function useStudioDetection(
 		phase.value = "idle";
 		detectionStatus.value = null;
 		errorMessage.value = "";
-		audit.value = null;
 		detectionId.value = null;
 		detectionFileName.value = null;
 		selectedDetectionId.value = null;
 	}
 
-	// On file open, fetch the file's detections and open the newest (its audit),
+	// On file open, fetch the file's detections and open the newest (its report),
 	// leaving the rest as a list to switch to. The quick selection is reset so a
 	// prior file's ad-hoc choice can't leak into this file's "New detection" form.
 	watch(
@@ -332,18 +339,17 @@ export function useStudioDetection(
 				return;
 			}
 			phase.value = "restoring";
-			audit.value = null;
 			detectionId.value = null;
 			try {
 				const rows = await requireProvider().listForFile(file);
 				if (token !== loadToken || toValue(fileId) !== file) return;
 				detections.value = rows;
 				// Auto-open the newest COMPLETED detection (rows are newest-first), so
-				// opening a file lands on an audit, not a pending/failed row with no
-				// analysis. Fall back to the newest of any status so the switcher still
+				// opening a file lands on a report, not a pending/failed row with no
+				// report. Fall back to the newest of any status so the switcher still
 				// reflects a selection; `loadDetection` shows its status in that case.
 				const target = rows.find((d) => d.status === "complete") ?? rows[0];
-				if (target) await loadDetection(target.id);
+				if (target) loadDetection(target.id);
 				else clearShown();
 			} catch {
 				if (token === loadToken) clearShown();
@@ -366,7 +372,7 @@ export function useStudioDetection(
 		loadDetection,
 		phase,
 		detectionStatus,
-		audit,
+		report,
 		detectionId,
 		detectionFileName,
 		errorMessage,

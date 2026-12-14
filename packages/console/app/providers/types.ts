@@ -1,7 +1,8 @@
 import type {
 	Artifacts,
-	Audit,
 	DocumentContext,
+	PartEntity,
+	ReportSummary,
 	WorkspaceDetectionSummary,
 } from "@nvisy/sdk/datatypes";
 
@@ -11,11 +12,12 @@ import type {
  * is deliberately NOT a full unified interface over the whole detection
  * lifecycle: SSE status streaming and server-side storage have no honest local
  * equivalent, so those stay in `useStudioDetection` (server paths hidden
- * offline). Only the "produce / restore an Audit" boundary, where the two
- * backends genuinely agree (on the shared `Audit` type), is seamed.
+ * offline). Only the "produce / restore a report" boundary, where the two
+ * backends genuinely agree (on the shared `ReportSummary` and `PartEntity`
+ * types), is seamed.
  *
  * ServerDetectionProvider runs the detection against the server (createDetection
- * → stream → getAnalysis); LocalDetectionProvider invokes the on-device engine.
+ * → stream → listEntities); LocalDetectionProvider invokes the on-device engine.
  * The studio composable calls the injected provider and never knows which is in
  * play.
  */
@@ -47,16 +49,16 @@ export interface DetectionInput {
 	source: DetectionSource;
 }
 
-/** The result of a detection: the audit, and the detection's id when one exists
- *  (server detections have an id; a local run's id is its stored run id). */
+/** The result of a detection: its id (a local run's id is its stored run id)
+ *  and the entities it found. */
 export interface DetectionResult {
-	detectionId: string | null;
-	audit: Audit;
+	detectionId: string;
+	report: ReportSummary;
 }
 
 /** The detection backend the studio runs against. */
 export interface DetectionProvider {
-	/** Run a detection over the document, returning its audit. */
+	/** Run a detection over the document, returning the entities it found. */
 	produce(
 		input: DetectionInput,
 		onStatus?: (status: string) => void,
@@ -70,8 +72,23 @@ export interface DetectionProvider {
 	 */
 	listForFile(fileId: string): Promise<WorkspaceDetectionSummary[]>;
 
-	/** Load a specific detection's audit, to view it when picked from the list. */
-	loadAnalysis(detectionId: string): Promise<Audit>;
+	/**
+	 * A detection's entities without their trails, dropped ones left out: what
+	 * the studio lists and highlights.
+	 */
+	loadReport(detectionId: string): Promise<ReportSummary>;
+
+	/**
+	 * One entity of a detection with its full trail, dropped or not: what the
+	 * trail view shows.
+	 */
+	loadEntity(detectionId: string, entityId: string): Promise<PartEntity>;
+
+	/**
+	 * A detection's full report as a file, in `format` when the backend can
+	 * render it, else as JSON (the blob's type says which).
+	 */
+	downloadReport(detectionId: string, format: "json" | "csv"): Promise<Blob>;
 
 	/**
 	 * A detection's enrichment intermediates (an image's OCR layout, an audio

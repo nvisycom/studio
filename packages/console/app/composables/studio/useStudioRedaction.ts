@@ -1,5 +1,4 @@
 import type {
-	Audit,
 	AudioLocation,
 	EditSet,
 	ImageLocation,
@@ -148,10 +147,7 @@ export interface RedactionTarget {
 	phase: Ref<StudioDetectionPhase>;
 	detectionId: Ref<string | null>;
 	detectionFileName: Ref<string | null>;
-	/** The audit being redacted — passed to the local engine; the server path,
-	 *  which has the stored detection, ignores it. */
-	audit: Ref<Audit | null>;
-	/** Detected entities of the audit's modality (text/tabular or image). */
+	/** Detected entities of the report's modality (text/tabular or image). */
 	entities: Ref<StudioEntityView[]>;
 	count: Ref<number>;
 }
@@ -185,8 +181,7 @@ export function useStudioRedaction(target: RedactionTarget) {
 		return p;
 	}
 
-	const { phase, detectionId, detectionFileName, audit, entities, count } =
-		target;
+	const { phase, detectionId, detectionFileName, entities, count } = target;
 
 	// Redaction lifecycle for the current detection, and the redacted output it
 	// produced (present once done, so the UI can offer a download).
@@ -559,13 +554,10 @@ export function useStudioRedaction(target: RedactionTarget) {
 		redactPhase.value = "redacting";
 		redactError.value = "";
 		try {
-			const current = audit.value;
-			if (!current) throw new Error("No audit to redact.");
 			const result = await requireRedactionProvider().produce({
 				detectionId: detection,
 				edits: buildEditSet(),
 				name: detectionFileName.value ?? detection,
-				audit: current,
 			});
 			// The target detection changed, or the edits moved on — drop this stale
 			// result rather than publishing output that doesn't match the panel.
