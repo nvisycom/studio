@@ -1,6 +1,7 @@
 import type {
 	AudioRedaction,
 	CreateWorkspacePolicy,
+	Fallback,
 	ImageRedaction,
 	LabelScope,
 	ModalityRedactions,
@@ -202,15 +203,43 @@ function buildScopes(input: PolicyInput): LabelScope[] {
 }
 
 /**
+ * The catch-all a policy starts with, as the engine defines it: nothing of a
+ * finding left in any modality (text and cells removed, an image region
+ * covered, an audio interval silenced).
+ */
+export const DEFAULT_FALLBACK: Fallback = {
+	text: { kind: "remove" },
+	tabular: { kind: "cell", spec: { kind: "remove" } },
+	image: { kind: "cover" },
+	audio: { kind: "cover" },
+};
+
+/**
+ * The fallback as the SDK's `Fallback`: an operator in every modality, each
+ * the editor leaves unset taken from {@link DEFAULT_FALLBACK}.
+ */
+function buildFallback(action: EditableAction): Fallback {
+	const built = buildAction(action);
+	return {
+		text: built.text ?? DEFAULT_FALLBACK.text,
+		tabular: built.tabular ?? DEFAULT_FALLBACK.tabular,
+		image: built.image ?? DEFAULT_FALLBACK.image,
+		audio: built.audio ?? DEFAULT_FALLBACK.audio,
+	};
+}
+
+/**
  * The policy draft shared by create and update: the name, description, rules,
  * scopes and fallback.
  */
 export function buildDefinition(input: PolicyInput): PolicyDraft {
-	const draft: PolicyDraft = { name: input.displayName.trim() };
+	const draft: PolicyDraft = {
+		name: input.displayName.trim(),
+		fallback: buildFallback(input.fallback),
+	};
 	const description = text(input.description);
 	if (description) draft.description = description;
 	if (input.rules.length) draft.rules = input.rules.map(buildRule);
-	if (input.fallback) draft.fallback = buildAction(input.fallback);
 	const scopes = buildScopes(input);
 	if (scopes.length) draft.scopes = scopes;
 	return draft;

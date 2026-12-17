@@ -3,6 +3,7 @@ import {
 	type Token,
 	byteOffsetToChar,
 	identity,
+	utf8Length,
 } from "./shared";
 
 /**
@@ -250,4 +251,60 @@ export function resolveTabularSpan(
 		? range.valueStart + byteOffsetToChar(value, endByte)
 		: range.end;
 	return { start, end: Math.min(end, range.end) };
+}
+
+/**
+ * A mark inside one cell: the cell, and the byte span within its value when
+ * the mark covers only part of it (a whole cell has none).
+ */
+export interface CellMark {
+	row: number;
+	column: number;
+	span?: { start: number; end: number };
+}
+
+/**
+ * A mark from char `from` to `to` within a cell's value, as a {@link CellMark}:
+ * the chars become UTF-8 byte offsets (what a tabular location counts), and a
+ * mark over the whole value drops its span. Null for an empty mark.
+ */
+export function cellMark(
+	row: number,
+	column: number,
+	value: string,
+	from: number,
+	to: number,
+): CellMark | null {
+	const a = Math.max(0, Math.min(from, to));
+	const b = Math.min(value.length, Math.max(from, to));
+	if (b <= a) return null;
+	if (a === 0 && b === value.length) return { row, column };
+	const bytes = (chars: number) => utf8Length(value.slice(0, chars));
+	return { row, column, span: { start: bytes(a), end: bytes(b) } };
+}
+
+/**
+ * The cell whose value holds chars `from`..`to` of the flat CSV text, as a
+ * {@link CellMark}, or null when the range isn't inside one cell's value (it
+ * crosses a delimiter, a quote, or a line).
+ */
+export function cellMarkAt(
+	csv: ParsedCsv,
+	from: number,
+	to: number,
+): CellMark | null {
+	for (const [key, range] of csv.ranges) {
+		const [row, column] = key.split(",").map(Number) as [number, number];
+		const value = csv.rows[row]?.[column] ?? "";
+		const valueEnd = range.valueStart + value.length;
+		if (from >= range.valueStart && to <= valueEnd)
+			return cellMark(
+				row,
+				column,
+				value,
+				from - range.valueStart,
+				to - range.valueStart,
+			);
+	}
+	return null;
 }

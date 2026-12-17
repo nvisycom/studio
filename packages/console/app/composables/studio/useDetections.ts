@@ -1,6 +1,7 @@
 import type {
 	Artifacts,
-	Audit,
+	PartEntity,
+	ReportSummary,
 	WorkspaceDetectionSummary,
 	WorkspaceDetectionsQuery,
 } from "@nvisy/sdk/datatypes";
@@ -11,7 +12,7 @@ export type DetectionsFilter = WorkspaceDetectionsQuery;
 
 /**
  * The active workspace's detections, narrowed by a reactive `filter` (status,
- * document, policy), and a detection's audit download. A `null` filter fetches
+ * document, policy), and a detection's report download. A `null` filter fetches
  * nothing, for a caller still waiting on what to filter by.
  */
 export function useDetections(
@@ -60,31 +61,21 @@ export function useDetections(
 	});
 
 	/**
-	 * Download a detection's audit as JSON or CSV, saved under `fileName`.
-	 *
-	 * A local run's audit is serialized here, as JSON only: the CSV export is a
-	 * zip the server renders, so a local CSV request saves JSON under the same
-	 * name with a `.json` extension.
+	 * Download a detection's full report as JSON or CSV, saved under `fileName`.
+	 * A backend that renders no CSV hands back JSON, saved with a `.json`
+	 * extension instead.
 	 */
-	async function downloadAudit(
+	async function downloadReport(
 		detectionId: string,
 		format: "json" | "csv",
 		fileName: string,
 	): Promise<void> {
-		if (localList.value && provider.value) {
-			const audit = await provider.value.loadAnalysis(detectionId);
-			const json = JSON.stringify(audit, null, 2);
-			const name = fileName.replace(/\.(zip|csv)$/, ".json");
-			await saveBlob(new Blob([json], { type: "application/json" }), name);
-			return;
-		}
-		const { client, workspaceId } = requireContext();
-		const response = await client.detections.downloadAudit(
-			workspaceId,
-			detectionId,
-			{ format },
-		);
-		await saveBlob(await response.blob(), fileName);
+		if (!provider.value) throw new Error("No detection backend available");
+		const blob = await provider.value.downloadReport(detectionId, format);
+		const name = blob.type.startsWith("application/json")
+			? fileName.replace(/\.(zip|csv)$/, ".json")
+			: fileName;
+		await saveBlob(blob, name);
 	}
 
 	return {
@@ -92,37 +83,84 @@ export function useDetections(
 		isLoading: detectionsQuery.isLoading,
 		error: detectionsQuery.error,
 		refresh: detectionsQuery.refresh,
-		downloadAudit,
+		downloadReport,
 	};
 }
 
+/** The cache key of a detection's report, which a fresh run seeds. */
+export function detectionReportKey(
+	workspaceId: string | null,
+	detectionId: string | null,
+) {
+	return workspaceKey("detection-report", workspaceId, detectionId);
+}
+
 /**
- * A detection's analysis (its audit: the entities found and their provenance),
- * from whichever backend ran it. `null` fetches nothing.
+ * A detection's entities (what it found, without trails), from whichever
+ * backend ran it. A stored report never changes, so it is fetched once per
+ * detection and kept. `null` fetches nothing.
  */
-export function useDetectionAnalysis(
+export function useDetectionReport(
 	detectionId: MaybeRefOrGetter<string | null>,
 ) {
 	const { currentWorkspaceId, enabled } = useWorkspaceContext();
 	const { provider } = useDetectionProvider();
 
-	const query = useQuery<Audit>({
+	const query = useQuery<ReportSummary>({
 		key: () =>
-			workspaceKey(
-				"detection-analysis",
-				currentWorkspaceId.value,
-				toValue(detectionId),
-			),
+			detectionReportKey(currentWorkspaceId.value, toValue(detectionId)),
+		staleTime: Number.POSITIVE_INFINITY,
 		enabled: () => enabled() && !!provider.value && !!toValue(detectionId),
 		query: () => {
 			const id = toValue(detectionId);
 			if (!provider.value || !id) throw new Error("No detection selected");
-			return provider.value.loadAnalysis(id);
+			return provider.value.loadReport(id);
 		},
 	});
 
 	return {
-		audit: computed(() => query.data.value ?? null),
+		report: computed(() => query.data.value ?? null),
+		isLoading: query.isLoading,
+		error: query.error,
+	};
+}
+
+/**
+ * One entity of a detection with its full trail, fetched when asked for and
+ * kept like the report. `null` for either id fetches nothing.
+ */
+export function useDetectionEntity(
+	detectionId: MaybeRefOrGetter<string | null>,
+	entityId: MaybeRefOrGetter<string | null>,
+) {
+	const { currentWorkspaceId, enabled } = useWorkspaceContext();
+	const { provider } = useDetectionProvider();
+
+	const query = useQuery<PartEntity>({
+		key: () =>
+			workspaceKey(
+				"detection-entity",
+				currentWorkspaceId.value,
+				toValue(detectionId),
+				toValue(entityId),
+			),
+		staleTime: Number.POSITIVE_INFINITY,
+		enabled: () =>
+			enabled() &&
+			!!provider.value &&
+			!!toValue(detectionId) &&
+			!!toValue(entityId),
+		query: () => {
+			const detection = toValue(detectionId);
+			const entity = toValue(entityId);
+			if (!provider.value || !detection || !entity)
+				throw new Error("No entity selected");
+			return provider.value.loadEntity(detection, entity);
+		},
+	});
+
+	return {
+		entity: computed(() => query.data.value ?? null),
 		isLoading: query.isLoading,
 		error: query.error,
 	};

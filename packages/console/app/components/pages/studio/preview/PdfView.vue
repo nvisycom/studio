@@ -1,32 +1,71 @@
+<script lang="ts">
+import type * as PdfjsLib from "pdfjs-dist";
+import type * as PdfjsViewer from "pdfjs-dist/web/pdf_viewer.mjs";
+import { loadPdfjs } from "#console/utils/preview";
+
+interface Pdfjs {
+	lib: typeof PdfjsLib;
+	viewer: typeof PdfjsViewer;
+}
+
+let viewerModule: Promise<typeof PdfjsViewer> | null = null;
+
+/**
+ * Load pdf.js and its viewer module, once per app. The viewer module takes the
+ * library from `globalThis.pdfjsLib` when it loads, which `loadPdfjs` sets, so
+ * it's imported after. A failed load is forgotten, so opening a PDF again
+ * retries.
+ */
+async function loadViewer(): Promise<Pdfjs> {
+	const lib = await loadPdfjs();
+	viewerModule ??= import("pdfjs-dist/web/pdf_viewer.mjs").catch((error) => {
+		viewerModule = null;
+		throw error;
+	});
+	return { lib, viewer: await viewerModule };
+}
+</script>
+
 <script setup lang="ts">
+import type { PDFDocumentLoadingTask } from "pdfjs-dist";
+import type { PDFPageView, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import type { TextEntityView } from "#console/composables/studio/useTextEntities";
 import type { StudioViewPhase } from "#console/composables/studio/useStudioView";
+import type { AddTextEntityInput } from "#console/composables/studio/useStudioRedaction";
+import { useAddEntity } from "#console/composables/studio/useAddEntity";
+import { pageMarks } from "#console/utils/preview";
+import AddEntityOverlay from "../entities/AddEntityOverlay.vue";
+import "#console/assets/css/pdf-viewer.css";
 
 /**
  * Read-only PDF preview with detected-entity highlighting. One of the studio
  * views (see the shared contract in `useStudioView`); it reports its loading
  * phase (`downloading` -> `rendering` -> `ready`) so the host shows one loader.
  *
- * Rendered by SuperDoc's PDF viewer (pdf.js under the hood), keyed to an
- * `application/pdf` file. SuperDoc paginates the PDF to canvas plus a pdf.js
- * text layer (so the reviewer can select and copy the text). The viewer has no
- * decoration/anchor API like the DOCX editor, so we paint our own overlay.
+ * Rendered by pdf.js's own viewer, which draws only the pages near the viewport
+ * and frees the canvases of pages far from it, so memory stays flat however long
+ * the document is. Each page gets a canvas plus pdf.js's text layer, so the
+ * reviewer can select and copy the text. Pages fit the pane's width, up to
+ * actual size, and refit when the pane resizes.
  *
  * Highlighting is BY GEOMETRY: a PDF entity carries page-normalized boxes
  * (`rects`, 0..1 top-left) on a 1-based `page`, computed upstream from the
- * glyph positions of the same PDF pdf.js renders. We overlay each box as a
- * percent-positioned div on its page — no cross-extractor offset mapping, so
- * the box lands exactly on the rendered glyphs at any zoom. The overlay is
- * `pointer-events:none` so it never blocks text selection; click → focus is
- * hit-tested against the boxes.
+ * glyph positions of the same PDF pdf.js renders. Each page's boxes are painted
+ * as a percent-positioned overlay when pdf.js renders that page — no
+ * cross-extractor offset mapping, so a box lands exactly on the rendered glyphs
+ * at any zoom. The overlay is `pointer-events:none` so it never blocks text
+ * selection; click → focus is hit-tested against the boxes.
  *
- * SuperDoc + pdf.js are heavy, so they're dynamically imported when a PDF opens.
+ * On a complete detection a reviewer can select text to add it as a finding:
+ * the selection is located the same way, as the boxes its page draws it in
+ * (see {@link pageMarks}), and the engine redacts the glyphs inside them.
+ *
+ * pdf.js is heavy, so it's dynamically imported when a PDF opens.
  */
 // The studio-view contract, declared locally (Vue's defineProps/defineEmits
 // macros can't resolve a type imported through the `#console` alias as their
 // whole generic, but a local interface works). Mirrors the shared
-// `StudioViewProps`/`StudioViewEmits`; the add-entity flow isn't wired here yet
-// (no selection→source-byte map for a PDF), so there's no `canAdd`/`add` here.
+// `StudioViewProps`/`StudioViewEmits`.
 interface Props {
 	/** Blob object URL of the PDF file, or null when nothing is open. */
 	contentUrl: string | null;
@@ -34,226 +73,259 @@ interface Props {
 	entities?: TextEntityView[];
 	/** Currently focused entity id, for the active style + scroll-into-view. */
 	activeEntityId?: string | null;
+	/** Whether the reviewer may add entities (the detection is complete). */
+	canAdd?: boolean;
 }
 interface Emits {
 	"focus-entity": [id: string];
+	/** Mark selected text as a new entity to redact, one per page it's on. */
+	"add-text-entity": [payload: AddTextEntityInput];
 	/** Loading phase, so the host shows the single loader/error. */
 	phase: [phase: StudioViewPhase];
+	/** The 1-based pages at least partly on screen, whenever they change. */
+	"visible-pages": [pages: number[]];
 }
 const props = withDefaults(defineProps<Props>(), {
 	entities: () => [],
 	activeEntityId: null,
+	canAdd: false,
 });
 const emit = defineEmits<Emits>();
 
 const { t } = useI18n();
 
-const container = ref<HTMLElement | null>(null);
+// pdf.js scrolls its own container (it reads the scroll position to decide
+// which pages to draw), which must be absolutely positioned; the pages go in
+// the viewer element inside it.
+const container = ref<HTMLDivElement | null>(null);
+const viewerEl = ref<HTMLDivElement | null>(null);
 
-// The live SuperDoc instance. SuperDoc's public types are broad, so it's narrowly
-// typed to the one method we call on teardown.
-let superdoc: { destroy?: () => void } | null = null;
-// Observes the viewer subtree so highlights repaint when a page (re)mounts —
-// pages render lazily and re-render on zoom, replacing their canvas.
-let observer: MutationObserver | null = null;
-// Coalesce bursts of DOM mutations (a page render emits many) into one repaint.
-let repaintHandle: ReturnType<typeof setTimeout> | null = null;
+// One viewer for the view's lifetime; each file swaps its document in.
+let viewer: PDFViewer | null = null;
+let loadingTask: PDFDocumentLoadingTask | null = null;
+let resizeObserver: ResizeObserver | null = null;
+let fitHandle: number | null = null;
+// Whether the current document's first page is still to be drawn (the loader
+// stays up until it is).
+let awaitingFirstDraw = false;
 
 /** The class the shared entity styling targets (see assets/css/entities.css). */
 const CHIP_CLASS = "overlay-chip";
-/** The class on our overlay container, so a repaint can clear the prior pass. */
+/** The class on a page's overlay, so a repaint can replace the prior one. */
 const LAYER_CLASS = "studio-pdf-highlights";
-// Which render is current. Every way a render goes stale (another file, none,
-// unmounting) passes through teardown, which ends it, so its late steps and
-// callbacks (a load that fails after the same document was opened again) are
-// ignored.
+/** Room on each side of a page when it's fit to the pane's width (px). */
+const PAGE_GUTTER = 32;
+// Which document is current. Every way one goes stale (another file, none,
+// unmounting) passes through `closeDocument`, which ends it, so its late steps
+// (a load that fails after another file opened) are ignored.
 let generation = 0;
 
-async function render(url: string, target: HTMLElement) {
-	teardown();
+/**
+ * The viewer, created on first use. Every draw of a page (first time, after its
+ * canvas was freed, after a zoom) replaces the page's contents, so its
+ * highlights are painted again then; the first draw of a document also drops
+ * the host's loader.
+ */
+function ensureViewer(
+	{ lib, viewer: viewerModule }: Pdfjs,
+	target: HTMLDivElement,
+	pages: HTMLDivElement,
+): PDFViewer {
+	if (viewer) return viewer;
+	const eventBus = new viewerModule.EventBus();
+	viewer = new viewerModule.PDFViewer({
+		container: target,
+		viewer: pages,
+		eventBus,
+		// The page frame and spacing come from the shared preview styles.
+		removePageBorders: true,
+		// Read-only preview: no links, forms, or annotation editing.
+		annotationMode: lib.AnnotationMode.DISABLE,
+		// The browser shows the text selection, as styled in pdf-viewer.css.
+		enableSelectionRendering: false,
+	});
+	eventBus.on("pagesinit", fit);
+	// pdf.js updates its view area after every scroll and zoom it handles.
+	eventBus.on("updateviewarea", reportVisiblePages);
+	eventBus.on("pagerendered", ({ pageNumber }: { pageNumber: number }) => {
+		paintPage(pageNumber);
+		if (!awaitingFirstDraw) return;
+		awaitingFirstDraw = false;
+		emit("phase", { status: "ready" });
+	});
+	resizeObserver = new ResizeObserver(scheduleFit);
+	resizeObserver.observe(target);
+	return viewer;
+}
+
+async function render(url: string, target: HTMLDivElement, pages: HTMLDivElement) {
+	closeDocument();
 	const run = generation;
 	emit("phase", { status: "downloading" });
 	try {
-		// Dynamic import: SuperDoc + pdf.js are large, so they only load when a PDF
-		// opens. SuperDoc's PDF viewer does NOT bundle the pdf.js *library* — it
-		// requires the caller to pass it via `modules.pdf.pdfLib` (otherwise its
-		// adapter dereferences `undefined.GlobalWorkerOptions` and the viewer's
-		// setup throws "Cannot convert undefined or null to object"). So load
-		// `pdfjs-dist` here and hand it in, with its worker wired up. `?url` has the
-		// bundler emit the worker as an asset on our own origin (not SuperDoc's CDN
-		// fallback, which would break offline on desktop and under the CSP).
-		const [{ SuperDoc }, pdfLib, { default: workerSrc }] = await Promise.all([
-			import("superdoc"),
-			import("pdfjs-dist"),
-			import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
-			import("superdoc/style.css"),
-		]);
+		const loaded = await loadViewer();
 		if (run !== generation) return;
-
-		pdfLib.GlobalWorkerOptions.workerSrc = workerSrc;
-
-		// Fetch the PDF bytes and wrap them in a real `File` — SuperDoc keys off the
-		// name/extension and MIME type to recognize a PDF and route it to the PDF
-		// viewer, so a bare Blob from a blob: URL (no name) is not enough.
-		const bytes = await (await fetch(url)).arrayBuffer();
+		const pdfViewer = ensureViewer(loaded, target, pages);
+		// pdf.js reads the blob itself, so the bytes aren't copied on the way in.
+		const task = loaded.lib.getDocument({ url });
+		loadingTask = task;
+		const document = await task.promise;
 		if (run !== generation) return;
-		const file = new File([bytes], "document.pdf", { type: "application/pdf" });
-		// Bytes in hand; SuperDoc now lays the document out (the slow phase).
+		// Bytes in hand; pdf.js now lays the pages out and draws the first.
 		emit("phase", { status: "rendering" });
-
-		// A load or parse failure ends the loader with the reason, for whichever
-		// path reports it first.
-		const fail = (error: unknown) => {
-			if (run !== generation) return;
-			emit("phase", {
-				status: "error",
-				message: getErrorMessage(error, t("studio.preview.pdfFailed")),
-			});
-		};
-
-		target.replaceChildren();
-		target.id =
-			target.id || `studio-pdf-${Math.random().toString(36).slice(2)}`;
-		superdoc = new SuperDoc({
-			selector: `#${target.id}`,
-			document: file,
-			documentMode: "viewing",
-			// Read-only preview: links must not navigate.
-			hyperlinks: false,
-			// Supply the pdf.js library to SuperDoc's PDF viewer (it doesn't bundle
-			// the library itself; `setWorker: false` because we set `workerSrc`
-			// above). `textLayer: true` renders pdf.js's selectable text spans over
-			// each page — highlighting is by geometry (the entities' page-normalized
-			// `rects`), but the text layer is what lets the reviewer select and copy
-			// the PDF's text.
-			modules: {
-				pdf: {
-					pdfLib: {
-						...pdfLib,
-						// SuperDoc hands over the file's bytes, which PDF.js takes as
-						// `data` in its options object. SuperDoc only logs a document
-						// that fails to load, so the failure is reported from here.
-						getDocument: (source: ArrayBuffer | Uint8Array) => {
-							const task = pdfLib.getDocument({ data: source });
-							task.promise.catch(fail);
-							return task;
-						},
-					},
-					setWorker: false,
-					textLayer: true,
-				},
-			},
-			// Disable SuperDoc's built-in loading overlay — the parent preview shows a
-			// single loader and keeps it up until we signal ready.
-			ui: { loading: false },
-			// A PDF opens the viewer, not an editor, so the editor `onReady` never
-			// fires (it waits on editors that a viewer has none of). The PDF viewer
-			// signals completion through `pdf:document-ready` instead — that's what
-			// drops the host's loader.
-			onPdfDocumentReady: () => {
-				if (run !== generation) return;
-				emit("phase", { status: "ready" });
-				scheduleRepaint();
-			},
-			onException: fail,
-		}) as { destroy?: () => void };
-
-		// Pages render lazily and re-render on zoom; watch the viewer subtree and
-		// repaint highlights whenever a page's content changes.
-		// Ignore mutations that only touch our own overlay — otherwise painting it
-		// re-triggers the observer, a feedback loop that churns the boxes (flicker,
-		// and a click that lands between a box's removal and its recreation).
-		observer = new MutationObserver((mutations) => {
-			const external = mutations.some((m) => {
-				if ((m.target as HTMLElement).closest?.(`.${LAYER_CLASS}`))
-					return false;
-				const touched = [...m.addedNodes, ...m.removedNodes];
-				return touched.some(
-					(n) =>
-						!(n instanceof HTMLElement) || !n.classList.contains(LAYER_CLASS),
-				);
-			});
-			if (external) scheduleRepaint();
-		});
-		observer.observe(target, { childList: true, subtree: true });
+		awaitingFirstDraw = true;
+		pdfViewer.setDocument(document);
 	} catch (error) {
 		if (run === generation) {
-			teardown();
-			// Release the host's loader even on failure, so it doesn't hang.
+			closeDocument();
 			emit("phase", {
 				status: "error",
 				message: getErrorMessage(error, t("studio.preview.pdfFailed")),
 			});
 		}
-		console.error("[studio-pdf] SuperDoc render failed", error);
+		console.error("[studio-pdf] render failed", error);
 	}
 }
 
-/** Repaint on the next tick, collapsing a burst of mutations into one pass. */
-function scheduleRepaint() {
-	if (repaintHandle) clearTimeout(repaintHandle);
-	repaintHandle = setTimeout(paintHighlights, 60);
+/** Fit the page width to the pane, never past actual size. */
+function fit() {
+	const pdfViewer = viewer;
+	const target = container.value;
+	if (!pdfViewer || !target || pdfViewer.pagesCount === 0) return;
+	const page = pageView(pdfViewer.currentPageNumber);
+	if (!page) return;
+	// The page's width at scale 1, from its current one.
+	const actualWidth = page.viewport.width / pdfViewer.currentScale;
+	const available = target.clientWidth - 2 * PAGE_GUTTER;
+	const scale = Math.min(1, available / actualWidth);
+	// A tiny change (a scrollbar appearing) isn't worth redrawing every page.
+	if (scale > 0 && Math.abs(scale - pdfViewer.currentScale) > 0.01)
+		pdfViewer.currentScale = scale;
 }
+
+// The pages last reported on screen, so an unchanged set isn't reported again.
+let visiblePages: number[] = [];
+
+/** Report the pages at least partly inside the scroll pane, when they change. */
+function reportVisiblePages() {
+	const pdfViewer = viewer;
+	const target = container.value;
+	if (!pdfViewer || !target) return;
+	const view = target.getBoundingClientRect();
+	const pages: number[] = [];
+	for (let n = 1; n <= pdfViewer.pagesCount; n++) {
+		const div = pageView(n)?.div;
+		if (!div) continue;
+		const rect = div.getBoundingClientRect();
+		if (rect.bottom > view.top && rect.top < view.bottom) pages.push(n);
+		// Pages run top to bottom, so the rest are below the pane.
+		else if (rect.top >= view.bottom) break;
+	}
+	if (
+		pages.length === visiblePages.length &&
+		pages.every((n, i) => n === visiblePages[i])
+	)
+		return;
+	visiblePages = pages;
+	emit("visible-pages", pages);
+}
+
+/** A page's view by its 1-based number (pdf.js leaves it untyped). */
+function pageView(pageNumber: number): PDFPageView | undefined {
+	return viewer?.getPageView(pageNumber - 1);
+}
+
+/** Refit on the next frame, collapsing a burst of resizes into one. */
+function scheduleFit() {
+	if (fitHandle !== null) cancelAnimationFrame(fitHandle);
+	fitHandle = requestAnimationFrame(() => {
+		fitHandle = null;
+		fit();
+	});
+}
+
+// Adding a finding: a selection reads as the boxes each page draws it in, a
+// mark per page (one page's text is the whole selection; across pages, each
+// page's own).
+const {
+	pending: pendingAdd,
+	label: addLabel,
+	hintRect,
+	pendingEntities,
+	cancel: cancelAdd,
+	confirm: confirmAdd,
+} = useAddEntity({
+	container,
+	resolve: (range) => {
+		const marks = pageMarks(range);
+		return marks.length ? { marks } : null;
+	},
+	marks: (selection) =>
+		selection.marks.map((mark) => ({
+			location: { kind: "rendered", page: mark.page, rects: mark.rects },
+			text:
+				selection.marks.length === 1 ? selection.text.trim() : mark.text,
+		})),
+	canAdd: () => props.canAdd,
+	add: (input) => emit("add-text-entity", input),
+});
+
+/** Each page's entities with geometry, so a page paints only its own. */
+const entitiesByPage = computed(() => {
+	const byPage = new Map<number, TextEntityView[]>();
+	for (const entity of [...props.entities, ...pendingEntities.value]) {
+		// A source-only or metadata entity carries no page geometry.
+		if (entity.page == null || !entity.rects?.length) continue;
+		const onPage = byPage.get(entity.page);
+		if (onPage) onPage.push(entity);
+		else byPage.set(entity.page, [entity]);
+	}
+	return byPage;
+});
 
 /**
- * Paint the entity highlights over every rendered page. For each page it rebuilds
- * one overlay of percent-positioned boxes straight from the entities' rendered
- * geometry: an entity on this page contributes one box per `rect` (page-normalized
- * 0..1, top-left), so a span wrapping several lines yields several boxes. Percent
- * positioning tracks the page as zoom resizes it; placed by geometry, not by
- * mapping offsets into the text layer.
+ * Paint one page's highlights: a fresh overlay of percent-positioned boxes
+ * straight from its entities' rendered geometry. An entity contributes one box
+ * per `rect` (page-normalized 0..1, top-left), so a span wrapping several lines
+ * yields several boxes. Percent positioning tracks the page as zoom resizes it.
  */
-function paintHighlights() {
-	const target = container.value;
-	if (!target) return;
-	// Pause the observer around our own DOM writes, so appending/removing the
-	// overlay can't re-trigger a repaint (the filter already drops overlay-only
-	// mutations; this also keeps the whole paint out of the observer's queue).
-	observer?.disconnect();
-	for (const page of target.querySelectorAll<HTMLElement>(
-		".sd-pdf-viewer-page",
-	)) {
-		// Rebuild this page's overlay from scratch (cheap; entity sets are small).
-		for (const node of page.querySelectorAll(`.${LAYER_CLASS}`)) {
-			node.remove();
+function paintPage(pageNumber: number) {
+	const page = pageView(pageNumber)?.div;
+	if (!page) return;
+	page.querySelector(`:scope > .${LAYER_CLASS}`)?.remove();
+	const entities = entitiesByPage.value.get(pageNumber);
+	if (!entities) return;
+	const overlay = document.createElement("div");
+	overlay.className = LAYER_CLASS;
+	for (const entity of entities) {
+		for (const rect of entity.rects ?? []) {
+			// A UnitBoundingBox is normalized (0..1, top-left origin). Skip any
+			// rect that isn't — a box positioned at e.g. `-67000%` would paint far
+			// off-page and, worse, scrolling it into focus flings the viewer into
+			// blank space. Dropping it shows no highlight for that span rather than
+			// breaking the preview.
+			if (!isUnitRect(rect)) continue;
+			overlay.appendChild(highlightBox(entity, rect));
 		}
-		const pageNumber = Number(page.getAttribute("data-page-number"));
-		const overlay = document.createElement("div");
-		overlay.className = LAYER_CLASS;
-
-		for (const entity of props.entities) {
-			// Only rendered, page-scoped entities paint here; a source-only or
-			// metadata entity carries no page geometry.
-			if (entity.page !== pageNumber || !entity.rects?.length) continue;
-			for (const rect of entity.rects) {
-				// A UnitBoundingBox is normalized (0..1, top-left origin). Skip any
-				// rect that isn't — a box positioned at e.g. `-67000%` would paint far
-				// off-page and, worse, scrolling it into focus flings the viewer into
-				// blank space. Dropping it shows no highlight for that span rather than
-				// breaking the preview.
-				if (!isUnitRect(rect)) continue;
-				overlay.appendChild(
-					highlightBox(entity, {
-						left: rect.x,
-						top: rect.y,
-						width: rect.width,
-						height: rect.height,
-					}),
-				);
-			}
-		}
-		// The page is `position:relative`, so an `inset:0` overlay sits exactly over
-		// it and the boxes' percentages are of the page box the glyphs render in.
-		if (overlay.childElementCount > 0) page.appendChild(overlay);
 	}
-	// Resume watching for real page changes.
-	observer?.observe(target, { childList: true, subtree: true });
+	// The page is `position:relative`, so an `inset:0` overlay sits exactly over
+	// it and the boxes' percentages are of the page box the glyphs render in.
+	if (overlay.childElementCount > 0) page.appendChild(overlay);
+}
+
+/** Repaint every page pdf.js currently has drawn; the rest paint when drawn. */
+function paintDrawnPages() {
+	for (const page of container.value?.querySelectorAll<HTMLElement>(
+		".page[data-loaded]",
+	) ?? []) {
+		paintPage(Number(page.dataset.pageNumber));
+	}
 }
 
 /** One highlight box for an entity match, styled + class-tagged like a chip. */
 function highlightBox(
 	entity: TextEntityView,
-	rect: { left: number; top: number; width: number; height: number },
+	rect: { x: number; y: number; width: number; height: number },
 ): HTMLElement {
 	const box = document.createElement("div");
 	// Style via classes (the category class carries the hue, see entities.css).
@@ -269,40 +341,48 @@ function highlightBox(
 	// it's what the host's detail popover queries to position itself against the
 	// focused entity's chip, and what click → focus hit-tests for.
 	box.dataset.entity = entity.id;
+	// The pending selection's own style keys on its category attribute.
+	if (entity.category === "pending") box.dataset.category = "pending";
 	// `pointer-events:none`: the box must NOT capture the pointer, or it would
 	// block the pdf.js text layer beneath it from being selected (you could select
 	// everywhere except over a detected entity). Click → focus is handled by
 	// geometrically hit-testing the click point against the box rects (see
 	// `onPointerUp`) — not via the event target, which is the text layer.
 	box.style.cssText = `position:absolute; pointer-events:none; left:${
-		rect.left * 100
-	}%; top:${rect.top * 100}%; width:${rect.width * 100}%; height:${
+		rect.x * 100
+	}%; top:${rect.y * 100}%; width:${rect.width * 100}%; height:${
 		rect.height * 100
 	}%;`;
 	return box;
 }
 
-function teardown() {
+/** Close the current document: its pages, its highlights, and its bytes. */
+function closeDocument() {
 	generation++;
-	if (repaintHandle) {
-		clearTimeout(repaintHandle);
-		repaintHandle = null;
+	awaitingFirstDraw = false;
+	visiblePages = [];
+	viewer?.setDocument(null);
+	// Destroying the task also destroys its document and frees the worker's copy.
+	void loadingTask?.destroy();
+	loadingTask = null;
+}
+
+function teardown() {
+	closeDocument();
+	if (fitHandle !== null) {
+		cancelAnimationFrame(fitHandle);
+		fitHandle = null;
 	}
-	observer?.disconnect();
-	observer = null;
-	try {
-		superdoc?.destroy?.();
-	} catch {
-		// best-effort
-	}
-	superdoc = null;
+	resizeObserver?.disconnect();
+	resizeObserver = null;
+	viewer = null;
 }
 
 // A full repaint when the entity SET changes (detection results load async after
 // mount). A focus change must NOT repaint — rebuilding the boxes would destroy the
 // one the host's popover just anchored to (snapping it to the corner) and drop the
 // box mid-click; instead just move the `--active` class on the existing boxes.
-watch(() => props.entities, scheduleRepaint, { deep: true });
+watch(entitiesByPage, paintDrawnPages);
 watch(() => props.activeEntityId, applyActive);
 
 // Move the `--active` class to the focused entity's boxes, without rebuilding.
@@ -317,17 +397,17 @@ function applyActive() {
 	}
 }
 
-// Render whenever the file (or the container, after mount) changes.
+// Render whenever the file (or the elements, after mount) changes.
 watch(
-	[() => props.contentUrl, container],
-	([url, target]) => {
-		if (!target) return;
+	[() => props.contentUrl, container, viewerEl],
+	([url, target, pages]) => {
+		if (!target || !pages) return;
 		if (!url) {
-			teardown();
+			closeDocument();
 			emit("phase", { status: "idle" });
 			return;
 		}
-		render(url, target);
+		render(url, target, pages);
 	},
 	{ immediate: true },
 );
@@ -362,6 +442,8 @@ function onPointerUp(event: PointerEvent) {
 	for (const box of container.value?.querySelectorAll<HTMLElement>(
 		`.${LAYER_CLASS} [data-entity]`,
 	) ?? []) {
+		// The pending selection's boxes aren't a finding to focus.
+		if (box.dataset.category === "pending") continue;
 		const r = box.getBoundingClientRect();
 		if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
 			hit = box.dataset.entity; // last match wins (topmost paint)
@@ -373,17 +455,26 @@ onBeforeUnmount(teardown);
 </script>
 
 <template>
-  <div class="studio-pdf-canvas relative h-full overflow-auto">
-    <!-- The SuperDoc mount target is ALWAYS present (never behind v-if), so the
-         instance mounts into a live element. SuperDoc sizes its own paginated
-         surface, so the target grows to content (the canvas above scrolls); a
-         min-height keeps it measurable at mount. Loading and error UI are owned
-         by the host, driven by the `phase` events this view emits. -->
-    <div
-      ref="container"
-      class="studio-pdf min-h-full w-full"
-      @pointerdown="onPointerDown"
-      @pointerup="onPointerUp"
+  <!-- pdf.js's scroll container (absolutely positioned, as it requires) and its
+       viewer element. Both are always present (never behind v-if), so the viewer
+       mounts into live elements. Loading and error UI are owned by the host,
+       driven by the `phase` events this view emits. -->
+  <div
+    ref="container"
+    class="studio-pdf absolute inset-0 overflow-auto"
+    @pointerdown="onPointerDown"
+    @pointerup="onPointerUp"
+  >
+    <div ref="viewerEl" class="pdfViewer" />
+
+    <!-- Add a missed finding: the card beside the selection, or a hint. -->
+    <AddEntityOverlay
+      v-model:label="addLabel"
+      :rect="pendingAdd?.rect ?? null"
+      :hint-rect="hintRect"
+      @confirm="confirmAdd"
+      @cancel="cancelAdd"
+      @dismiss-hint="hintRect = null"
     />
   </div>
 </template>
@@ -392,14 +483,8 @@ onBeforeUnmount(teardown);
 /* Tint the backdrop the PDF pages sit on to the app's content surface, so the
    canvas matches the rest of the studio. (The page frame and the page spacing are
    shared across the paged previews — see assets/css/preview.css.) */
-.studio-pdf-canvas {
+.studio-pdf {
   background: var(--background);
-}
-
-/* Center the pages horizontally (SuperDoc's root is a flex row that left-aligns a
-   page-width column when the container is wider). */
-.studio-pdf :deep(.superdoc) {
-  justify-content: center;
 }
 
 /* The highlight overlay fills the page; its boxes are percent-positioned within
@@ -410,21 +495,5 @@ onBeforeUnmount(teardown);
   position: absolute;
   inset: 0;
   pointer-events: none;
-}
-
-/* Neutralize SuperDoc's own PDF selection layer. It sits above the text layer
-   (z-index 10) and flips to `pointer-events:auto` on mousedown to run SuperDoc's
-   selection handling — but in this read-only viewer that handling just swallows
-   the pointer, blocking both native text selection on the pdf.js text layer and
-   our own click → focus (the pointerup never reaches the container). Forcing it
-   off hands pointer events back to the text layer and the highlight hit-test.
-   `!important` because SuperDoc sets `pointer-events` inline on this element. */
-.studio-pdf :deep(.superdoc__selection-layer) {
-  pointer-events: none !important;
-}
-
-/* In dark mode the default light scrollbar glares against the dark backdrop. */
-:global(.dark) .studio-pdf-canvas {
-  scrollbar-color: var(--border) transparent;
 }
 </style>

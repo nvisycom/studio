@@ -1,10 +1,9 @@
-import type { Audit } from "@nvisy/sdk/datatypes";
+import type { AudioLocation, ReportSummary } from "@nvisy/sdk/datatypes";
 import type { MaybeRefOrGetter } from "vue";
 import {
 	type BaseEntityView,
 	type CategorizedGroup as CategorizedGroupBase,
 	categorize,
-	isDropped,
 	provenance,
 } from "#console/composables/studio/useEntities";
 
@@ -34,35 +33,41 @@ export interface AudioSpan {
 export type AudioCategorizedGroup = CategorizedGroupBase<AudioEntityView>;
 
 /**
- * Flatten a detection's audit into audio entities with time spans — the shape the
+ * Flatten a detection's report into audio entities with time spans — the shape the
  * waveform overlays and the audit list renders. Only the `audio` body modality
- * yields any; a non-audio (or absent) audit returns nothing. Spans come back in
+ * yields any; a non-audio (or absent) report returns nothing. Spans come back in
  * microseconds and are converted to seconds here.
  */
-export function useAudioEntities(audit: MaybeRefOrGetter<Audit | null>) {
+/** An audio location's time span, in seconds (the API counts microseconds). */
+export function audioSpan(location: AudioLocation): AudioEntityView["span"] {
+	return {
+		start: location.span.start_us / 1e6,
+		end: location.span.end_us / 1e6,
+	};
+}
+
+export function useAudioEntities(
+	report: MaybeRefOrGetter<ReportSummary | null>,
+) {
 	const { resolveLabel, labelName } = useLabels();
 
 	const entities = computed<AudioEntityView[]>(() => {
-		const body = soleReportPart(toValue(audit)?.report);
+		const body = soleReportPart(toValue(report));
 		if (body?.modality !== "audio") return [];
-		return body.entities
-			.filter((e) => !isDropped(e))
-			.map((e) => ({
-				id: e.id,
-				modality: "audio" as const,
-				label: e.label,
-				category: resolveLabel(e.label)?.category ?? null,
-				confidence: e.confidence,
-				span: {
-					start: e.location.span.start_us / 1e6,
-					end: e.location.span.end_us / 1e6,
-				},
-				...(e.location.speaker_id !== undefined
-					? { speaker: e.location.speaker_id }
-					: {}),
-				...provenance(e),
-				audit: e.audit,
-			}));
+		return body.entities.map((e) => ({
+			id: e.id,
+			modality: "audio" as const,
+			label: e.label,
+			category: resolveLabel(e.label)?.category ?? null,
+			confidence: e.confidence,
+			span: audioSpan(e.location),
+			placement: "page" as const,
+			reveal: "mark" as const,
+			...(e.location.speaker_id !== undefined
+				? { speaker: e.location.speaker_id }
+				: {}),
+			...provenance(e),
+		}));
 	});
 
 	const count = computed(() => entities.value.length);

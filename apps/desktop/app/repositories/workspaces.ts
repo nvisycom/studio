@@ -145,7 +145,7 @@ export function createWorkspacesRepository(): WorkspaceList["workspaces"] {
 
 		deleteWorkspace: async (workspaceId: string): Promise<void> => {
 			// Delete the workspace's child records first, then the workspace itself.
-			// A detection body holds a full `Audit` (the detected sensitive values),
+			// A detection body holds a full report (the detected sensitive values),
 			// so leaving them behind would strand PII on disk with no UI to remove
 			// it. Every workspace-scoped collection is cleared.
 			for (const collection of WORKSPACE_SCOPED) {

@@ -35,6 +35,10 @@ import {
 	HeaderSocket,
 	StudioDocumentSwitcher,
 } from "#console/components/layout/header";
+import {
+	provideAddLabels,
+	useDetectionScope,
+} from "#console/composables/studio/useDetectionScope";
 
 const { t } = useI18n();
 
@@ -94,9 +98,9 @@ function openComments() {
 	else showReview();
 }
 
-// The active file's content, derived from its preview blob in the shapes the
-// audit panel needs: flat text (text files) and DOCX part bytes (docx).
-const { documentText, docxParts } = useStudioContent(
+// The active file's content, derived from its preview blob in the shape its
+// entity values come from: flat text, DOCX part bytes, or PDF glyphs.
+const { content } = useStudioContent(
 	() => activeFile.value?.contentUrl,
 	() => detectionSource.value,
 );
@@ -106,10 +110,13 @@ const { documentText, docxParts } = useStudioContent(
 // (results list), and the document preview (inline highlights).
 const detection = useStudioDetection(
 	() => activeFile.value?.fileId ?? null,
-	() => documentText.value,
-	() => docxParts.value,
+	content,
 	() => activeFile.value?.displayName ?? null,
 );
+
+// A reviewer's added finding is redacted only under a label the shown
+// detection's policies scope, so the previews offer just those.
+provideAddLabels(useDetectionScope(() => detection.shownDetection.value));
 
 // The inspector's three tabs: configuring a new detection, the audit of the
 // detection shown, and the document's review. On a file change, land on Audit
@@ -154,8 +161,8 @@ const redaction = useStudioRedaction({
 	phase: detection.phase,
 	detectionId: detection.detectionId,
 	detectionFileName: detection.detectionFileName,
-	audit: detection.audit,
 	entities: detection.entities,
+	contentEntities: detection.contentEntities,
 	count: detection.count,
 });
 
@@ -249,6 +256,16 @@ function toggleInspector() {
 	else panel.collapse();
 }
 
+// The pages on screen in a paginated preview (PDF), which the findings list
+// can narrow to; null until a preview with pages reports them.
+const visiblePages = ref<number[] | null>(null);
+watch(
+	() => activeFile.value?.fileId,
+	() => {
+		visiblePages.value = null;
+	},
+);
+
 // The audit panel's props.
 const auditProps = computed(() => ({
 	fileId: activeFile.value?.fileId || null,
@@ -265,6 +282,7 @@ const auditProps = computed(() => ({
 	suppressed: redaction.suppressed.value,
 	added: redaction.addedEntities.value,
 	effectiveRedactCount: redaction.effectiveRedactCount.value,
+	visiblePages: visiblePages.value,
 }));
 </script>
 
@@ -343,6 +361,7 @@ const auditProps = computed(() => ({
             @add-audio-entity="redaction.addAudioEntity($event)"
             @retag-audio-span="redaction.retagAudioSpan"
             @toggle-suppress="redaction.toggleSuppress"
+            @visible-pages="visiblePages = $event"
           />
 
           <!-- Floating control, bottom-right: show / hide the inspector. -->
@@ -454,6 +473,8 @@ const auditProps = computed(() => ({
               v-model:policy-ids="detection.newPolicyIds.value"
               v-model:countries="detection.newCountries.value"
               v-model:languages="detection.newLanguages.value"
+              v-model:hidden-content="detection.newHiddenContent.value"
+              :hidden-content-changed="detection.hiddenContentChanged.value"
               :policies="detection.policies.value"
               :phase="detection.phase.value"
               :can-run="detection.canRun.value"
@@ -479,6 +500,7 @@ const auditProps = computed(() => ({
 
     <!-- The full audit trail for a finding, opened from the review table. -->
     <EntityAuditModal
+      :detection-id="detection.detectionId.value"
       :entity="auditModalEntity"
       @close="auditModalEntity = null"
     />

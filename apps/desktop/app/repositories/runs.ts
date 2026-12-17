@@ -1,4 +1,4 @@
-import type { Audit } from "@nvisy/sdk/datatypes";
+import type { PartEntity, ReportSummary } from "@nvisy/sdk/datatypes";
 import { parseBody, storeGet, storeListAll, storeUpsert } from "./store";
 
 /*
@@ -6,14 +6,30 @@ import { parseBody, storeGet, storeListAll, storeUpsert } from "./store";
  * honest local shape rather than a `WorkspaceDetection`. A server detection is
  * a log of an async pipeline job (pipeline, status lifecycle, account); an
  * on-device detection is a synchronous engine call. A LocalRun records what
- * actually happened: which policies ran, on which document, how many entities
- * were found, when, and the audit, so the run can be reviewed and redacted later
- * without running again.
+ * actually happened: which policies ran, on which document, when, the entities
+ * found, and the engine's pending report, so the run can be reviewed and
+ * redacted later without running again.
  *
  * Runs are stored in the `detections` table. They back the detections list, the
- * studio's restore of a document's latest audit, and redaction; the redactions
+ * studio's restore of a document's latest report, and redaction; the redactions
  * each run produced are records of their own (see `redaction-records`).
  */
+
+/**
+ * The engine's pending report, as it serialized it: the full report (every
+ * entity with its trail, dropped ones included) and what redaction replays. It
+ * goes back to the engine whole; only its report's parts are read here, for an
+ * entity's trail and the report download.
+ */
+export interface PendingReport {
+	report: {
+		parts: {
+			id: string[];
+			modality: PartEntity["modality"];
+			entities: PartEntity["entity"][];
+		}[];
+	};
+}
 
 /** One on-device detection run. */
 export interface LocalRun {
@@ -25,11 +41,11 @@ export interface LocalRun {
 	/** The document this ran over, and its name when it ran. */
 	fileId: string;
 	fileName: string;
-	/** How many entities the detection found, for the list display. */
-	entityCount: number;
 	ranAt: string;
-	/** The detection result, kept so the run can be restored and redacted. */
-	audit: Audit;
+	/** The entities the detection kept, as the studio lists them. */
+	summary: ReportSummary;
+	/** The engine's pending report, kept so the run can be redacted. */
+	pending: PendingReport;
 }
 
 /** Persist a run to the store. */

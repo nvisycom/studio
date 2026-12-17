@@ -249,6 +249,7 @@ const primaryAction = computed<PrimaryAction>(() => {
               :assigned="assignees.map((a) => a.id)"
               :loading="isAssigning"
               @select="addReviewer"
+              @deselect="removeReviewer"
             >
               <template #trigger="{ loading }">
                 <Button

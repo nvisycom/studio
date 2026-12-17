@@ -39,7 +39,8 @@
 			"tryAgain": "Please try again.",
 			"generic": "Something went wrong",
 			"loadFailed": "Couldn't load this",
-			"timedOut": "The server didn't answer in time."
+			"timedOut": "The server didn't answer in time.",
+			"unreachable": "Can't reach the server. It may be offline or still starting."
 		},
 		"time": {
 			"justNow": "Just now",
@@ -89,7 +90,36 @@
 		"remove": "Remove",
 		"copyFailed": "Couldn't copy to the clipboard.",
 		"uploadAvatar": "Upload avatar",
-		"loading": "Loading…"
+		"loading": "Loading…",
+		"contentKind": {
+			"body": "Document content",
+			"form_field": "Form fields",
+			"navigation": "Navigation",
+			"alt_text": "Alternative text",
+			"properties": "Metadata",
+			"custom_data": "Custom data",
+			"transport": "Message headers",
+			"comment": "Comments",
+			"revision": "Tracked changes",
+			"annotation": "Annotations",
+			"prior_version": "Earlier versions",
+			"undisplayed": "Hidden text",
+			"thumbnail": "Thumbnails",
+			"link": "Links",
+			"data_connection": "Data connections",
+			"script": "Scripts",
+			"macro": "Macros",
+			"action": "Automatic actions",
+			"control": "Embedded controls",
+			"add_in": "Add-ins",
+			"identifier": "Identifiers",
+			"file_path": "File paths",
+			"printer": "Printer settings",
+			"application_data": "Application data",
+			"signature": "Signatures",
+			"credential": "Credentials",
+			"unreadable": "Content that couldn't be read"
+		}
 	},
 	"settings": {
 		"workspace": {
@@ -134,7 +164,7 @@
 					"label": "Retention",
 					"description": "How long to keep each kind of data.",
 					"targets": {
-						"auditLogs": "Audit trails",
+						"reports": "Reports",
 						"intermediates": "Enrichment data",
 						"originalDocuments": "Original documents",
 						"redactedDocuments": "Redacted documents"
@@ -205,7 +235,12 @@
 				"footer": "Applies to new approvals across the workspace."
 			},
 			"dataDescription": "How this workspace processes documents and how long it keeps them.",
-			"generalDescription": "The workspace's name, handle, and what it's for."
+			"generalDescription": "The workspace's name, handle, and what it's for.",
+			"hiddenContent": {
+				"title": "Hidden content",
+				"description": "What becomes of metadata, comments, tracked changes and other content a reader doesn’t see.",
+				"footer": "Applies to every detection in this workspace that doesn’t choose for itself."
+			}
 		},
 		"notifications": {
 			"noSettings": "Unable to load notification settings",
@@ -1239,7 +1274,42 @@
 			"revealInDocument": "Reveal in document",
 			"occurrences": "{n} occurrences",
 			"runFailed": "Detection failed. Please try again.",
+			"loadFailed": "Couldn't load this detection's findings. Please try again.",
 			"bytes": "bytes {start}–{end}",
+			"page": "Page {page}",
+			"pageOccurrences": "Page {page}, {n} times",
+			"noPage": "No page",
+			"occurrence": "Occurrence {n}",
+			"previousOccurrence": "Previous occurrence",
+			"nextOccurrence": "Next occurrence",
+			"filter": {
+				"search": "Search findings",
+				"groupBy": "Group by",
+				"byLabel": "Label",
+				"byPage": "Page",
+				"clearSearch": "Clear search",
+				"pages": "Pages",
+				"allPages": "All pages",
+				"onScreen": "On screen",
+				"location": "Location",
+				"placement": {
+					"page": "Shown on the page",
+					"hidden": "Hidden content",
+					"embedded": "Embedded content"
+				},
+				"title": "Filter findings",
+				"confidence": "Confidence",
+				"level": {
+					"1": "Low",
+					"2": "Medium",
+					"3": "High"
+				},
+				"labels": "Labels",
+				"clear": "Clear filters",
+				"emptyTitle": "No matching findings",
+				"emptyHint": "Nothing in this detection matches the search and filters.",
+				"clearAll": "Clear search and filters"
+			},
 			"timeSpan": "{start}–{end}",
 			"idleTitle": "No detections yet",
 			"idleHint": "Run a detection to find sensitive data.",
@@ -1259,6 +1329,8 @@
 			"trail": {
 				"kept": "Kept",
 				"empty": "No audit trail for this finding.",
+				"loading": "Loading the audit trail.",
+				"loadFailed": "Couldn't load the audit trail for this finding.",
 				"competing": "vs {label} ({confidence})",
 				"competingLabel": "vs {label}",
 				"kind": {
@@ -1305,9 +1377,8 @@
 			"colN": "col {n}",
 			"detail": {
 				"confidence": "Confidence",
-				"location": "Location",
+				"confidenceValue": "Confidence {value}",
 				"source": "Detected by",
-				"byUser": "You",
 				"language": "Language",
 				"pattern": "Pattern",
 				"model": "Model"
@@ -1315,6 +1386,13 @@
 			"colNamed": "col {n} ({name})",
 			"uncategorized": "Uncategorized",
 			"metadata": "Metadata",
+			"hiddenHint": "Text in the file that the page never shows. It can still be copied or searched, so it’s redacted like the rest.",
+			"part": {
+				"text": "Embedded text",
+				"tabular": "Embedded table",
+				"image": "Embedded image",
+				"audio": "Embedded audio"
+			},
 			"categories": {
 				"identity": "Identity",
 				"contact": "Contact",
@@ -1373,13 +1451,13 @@
 			"showInspector": "Show inspector",
 			"hideInspector": "Hide inspector",
 			"ocr": "OCR",
-			"imageRegion": "Region",
 			"addNeedsDetection": "Run a detection first to add findings.",
 			"transcript": "Transcript",
 			"transcriptUnavailableTitle": "No transcript available",
 			"transcriptUnavailableDescription": "This file has no transcript. It was never generated, or it has been removed.",
 			"transcriptEmptyTitle": "No speech detected",
-			"transcriptEmptyDescription": "The detection found no speech in this audio."
+			"transcriptEmptyDescription": "The detection found no speech in this audio.",
+			"addUnplaced": "Couldn’t find that selection in the document’s text. Try selecting within one paragraph."
 		},
 		"tabs": {
 			"closeOthers": "Close others",
@@ -2332,9 +2410,9 @@
 		"triggeredBy": "Triggered by",
 		"openInStudio": "Open in Studio",
 		"menu": "Detection actions",
-		"downloadAuditJson": "Download audit trail (JSON)",
-		"downloadAuditCsv": "Download audit trail (CSV)",
-		"auditDownloadFailed": "Couldn't download the audit trail",
+		"downloadReportJson": "Download report (JSON)",
+		"downloadReportCsv": "Download report (CSV)",
+		"reportDownloadFailed": "Couldn't download the report",
 		"seeDetails": "See details",
 		"detail": {
 			"status": "Status",
@@ -2390,18 +2468,7 @@
 			"title": "Left visible"
 		},
 		"stripped": {
-			"title": "Hidden content removed",
-			"kind": {
-				"metadata": "Metadata",
-				"collaboration": "Comments and tracked changes",
-				"preview": "Embedded previews",
-				"external_reference": "External references",
-				"active_content": "Macros and scripts",
-				"fingerprint": "Identifying fingerprints",
-				"remnant": "Leftover content",
-				"unextracted": "Content that couldn't be read",
-				"embedded_object": "Embedded objects"
-			}
+			"title": "Hidden content removed"
 		},
 		"verify": {
 			"title": "Verify a certificate",
@@ -2497,6 +2564,36 @@
 			"goBack": "Go back",
 			"retry": "Try again",
 			"home": "Go home"
+		}
+	},
+	"hiddenContent": {
+		"title": "Hidden content",
+		"all": "Every kind",
+		"group": {
+			"information": "Document information",
+			"collaboration": "Collaboration",
+			"unseen": "Not on the page",
+			"references": "Links"
+		},
+		"alwaysRemoved": "Always removed: {kinds}.",
+		"summary": {
+			"remove": "Remove hidden content",
+			"review": "Review hidden content",
+			"keep": "Keep hidden content",
+			"kept": {
+				"remove": "Hidden content: {n} kept, the rest removed",
+				"review": "Hidden content: {n} kept, the rest reviewed"
+			}
+		},
+		"review": "Review before removing",
+		"reviewHint": "Removed items are listed in the audit trail first, so a reviewer can keep any of them.",
+		"choice": {
+			"remove": "Remove",
+			"keep": "Keep"
+		},
+		"choiceHint": {
+			"remove": "Taken out of the redacted file",
+			"keep": "Left in the file and searched for sensitive data like its text"
 		}
 	}
 }

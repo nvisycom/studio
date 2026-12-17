@@ -18,7 +18,7 @@ import { keyedQueue } from "~/utils/queue";
 
 /*
  * The local, engine-backed redaction provider: applies the reviewer's edits to a
- * local run's audit in-process. The engine reads the input from disk, writes the
+ * local run's pending report in-process. The engine reads the input from disk, writes the
  * redacted output as a sibling in the workspace folder (so it becomes a
  * persisted `redacted` document), and returns its path and digest, which are
  * recorded as the run's redaction. The provider reads the output back for the
@@ -74,7 +74,7 @@ export function createLocalRedactionProvider(
 			request: {
 				document,
 				policies,
-				audit: input.audit,
+				pending: run.pending,
 				edits: input.edits,
 			},
 		});

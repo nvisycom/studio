@@ -1,34 +1,32 @@
 <script setup lang="ts">
-import {
-	InputGroup,
-	InputGroupAddon,
-	InputGroupInput,
-	InputGroupText,
-} from "#console/components/ui/input-group";
+import { Input } from "#console/components/ui/input";
 
 /**
- * A confidence as a percentage field: the model holds 0–1, the field shows
- * 0–100 with a % suffix. Empty means unset.
+ * A confidence field: a 0–1 fraction, as confidence is shown everywhere. Empty
+ * means unset.
  */
 const model = defineModel<number | undefined>();
 
 defineProps<{ placeholder?: string; label?: string }>();
+
+/** The field's text back to a fraction; an empty field clears it. */
+function parse(value: string | number): number | undefined {
+	if (value === "") return undefined;
+	const n = Number(value);
+	return Number.isFinite(n) ? n : undefined;
+}
 </script>
 
 <template>
-  <InputGroup class="w-28">
-    <InputGroupInput
-      :model-value="toConfidencePercent(model)"
-      type="number"
-      min="0"
-      max="100"
-      step="5"
-      :placeholder="placeholder"
-      :aria-label="label"
-      @update:model-value="(v: string | number) => (model = fromConfidencePercent(v))"
-    />
-    <InputGroupAddon align="inline-end">
-      <InputGroupText>%</InputGroupText>
-    </InputGroupAddon>
-  </InputGroup>
+  <Input
+    class="w-24 tabular-nums"
+    :model-value="model"
+    type="number"
+    min="0"
+    max="1"
+    step="0.05"
+    :placeholder="placeholder"
+    :aria-label="label"
+    @update:model-value="(v: string | number) => (model = parse(v))"
+  />
 </template>

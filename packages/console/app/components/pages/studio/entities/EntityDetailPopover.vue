@@ -9,8 +9,8 @@ import {
 
 /**
  * A small detail card shown below the focused entity chip: its label,
- * confidence, and location (byte range for text, cell for tabular). Anchored to
- * the chip element (`reference`) so it floats just beneath the highlight.
+ * confidence, and how it was found. Anchored to the chip element (`reference`)
+ * so it floats just beneath the highlight.
  *
  * One instance per view, driven by the shared active entity — not one popover
  * per chip.
@@ -23,15 +23,15 @@ const props = defineProps<{
 	 * views recreating their chips on re-highlight — see the dispatcher.
 	 */
 	reference: { getBoundingClientRect(): DOMRect } | null;
-	/** Whether the CSV's first row is a header (matches the table + audit list). */
-	withHeaders?: boolean;
 	/**
-	 * Portal target for the card — the preview's scroll container. Teleporting the
-	 * card there (instead of `<body>`) makes it a scroll sibling of the chip, so it
-	 * moves natively with the content (no reposition lag) and is clipped by the
-	 * pane's rounded inset instead of floating over its edge.
+	 * Portal target for the card — the element that scrolls the chip. Teleporting
+	 * the card there (instead of `<body>`) makes it a scroll sibling of the chip,
+	 * so it moves natively with the content (no reposition lag) and is clipped by
+	 * the pane's rounded inset instead of floating over its edge. It's also the
+	 * card's collision boundary, so a chip near the pane's edge shifts or flips
+	 * the card inward rather than letting the pane cut it off.
 	 */
-	to?: string | HTMLElement | null;
+	to?: HTMLElement | null;
 }>();
 
 const emit = defineEmits<{
@@ -56,18 +56,21 @@ function onOpenChange(next: boolean) {
 	if (!next) emit("close");
 }
 
-// Clicking another entity's chip is an "outside" interaction for this popover, so
-// Radix would close it — racing the new focus and leaving nothing open. When the
-// interaction lands on a chip, keep this popover open; the focus change then
-// re-points it (via the virtual anchor) to the new chip. A chip is marked either
-// with `data-entity` (code/CSV/PDF) or a `docx-eid-*` class (DOCX decoration run).
+// Clicking another entity's chip, or a control that moves the focus (the
+// findings list, marked `data-entity-controls`), is an "outside" interaction
+// for this popover, so it would close and clear the focus before the click
+// lands, which then acts on no focused entity (a list's previous/next starts
+// over from the first). When the interaction lands on either, keep this popover
+// open; the focus change then re-points it (via the virtual anchor) to the new
+// chip. A chip is marked either with `data-entity` (code/CSV/PDF) or a
+// `docx-eid-*` class (DOCX decoration run).
 function onInteractOutside(event: {
 	target: EventTarget | null;
 	preventDefault: () => void;
 }) {
 	if (
 		(event.target as HTMLElement | null)?.closest?.(
-			'[data-entity], [class*="docx-eid-"]',
+			'[data-entity], [class*="docx-eid-"], [data-entity-controls]',
 		)
 	) {
 		event.preventDefault();
@@ -94,39 +97,28 @@ const detectorRow = computed(() => {
 		name: e.detector,
 	};
 });
-const location = computed(() => {
-	const e = props.entity;
-	if (!e) return "";
-	if (e.cell) {
-		const n = e.cell.column + 1;
-		const col =
-			props.withHeaders && e.cell.columnName
-				? t("studio.audit.colNamed", { n, name: e.cell.columnName })
-				: t("studio.audit.colN", { n });
-		// With a header row, data rows count from 1 (header is row 0); without,
-		// every row counts, so the header-position row becomes row 1.
-		const row = props.withHeaders ? e.cell.row : e.cell.row + 1;
-		return t("studio.audit.cell", { column: col, row });
-	}
-	return t("studio.audit.bytes", { start: e.start, end: e.end });
-});
 </script>
 
 <template>
   <Popover :open="open" @update:open="onOpenChange">
     <PopoverAnchor :reference="reference ?? undefined" />
-    <!-- The card is teleported into the preview's scroll container (`to`), so it
+    <!-- The card is teleported into the element that scrolls the chip (`to`), so it
          scrolls natively with the chip and is clipped by the pane's rounded inset.
          `position-strategy="absolute"` positions it in that container's coordinate
          space (not viewport-fixed), which is what lets it ride the scroll instead
          of being re-placed every frame. `update-position-strategy="always"` still
          re-measures the virtual anchor (no DOM ancestry) each frame so it re-pins
-         after a chip rebuild. `z-[5]` keeps it under the sticky header (z-10). -->
+         after a chip rebuild. The container is also the collision boundary
+         (the default is the viewport, which reaches past the pane), so the card
+         shifts or flips to stay inside it. `z-[5]` keeps it under the sticky
+         header (z-10). -->
     <PopoverContent
       side="bottom"
       align="start"
       :side-offset="6"
       :to="to ?? undefined"
+      :collision-boundary="to"
+      :collision-padding="8"
       position-strategy="absolute"
       update-position-strategy="always"
       class="w-64 p-0 z-[5]"
@@ -168,12 +160,6 @@ const location = computed(() => {
             <dd class="font-medium tabular-nums text-foreground">
               {{ confidencePct }}
             </dd>
-          </div>
-          <div class="flex justify-between gap-3">
-            <dt class="shrink-0 text-muted-foreground">
-              {{ t("studio.audit.detail.location") }}
-            </dt>
-            <dd class="truncate font-medium text-foreground">{{ location }}</dd>
           </div>
           <div v-if="detectedBy" class="flex justify-between gap-3">
             <dt class="shrink-0 text-muted-foreground">

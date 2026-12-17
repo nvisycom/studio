@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { scrollWithin } from "#console/utils/scroll";
 import { ScanText, ZoomIn } from "@lucide/vue";
 import AddEntityHint from "../entities/AddEntityHint.vue";
 import AddEntityPopover from "../entities/AddEntityPopover.vue";
@@ -55,6 +56,8 @@ const { labelName } = useLabels();
 // The positioned image box element (image + overlays), for pointer→coordinate math
 // and scrolling a focused entity into view.
 const container = ref<HTMLElement | null>(null);
+// The scroll canvas the image sits in: the only thing focusing a box scrolls.
+const canvas = ref<HTMLElement | null>(null);
 
 // Zoom as a percentage (100 = actual size); the slider drives it directly.
 const ZOOM_MIN = 25;
@@ -82,12 +85,15 @@ watch(
 	(id) => {
 		if (!id) return;
 		nextTick(() => {
-			container.value
-				?.querySelector<HTMLElement>(`[data-entity-id="${CSS.escape(id)}"]`)
-				?.scrollIntoView({
+			const root = canvas.value;
+			const box = container.value?.querySelector<HTMLElement>(
+				`[data-entity-id="${CSS.escape(id)}"]`,
+			);
+			if (root && box)
+				scrollWithin(box, root, {
 					block: "center",
 					inline: "center",
-					behavior: "smooth",
+					motion: "glide",
 				});
 		});
 	},
@@ -260,7 +266,10 @@ function cancelAdd() {
     <!-- `justify-center-safe`: center while it fits, but fall back to start
          alignment once the image overflows, so the left edge stays scrollable at
          high zoom (plain `justify-center` clips the overflow past the start edge). -->
-    <div class="flex h-full justify-center-safe overflow-auto p-6">
+    <div
+      ref="canvas"
+      class="flex h-full justify-center-safe overflow-auto p-6"
+    >
       <!-- The image + overlays share one positioned, zoom-sized box, so overlay
            coordinates (percent of natural size) line up with the rendered image at
            any zoom. `width` (not a scale transform) drives zoom so the layout
@@ -337,7 +346,6 @@ function cancelAdd() {
     <AddEntityPopover
       v-model:label="pendingLabel"
       :rect="pendingRect"
-      :location="t('studio.preview.imageRegion')"
       @confirm="confirmAdd"
       @cancel="cancelAdd"
     />

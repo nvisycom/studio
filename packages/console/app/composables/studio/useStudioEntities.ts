@@ -1,6 +1,10 @@
-import type { Audit } from "@nvisy/sdk/datatypes";
+import type { ReportSummary } from "@nvisy/sdk/datatypes";
 import type { MaybeRefOrGetter } from "vue";
-import type { CategorizedGroup } from "#console/composables/studio/useEntities";
+import type { StudioContent } from "#console/composables/studio/useStudioContent";
+import {
+	type CategorizedGroup,
+	mergeCategorized,
+} from "#console/composables/studio/useEntities";
 import type { TextEntityView } from "#console/composables/studio/useTextEntities";
 import type { ImageEntityView } from "#console/composables/studio/useImageEntities";
 import type { AudioEntityView } from "#console/composables/studio/useAudioEntities";
@@ -20,29 +24,29 @@ export type StudioEntityView =
 export type StudioCategorizedGroup = CategorizedGroup<StudioEntityView>;
 
 /**
- * The studio's unified entity view over a detection's audit. An audit previews a
- * single document, whose sole report part has one modality (see
+ * The studio's unified entity view over a detection's report. A report previews a
+ * single document, whose own content is one part with one modality (see
  * {@link soleReportPart}), so this dispatches to the matching per-
  * modality composable and exposes one entity stream + grouped list + count,
- * regardless of whether the file is text/tabular or an image. The audit panel,
+ * regardless of whether the file is text/tabular or an image. Findings in the
+ * document's other parts follow (see {@link usePartEntities}). The audit panel,
  * the count badge, and the redaction path consume this without caring which
  * modality produced it.
  */
 export function useStudioEntities(
-	audit: MaybeRefOrGetter<Audit | null>,
-	documentText?: MaybeRefOrGetter<string | null>,
-	docxParts?: MaybeRefOrGetter<Map<string, Uint8Array> | null>,
+	report: MaybeRefOrGetter<ReportSummary | null>,
+	content?: MaybeRefOrGetter<StudioContent | null>,
 ) {
 	// All run (composables can't be called conditionally); each returns [] for a
-	// modality that isn't its own, so exactly one is active for a given audit. Pick
-	// that one by the audit's modality and surface its stream, so the branch is
+	// modality that isn't its own, so exactly one is active for a given report. Pick
+	// that one by the report's modality and surface its stream, so the branch is
 	// expressed once.
-	const text = useTextEntities(audit, documentText, docxParts);
-	const image = useImageEntities(audit);
-	const audio = useAudioEntities(audit);
+	const text = useTextEntities(report, content);
+	const image = useImageEntities(report);
+	const audio = useAudioEntities(report);
 
 	const active = computed(() => {
-		switch (soleReportPart(toValue(audit)?.report)?.modality) {
+		switch (soleReportPart(toValue(report))?.modality) {
 			case "image":
 				return image;
 			case "audio":
@@ -52,13 +56,26 @@ export function useStudioEntities(
 		}
 	});
 
-	const entities = computed<StudioEntityView[]>(
+	// Findings in the document's other parts (embedded images, their EXIF,
+	// files in an archive) join the list after the content's own.
+	const parts = usePartEntities(report);
+
+	// The document's own content, which the preview shows; and every finding,
+	// which the list and the redaction take.
+	const contentEntities = computed<StudioEntityView[]>(
 		() => active.value.entities.value,
 	);
-	const categorizedGroups = computed<StudioCategorizedGroup[]>(
-		() => active.value.categorizedGroups.value,
+	const entities = computed<StudioEntityView[]>(() => [
+		...contentEntities.value,
+		...parts.entities.value,
+	]);
+	const categorizedGroups = computed<StudioCategorizedGroup[]>(() =>
+		mergeCategorized<StudioEntityView>(
+			active.value.categorizedGroups.value,
+			parts.categorizedGroups.value,
+		),
 	);
-	const count = computed(() => active.value.count.value);
+	const count = computed(() => active.value.count.value + parts.count.value);
 
-	return { entities, categorizedGroups, count };
+	return { entities, contentEntities, categorizedGroups, count };
 }

@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import type { WorkspacePolicySummary } from "@nvisy/sdk/datatypes";
+import type {
+	HiddenContentPolicy,
+	WorkspacePolicySummary,
+} from "@nvisy/sdk/datatypes";
 import {
 	Check,
 	ChevronDown,
+	EyeOff,
 	Globe,
 	Languages,
 	Loader2,
@@ -16,7 +20,17 @@ import {
 	DropdownMenuTrigger,
 } from "#console/components/ui/dropdown-menu";
 import ScopeChip from "./ScopeChip.vue";
-import { EmptyState } from "#console/components/shared";
+import { EmptyState, HiddenContentPicker } from "#console/components/shared";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "#console/components/ui/popover";
+import {
+	keptKindCount,
+	reviewsRemovals,
+	sharedChoice,
+} from "#console/utils/hidden-content";
 import type { StudioDetectionPhase } from "#console/composables/studio/useStudioDetection";
 import LabelChecklist from "./LabelChecklist.vue";
 import { Button } from "#console/components/ui/button";
@@ -32,17 +46,21 @@ import {
  * The "New detection" form: one source drives a run, chosen from two peers —
  * built-in **labels** (minting a derived policy, the no-setup path) or existing
  * **policies**. The optional per-run **scope** (jurisdictions + languages)
- * applies to whichever source is chosen and sits on top as two chips. The
+ * and what becomes of the document's **hidden content** apply to whichever
+ * source is chosen and sit on top as chips. The
  * list's header switches the source and counts what's picked; the footer sums
  * up the run beside its button. Running empties into the Audit tab with the
  * fresh result.
  */
 const { t, locale } = useI18n();
+const { currentWorkspaceIsLocal } = useWorkspaces();
 
 const props = defineProps<{
 	policies: WorkspacePolicySummary[] | undefined;
 	phase: StudioDetectionPhase;
 	canRun: boolean;
+	/** Whether the run's hidden-content policy departs from the workspace's. */
+	hiddenContentChanged: boolean;
 }>();
 
 const source = defineModel<"labels" | "policies">("source", {
@@ -52,12 +70,31 @@ const labels = defineModel<string[]>("labels", { default: () => [] });
 const policyIds = defineModel<string[]>("policyIds", { default: () => [] });
 const countries = defineModel<string[]>("countries", { default: () => [] });
 const languages = defineModel<string[]>("languages", { default: () => [] });
+const hiddenContent = defineModel<HiddenContentPolicy>("hiddenContent", {
+	required: true,
+});
+
+// The hidden-content choice in a few words: what becomes of every kind when
+// they share it, else how many are kept and what becomes of the rest.
+const hiddenText = computed(() => {
+	const policy = hiddenContent.value;
+	const removal = reviewsRemovals(policy) ? "review" : "remove";
+	switch (sharedChoice(policy)) {
+		case "keep":
+			return t("hiddenContent.summary.keep");
+		case "remove":
+			return t(`hiddenContent.summary.${removal}`);
+		default:
+			return t(`hiddenContent.summary.kept.${removal}`, {
+				n: keptKindCount(policy),
+			});
+	}
+});
 
 defineEmits<{ run: [] }>();
 
 // A labels run is expanded into a policy by the server, so a local workspace
 // (on-device engine) only runs existing policies and shows no source toggle.
-const { currentWorkspaceIsLocal } = useWorkspaces();
 const sources = computed(() =>
 	currentWorkspaceIsLocal.value
 		? (["policies"] as const)
@@ -162,6 +199,22 @@ const summary = computed(() => {
         :normalize="toLanguageTag"
         :placeholder="t('studio.detections.scope.languagesPlaceholder')"
       />
+      <Popover>
+        <PopoverTrigger as-child>
+          <button
+            type="button"
+            class="flex h-[1.625rem] max-w-full items-center gap-1.5 rounded-md border border-border px-2 text-xs hover:bg-muted/60 data-[state=open]:border-ring"
+            :class="hiddenContentChanged ? 'text-foreground' : 'text-muted-foreground'"
+            :aria-label="t('hiddenContent.title')"
+          >
+            <EyeOff :size="13" class="shrink-0 text-muted-foreground" />
+            <span class="truncate">{{ hiddenText }}</span>
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" class="max-h-[70vh] w-[22rem] overflow-y-auto p-0">
+          <HiddenContentPicker v-model="hiddenContent" />
+        </PopoverContent>
+      </Popover>
     </div>
 
     <!-- The list's header: which source it lists (a menu when there's a

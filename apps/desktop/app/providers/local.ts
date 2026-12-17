@@ -1,8 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
-	Audit,
 	DocumentContext,
+	HiddenContentPolicy,
+	PartEntity,
 	Policy,
+	ReportSummary,
 	WorkspaceDetectionSummary,
 } from "@nvisy/sdk/datatypes";
 import type {
@@ -15,36 +17,46 @@ import type { Repository } from "#console/repositories/types";
 import { locateDocument, workspaceHandle } from "~/repositories/folder";
 import { policyDefinitions } from "~/repositories/policies";
 import { reconcileFolder } from "~/repositories/documents";
+import { createWorkspacesRepository } from "~/repositories/workspaces";
 import { currentRedactions } from "~/repositories/redaction-records";
-import { getRun, listRuns, type LocalRun, saveRun } from "~/repositories/runs";
+import {
+	getRun,
+	listRuns,
+	type LocalRun,
+	type PendingReport,
+	saveRun,
+} from "~/repositories/runs";
 import { LOCAL_AUTHOR } from "~/repositories/store";
 
 /*
  * The local, engine-backed detection provider for a local workspace. `produce`
  * resolves the source's policies and runs the on-device engine over the
  * document in the workspace folder: synchronous, in-process, returning the
- * audit directly (no job, no status stream). Each run is stored, so `list` and
- * `listForFile` list them and `loadAnalysis` loads one's audit.
+ * report directly (no job, no status stream). Each run is stored, so `list` and
+ * `listForFile` list them, `loadReport` loads one's entities, `loadEntity` one
+ * entity's trail, and `downloadReport` its full report.
  *
  * This is desktop-only (it imports Tauri). It is injected into the detection seam
  * by the desktop plugin; the shared layer never imports it.
  */
 
-/** What the engine needs to run a detection: the governance policies and the
- *  effective per-run scope. */
+/** What the engine needs to run a detection: the governance policies, the
+ *  effective per-run scope, and what becomes of hidden content. */
 interface ResolvedSource {
 	/** The policy ids the run executes against (persisted so it can be redacted
 	 *  again offline). */
 	policyIds: string[];
 	policies: Policy[];
 	scope?: DocumentContext;
+	hiddenContent?: HiddenContentPolicy;
 }
 
 /**
  * Resolve a detection source to what the engine runs. A policy run takes the
  * given ids; a labels run is server-only and rejected here. Returns the
  * governance `Policy` definitions (not the workspace wrappers), which is what
- * the engine takes, plus the effective scope.
+ * the engine takes, plus the effective scope, and the hidden-content policy:
+ * the run's own, else the workspace's, as a server run falls back.
  */
 async function resolveSource(
 	repository: Repository,
@@ -60,19 +72,33 @@ async function resolveSource(
 		);
 	}
 	const { policyIds } = source;
+	const [policies, hiddenContent] = await Promise.all([
+		policyDefinitions(repository, ws, policyIds),
+		source.hiddenContent ??
+			createWorkspacesRepository()
+				.getWorkspace(ws)
+				.then((workspace) => workspace.settings.hiddenContent),
+	]);
 	return {
 		policyIds,
-		policies: await policyDefinitions(repository, ws, policyIds),
+		policies,
 		scope: source.scope,
+		...(hiddenContent ? { hiddenContent } : {}),
 	};
 }
 
-/** Total entities an audit found, across every modality part. */
-function countEntities(audit: Audit): number {
-	return (audit.report.parts ?? []).reduce(
-		(total, part) => total + (part.entities?.length ?? 0),
-		0,
-	);
+/** What the engine's `detect` command returns: the pending report redaction
+ *  replays, and the entities it kept. */
+interface Detected {
+	pending: PendingReport;
+	summary: ReportSummary;
+}
+
+/** A stored run, or the one error for a detection id with none. */
+async function requireRun(detectionId: string): Promise<LocalRun> {
+	const run = await getRun(detectionId);
+	if (!run) throw new Error("No local run for that detection.");
+	return run;
 }
 
 /** The workspace facts every detection row carries. */
@@ -110,7 +136,7 @@ async function rowContext(ws: string): Promise<RowContext> {
  *
  * A run is synchronous and always complete, so the fields a local run has no
  * honest source for are synthesized: `status` is always `complete` (the engine
- * returns the audit or throws, so there is no pending or failed row to list),
+ * returns the report or throws, so there is no pending or failed row to list),
  * and the only account is the local user. A run keeps no intermediate. Its
  * redaction count is its redactions whose output is still on disk as written,
  * as the redactions list counts them. The rest map directly (`fileId` →
@@ -146,19 +172,23 @@ export function createLocalDetectionProvider(
 	return {
 		async produce(input: DetectionInput): Promise<DetectionResult> {
 			const ws = workspaceId();
-			const { policyIds, policies, scope } = await resolveSource(
-				repository,
-				workspaceId,
-				input.source,
-			);
+			const [{ policyIds, policies, scope, hiddenContent }, document] =
+				await Promise.all([
+					resolveSource(repository, workspaceId, input.source),
+					locateDocument(ws, input.fileId),
+				]);
 			// The document already lives in the workspace folder, so the engine
 			// reads it from disk by (workspaceId, path) — no bytes cross IPC, and the
-			// id authorizes the folder. Runs synchronously, returns the audit directly.
-			// `scope` is the effective per-run scope — the same scope a server run
-			// receives.
-			const document = await locateDocument(ws, input.fileId);
-			const audit = await invoke<Audit>("detect", {
-				request: { document, policies, ...(scope ? { context: scope } : {}) },
+			// id authorizes the folder. Runs synchronously, returns the report directly.
+			// `scope` is the effective per-run scope and `hiddenContent` what
+			// becomes of hidden content — the same a server run receives.
+			const detected = await invoke<Detected>("detect", {
+				request: {
+					document,
+					policies,
+					...(scope ? { context: scope } : {}),
+					...(hiddenContent ? { hiddenContent } : {}),
+				},
 			});
 
 			// Persist the run so the detections list and restore-latest work offline.
@@ -170,12 +200,12 @@ export function createLocalDetectionProvider(
 				policyIds,
 				fileId: input.fileId,
 				fileName: input.name,
-				entityCount: countEntities(audit),
 				ranAt: new Date().toISOString(),
-				audit,
+				summary: detected.summary,
+				pending: detected.pending,
 			});
 
-			return { detectionId: runId, audit };
+			return { detectionId: runId, report: detected.summary };
 		},
 
 		async listForFile(fileId: string): Promise<WorkspaceDetectionSummary[]> {
@@ -186,10 +216,28 @@ export function createLocalDetectionProvider(
 				.map((run) => runToDetection(run, context));
 		},
 
-		async loadAnalysis(detectionId: string): Promise<Audit> {
-			const run = await getRun(detectionId);
-			if (!run) throw new Error("No local run for that detection.");
-			return run.audit;
+		async loadReport(detectionId: string): Promise<ReportSummary> {
+			return (await requireRun(detectionId)).summary;
+		},
+
+		async loadEntity(
+			detectionId: string,
+			entityId: string,
+		): Promise<PartEntity> {
+			const run = await requireRun(detectionId);
+			for (const part of run.pending.report.parts) {
+				const entity = part.entities.find((e) => e.id === entityId);
+				if (entity)
+					return { modality: part.modality, id: part.id, entity } as PartEntity;
+			}
+			throw new Error("No entity with that id in the local run.");
+		},
+
+		// The engine renders no CSV here, so the report downloads as JSON.
+		async downloadReport(detectionId: string): Promise<Blob> {
+			const run = await requireRun(detectionId);
+			const json = JSON.stringify(run.pending.report, null, 2);
+			return new Blob([json], { type: "application/json" });
 		},
 
 		async list(ws: string): Promise<WorkspaceDetectionSummary[]> {

@@ -8,8 +8,8 @@
 
 use sha2::{Digest, Sha256};
 use studio_elide::{
-    Audit, Document, DocumentContext, EditSet, KeyConfig, LocalEngine, Policy, Redaction,
-    RequestContext,
+    Document, DocumentContext, EditSet, HiddenContentPolicy, KeyConfig, LocalEngine, PendingReport,
+    Policy, Redaction, ReportSummary, RequestContext,
 };
 use tauri::State;
 
@@ -68,33 +68,43 @@ async fn read_document(folders: &WorkspaceFolders, doc: &DocRef) -> Result<Vec<u
     crate::blocking(move || read_bounded(&resolved, Some(MAX_DETECT_BYTES))).await
 }
 
-/// Detect over one document on-device, returning the reviewable audit.
+/// Detect over one document on-device, returning the pending report and its
+/// summary.
 ///
 /// The document is read from disk (`workspaceId` + relative `path`, the
 /// workspace's bound folder); its name's extension selects the codec. `policies` are the
 /// detection intent (the same inline policy shape the server takes). `context` is
 /// the optional asserted scope (languages, jurisdictions, tags); omitted means
-/// the recognizers' own defaults.
+/// the recognizers' own defaults. `hiddenContent` says what becomes of each kind
+/// of hidden content; omitted strips it all.
 ///
-/// The audit serializes to the same shape the hosted server returns, so the
-/// shared UI consumes it unchanged.
+/// The summary is the one the hosted server returns for a detection's entities,
+/// so the shared UI reviews it unchanged; the pending report goes back to
+/// [`redact`] as is.
 #[tauri::command]
 pub async fn detect(
     engine: State<'_, EngineState>,
     folders: State<'_, WorkspaceFolders>,
     request: DetectRequest,
-) -> Result<Audit> {
+) -> Result<Detected> {
     let bytes = read_document(&folders, &request.document).await?;
     let name = file_name(&request.document.path);
-    let context = request.context.map_or_else(RequestContext::new, |context| {
+    let mut context = request.context.map_or_else(RequestContext::new, |context| {
         RequestContext::new().with_context(context)
     });
+    if let Some(policy) = request.hidden_content {
+        context = context.with_hidden_content_policy(policy);
+    }
 
     let analyzed = engine
         .engine
         .analyze(Document::new(name, bytes), request.policies, context)
         .await?;
-    Ok(analyzed.audit)
+    let summary = LocalEngine::summarize(&analyzed.pending)?;
+    Ok(Detected {
+        pending: analyzed.pending,
+        summary,
+    })
 }
 
 /// What [`detect`] runs, and on which document.
@@ -107,6 +117,20 @@ pub struct DetectRequest {
     policies: Vec<Policy>,
     /// What the caller asserts about the document (jurisdictions, languages).
     context: Option<DocumentContext>,
+    /// What becomes of each kind of hidden content.
+    hidden_content: Option<HiddenContentPolicy>,
+}
+
+/// What [`detect`] found in a document.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Detected {
+    /// What detection found, each entity with its trail: what [`redact`] takes
+    /// back, unchanged.
+    pending: PendingReport,
+    /// The pending report's entities without their trails, the ones detection
+    /// dropped left out: what the reviewer sees.
+    summary: ReportSummary,
 }
 
 /// The base file name of a folder-relative path (the part after the last `/`).
@@ -122,12 +146,12 @@ pub struct RedactRequest {
     document: DocRef,
     /// The same policies detection ran.
     policies: Vec<Policy>,
-    /// The serialized audit a prior [`detect`] produced. An [`Audit`] is not
-    /// directly deserializable, so it arrives as JSON and is read back through
-    /// elide's built-in schema.
-    audit: serde_json::Value,
-    /// The reviewer's decisions, folded into the audit before redacting (the
-    /// engine validates and applies them, as the server does).
+    /// The serialized pending report a prior [`detect`] produced. A
+    /// [`PendingReport`] is not directly deserializable, so it arrives as JSON
+    /// and is read back through elide's built-in schema.
+    pending: serde_json::Value,
+    /// The reviewer's decisions, folded into the pending report before
+    /// redacting (the engine validates and applies them, as the server does).
     edits: Option<EditSet>,
     /// The secret for keyed operators (HMAC, AES) when a policy uses one.
     key: Option<KeyConfig>,
@@ -146,9 +170,9 @@ pub struct Redacted {
     sha256: String,
 }
 
-/// Redact one document on-device from a prior detection's audit, writing the
-/// redacted output as a sibling in the workspace folder (replacing an earlier
-/// redaction's) and returning its path and digest.
+/// Redact one document on-device from a prior detection's pending report,
+/// writing the redacted output as a sibling in the workspace folder (replacing
+/// an earlier redaction's) and returning its path and digest.
 #[tauri::command]
 pub async fn redact(
     engine: State<'_, EngineState>,
@@ -157,11 +181,11 @@ pub async fn redact(
 ) -> Result<Redacted> {
     let bytes = read_document(&folders, &request.document).await?;
     let name = file_name(&request.document.path);
-    let audit = LocalEngine::deserialize_audit(request.audit)?;
+    let pending = LocalEngine::deserialize_pending(request.pending)?;
 
     let redaction = Redaction {
         policies: request.policies,
-        audit,
+        pending,
         edits: request.edits,
         key: request.key,
         by: LOCAL_ACTOR.to_owned(),

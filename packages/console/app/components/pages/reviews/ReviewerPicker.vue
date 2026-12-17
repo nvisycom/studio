@@ -17,9 +17,9 @@ import {
 import EntityAvatar from "#console/components/avatar/EntityAvatar.vue";
 
 /**
- * A reviewer picker for assigning a document's review. Selecting a candidate
- * emits their account id (what `assignReview` takes) — a workspace member's
- * `id` is their account id.
+ * A reviewer picker for a document's review: choosing a member assigns them,
+ * choosing one already assigned (ticked) removes them. Either way it emits
+ * their account id, which is a workspace member's `id`.
  */
 const props = defineProps<{
 	/** Account ids already assigned, to mark as selected. */
@@ -29,8 +29,10 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-	/** A reviewer was chosen — their account id. */
+	/** A member was chosen to assign — their account id. */
 	select: [accountId: string];
+	/** An assigned reviewer was chosen to remove — their account id. */
+	deselect: [accountId: string];
 }>();
 
 const { t } = useI18n();
@@ -51,8 +53,8 @@ const candidates = computed(() =>
 );
 
 function choose(accountId: string) {
-	if (assignedSet.value.has(accountId)) return;
-	emit("select", accountId);
+	if (assignedSet.value.has(accountId)) emit("deselect", accountId);
+	else emit("select", accountId);
 	open.value = false;
 }
 </script>

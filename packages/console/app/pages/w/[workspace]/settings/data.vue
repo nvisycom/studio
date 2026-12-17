@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { LoadingState } from "#console/components/shared";
+import { HiddenContentPicker, LoadingState } from "#console/components/shared";
 import type {
+	HiddenContentPolicy,
 	RasterPolicy,
 	ReviewSettings,
 	WorkspaceSettings,
@@ -26,10 +27,13 @@ import {
 } from "#console/components/pages/settings";
 import { RASTER_POLICIES } from "#console/utils/raster";
 import {
-	RETENTION_TARGETS,
+	sameHiddenPolicy,
+	workspaceHiddenPolicy,
+} from "#console/utils/hidden-content";
+import {
 	defaultRetentionForm,
 	formToRetention,
-	retentionEquals,
+	retentionValuesEqual,
 	retentionToForm,
 } from "#console/utils/retention";
 
@@ -51,18 +55,19 @@ const {
 	isUpdating,
 } = useWorkspaces();
 
-type Section = "raster" | "retention" | "review";
+type Section = "raster" | "retention" | "hiddenContent" | "review";
 
 /**
  * Each section's values as the workspace's settings fill them in, with the
  * SDK's defaults for what's unset: raster "auto", retention "ephemeral" per
- * scope, one approval, the author may approve, reviews optional, downloads
- * not held.
+ * scope, hidden content all removed, one approval, the author may approve,
+ * reviews optional, downloads not held.
  */
 function sectionsOf(settings: WorkspaceSettings) {
 	return {
 		raster: settings.raster ?? ("auto" as RasterPolicy),
 		retention: formToRetention(retentionToForm(settings.retention)),
+		hiddenContent: workspaceHiddenPolicy(settings),
 		review: {
 			minApprovals: settings.review?.minApprovals ?? 1,
 			authorCanApprove: settings.review?.authorCanApprove ?? true,
@@ -73,14 +78,6 @@ function sectionsOf(settings: WorkspaceSettings) {
 }
 type Sections = ReturnType<typeof sectionsOf>;
 
-function sameRetention(
-	a: Sections["retention"],
-	b: Sections["retention"],
-): boolean {
-	return RETENTION_TARGETS.every((target) =>
-		retentionEquals(a[target], b[target]),
-	);
-}
 function sameReview(a: Sections["review"], b: Sections["review"]): boolean {
 	return (
 		a.minApprovals === b.minApprovals &&
@@ -92,11 +89,13 @@ function sameReview(a: Sections["review"], b: Sections["review"]): boolean {
 
 const raster = ref<RasterPolicy>("auto");
 const retention = ref(defaultRetentionForm());
+const hiddenContent = ref<HiddenContentPolicy>(sectionsOf({}).hiddenContent);
 const review = ref<Sections["review"]>(sectionsOf({}).review);
 
 const edited = computed<Sections>(() => ({
 	raster: raster.value,
 	retention: formToRetention(retention.value),
+	hiddenContent: hiddenContent.value,
 	review: { ...review.value },
 }));
 const saved = computed(
@@ -107,7 +106,9 @@ const changed = computed<Record<Section, boolean>>(() => {
 	const now = edited.value;
 	return {
 		raster: !!was && now.raster !== was.raster,
-		retention: !!was && !sameRetention(now.retention, was.retention),
+		retention: !!was && !retentionValuesEqual(now.retention, was.retention),
+		hiddenContent:
+			!!was && !sameHiddenPolicy(now.hiddenContent, was.hiddenContent),
 		review: !!was && !sameReview(now.review, was.review),
 	};
 });
@@ -123,8 +124,10 @@ watch(
 			previous?.id === workspace.id ? sectionsOf(previous.settings) : null;
 		const now = edited.value;
 		if (!prev || prev.raster === now.raster) raster.value = next.raster;
-		if (!prev || sameRetention(prev.retention, now.retention))
+		if (!prev || retentionValuesEqual(prev.retention, now.retention))
 			retention.value = retentionToForm(workspace.settings.retention);
+		if (!prev || sameHiddenPolicy(prev.hiddenContent, now.hiddenContent))
+			hiddenContent.value = next.hiddenContent;
 		if (!prev || sameReview(prev.review, now.review))
 			review.value = { ...next.review };
 	},
@@ -219,6 +222,27 @@ async function save(section: Section) {
           <div class="px-4 py-3.5 text-[13px]">
             <RetentionFields v-model:retention="retention" />
           </div>
+        </SettingsSection>
+
+        <!-- Hidden content: what becomes of each kind of it in a detection
+             that doesn't choose for itself. -->
+        <SettingsSection
+          :title="t('settings.workspace.hiddenContent.title')"
+          :description="t('settings.workspace.hiddenContent.description')"
+          :hint="t('settings.workspace.hiddenContent.footer')"
+        >
+          <template #action>
+            <Button
+              size="sm"
+              variant="outline"
+              :disabled="isUpdating || !changed.hiddenContent"
+              @click="save('hiddenContent')"
+            >
+              <Loader2 v-if="saving === 'hiddenContent'" :size="14" class="animate-spin" />
+              {{ t("common.save") }}
+            </Button>
+          </template>
+          <HiddenContentPicker v-model="hiddenContent" class="px-1.5 py-1" />
         </SettingsSection>
 
         <!-- Reviews: the approval policy for document reviews. They run on the

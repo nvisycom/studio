@@ -32,9 +32,11 @@ import { personLabel } from "#console/utils/naming";
  * resolution/contest, calibration, refinement, annotation, the reviewer's manual
  * overrides, the selection for redaction, and the redaction itself. Opened from
  * the audit review when a reviewer wants the detail behind a finding. Open when
- * `entity` is non-null.
+ * `entity` is non-null; the trail is fetched when it opens.
  */
 const props = defineProps<{
+	/** The detection the entity belongs to. */
+	detectionId: string | null;
 	/** The entity whose trail to show, or null when the modal is closed. */
 	entity: StudioEntityView | null;
 }>();
@@ -50,11 +52,22 @@ function onOpenChange(next: boolean) {
 	if (!next) emit("close");
 }
 
+// The trail lives on the detection, so a reviewer's added entity has none to
+// fetch.
+const {
+	entity: stored,
+	isLoading: trailLoading,
+	error: trailError,
+} = useDetectionEntity(
+	() => props.detectionId,
+	() => (props.entity && !props.entity.added ? props.entity.id : null),
+);
+
 // Events oldest-first (birth → redaction), so the trail reads top-to-bottom in
-// the order things happened. The SDK already orders them, but sort by timestamp
+// the order things happened. The trail is already ordered, but sort by timestamp
 // defensively.
 const events = computed(() => {
-	const list = props.entity?.audit ?? [];
+	const list = stored.value?.entity.audit ?? [];
 	return [...list].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 });
 
@@ -300,7 +313,13 @@ const headerConfidence = computed(() =>
       </ol>
 
       <p v-else class="py-4 text-center text-[13px] text-muted-foreground">
-        {{ t("studio.audit.trail.empty") }}
+        {{
+          trailLoading
+            ? t("studio.audit.trail.loading")
+            : trailError
+              ? t("studio.audit.trail.loadFailed")
+              : t("studio.audit.trail.empty")
+        }}
       </p>
     </DialogScrollContent>
   </Dialog>

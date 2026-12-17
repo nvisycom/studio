@@ -39,7 +39,8 @@
 			"tryAgain": "Bitte versuchen Sie es erneut.",
 			"generic": "Etwas ist schiefgelaufen",
 			"loadFailed": "Konnte nicht geladen werden",
-			"timedOut": "Der Server hat nicht rechtzeitig geantwortet."
+			"timedOut": "Der Server hat nicht rechtzeitig geantwortet.",
+			"unreachable": "Der Server ist nicht erreichbar. Er ist möglicherweise offline oder startet noch."
 		},
 		"time": {
 			"justNow": "Gerade eben",
@@ -89,7 +90,36 @@
 		"remove": "Entfernen",
 		"copyFailed": "Kopieren in die Zwischenablage nicht möglich.",
 		"uploadAvatar": "Avatar hochladen",
-		"loading": "Wird geladen…"
+		"loading": "Wird geladen…",
+		"contentKind": {
+			"body": "Dokumentinhalt",
+			"form_field": "Formularfelder",
+			"navigation": "Navigation",
+			"alt_text": "Alternativtext",
+			"properties": "Metadaten",
+			"custom_data": "Benutzerdefinierte Daten",
+			"transport": "Nachrichtenkopfzeilen",
+			"comment": "Kommentare",
+			"revision": "Änderungsverfolgung",
+			"annotation": "Anmerkungen",
+			"prior_version": "Frühere Versionen",
+			"undisplayed": "Verborgener Text",
+			"thumbnail": "Miniaturansichten",
+			"link": "Links",
+			"data_connection": "Datenverbindungen",
+			"script": "Skripte",
+			"macro": "Makros",
+			"action": "Automatische Aktionen",
+			"control": "Eingebettete Steuerelemente",
+			"add_in": "Add-ins",
+			"identifier": "Kennungen",
+			"file_path": "Dateipfade",
+			"printer": "Druckereinstellungen",
+			"application_data": "Anwendungsdaten",
+			"signature": "Signaturen",
+			"credential": "Zugangsdaten",
+			"unreadable": "Nicht lesbare Inhalte"
+		}
 	},
 	"settings": {
 		"workspace": {
@@ -134,7 +164,7 @@
 					"label": "Aufbewahrung",
 					"description": "Wie lange die jeweiligen Daten aufbewahrt werden.",
 					"targets": {
-						"auditLogs": "Audit-Trails",
+						"reports": "Berichte",
 						"intermediates": "Anreicherungsdaten",
 						"originalDocuments": "Originaldokumente",
 						"redactedDocuments": "Geschwärzte Dokumente"
@@ -205,7 +235,12 @@
 				"footer": "Gilt für neue Genehmigungen im gesamten Workspace."
 			},
 			"dataDescription": "Wie dieser Workspace Dokumente verarbeitet und wie lange er sie aufbewahrt.",
-			"generalDescription": "Name, Kennung und Zweck des Workspace."
+			"generalDescription": "Name, Kennung und Zweck des Workspace.",
+			"hiddenContent": {
+				"title": "Verborgene Inhalte",
+				"description": "Was mit Metadaten, Kommentaren, Änderungsverfolgung und anderen Inhalten geschieht, die Lesende nicht sehen.",
+				"footer": "Gilt für jede Erkennung in diesem Arbeitsbereich, die nicht selbst wählt."
+			}
 		},
 		"notifications": {
 			"noSettings": "Benachrichtigungseinstellungen konnten nicht geladen werden",
@@ -1239,7 +1274,42 @@
 			"revealInDocument": "Im Dokument anzeigen",
 			"occurrences": "{n} Vorkommen",
 			"runFailed": "Erkennung fehlgeschlagen. Bitte erneut versuchen.",
+			"loadFailed": "Die Befunde dieser Erkennung konnten nicht geladen werden. Bitte erneut versuchen.",
 			"bytes": "Bytes {start}–{end}",
+			"page": "Seite {page}",
+			"pageOccurrences": "Seite {page}, {n}-mal",
+			"noPage": "Ohne Seite",
+			"occurrence": "Vorkommen {n}",
+			"previousOccurrence": "Vorheriges Vorkommen",
+			"nextOccurrence": "Nächstes Vorkommen",
+			"filter": {
+				"search": "Befunde durchsuchen",
+				"groupBy": "Gruppieren nach",
+				"byLabel": "Label",
+				"byPage": "Seite",
+				"clearSearch": "Suche leeren",
+				"pages": "Seiten",
+				"allPages": "Alle Seiten",
+				"onScreen": "Sichtbare",
+				"location": "Ort",
+				"placement": {
+					"page": "Auf der Seite sichtbar",
+					"hidden": "Verborgene Inhalte",
+					"embedded": "Eingebettete Inhalte"
+				},
+				"title": "Befunde filtern",
+				"confidence": "Konfidenz",
+				"level": {
+					"1": "Niedrig",
+					"2": "Mittel",
+					"3": "Hoch"
+				},
+				"labels": "Labels",
+				"clear": "Filter zurücksetzen",
+				"emptyTitle": "Keine passenden Befunde",
+				"emptyHint": "Nichts in dieser Erkennung passt zur Suche und zu den Filtern.",
+				"clearAll": "Suche und Filter zurücksetzen"
+			},
 			"timeSpan": "{start}–{end}",
 			"idleTitle": "Noch keine Erkennungen",
 			"idleHint": "Führen Sie eine Erkennung aus, um sensible Daten zu finden.",
@@ -1259,6 +1329,8 @@
 			"trail": {
 				"kept": "Behalten",
 				"empty": "Kein Audit-Trail für diesen Befund.",
+				"loading": "Audit-Trail wird geladen.",
+				"loadFailed": "Der Audit-Trail für diesen Befund konnte nicht geladen werden.",
 				"competing": "vs. {label} ({confidence})",
 				"competingLabel": "vs. {label}",
 				"kind": {
@@ -1305,9 +1377,8 @@
 			"colN": "Sp. {n}",
 			"detail": {
 				"confidence": "Konfidenz",
-				"location": "Position",
+				"confidenceValue": "Konfidenz {value}",
 				"source": "Erkannt von",
-				"byUser": "Sie",
 				"language": "Sprache",
 				"pattern": "Muster",
 				"model": "Modell"
@@ -1315,6 +1386,13 @@
 			"colNamed": "Sp. {n} ({name})",
 			"uncategorized": "Ohne Kategorie",
 			"metadata": "Metadaten",
+			"hiddenHint": "Text in der Datei, den die Seite nie anzeigt. Er lässt sich trotzdem kopieren und durchsuchen und wird deshalb ebenfalls geschwärzt.",
+			"part": {
+				"text": "Eingebetteter Text",
+				"tabular": "Eingebettete Tabelle",
+				"image": "Eingebettetes Bild",
+				"audio": "Eingebettetes Audio"
+			},
 			"categories": {
 				"identity": "Identität",
 				"contact": "Kontakt",
@@ -1373,13 +1451,13 @@
 			"showInspector": "Inspektor einblenden",
 			"hideInspector": "Inspektor ausblenden",
 			"ocr": "OCR",
-			"imageRegion": "Bereich",
 			"addNeedsDetection": "Führen Sie zuerst eine Erkennung aus, um Befunde hinzuzufügen.",
 			"transcript": "Transkript",
 			"transcriptUnavailableTitle": "Kein Transkript verfügbar",
 			"transcriptUnavailableDescription": "Für diese Datei gibt es kein Transkript. Es wurde nie erstellt oder wurde entfernt.",
 			"transcriptEmptyTitle": "Keine Sprache erkannt",
-			"transcriptEmptyDescription": "Die Erkennung hat in dieser Audiodatei keine Sprache gefunden."
+			"transcriptEmptyDescription": "Die Erkennung hat in dieser Audiodatei keine Sprache gefunden.",
+			"addUnplaced": "Die Auswahl wurde im Text des Dokuments nicht gefunden. Wählen Sie Text innerhalb eines Absatzes aus."
 		},
 		"tabs": {
 			"closeOthers": "Andere schließen",
@@ -2332,9 +2410,9 @@
 		"triggeredBy": "Ausgelöst von",
 		"openInStudio": "In Studio öffnen",
 		"menu": "Erkennungsaktionen",
-		"downloadAuditJson": "Audit-Trail herunterladen (JSON)",
-		"downloadAuditCsv": "Audit-Trail herunterladen (CSV)",
-		"auditDownloadFailed": "Der Audit-Trail konnte nicht heruntergeladen werden",
+		"downloadReportJson": "Bericht herunterladen (JSON)",
+		"downloadReportCsv": "Bericht herunterladen (CSV)",
+		"reportDownloadFailed": "Der Bericht konnte nicht heruntergeladen werden",
 		"seeDetails": "Details anzeigen",
 		"detail": {
 			"status": "Status",
@@ -2390,18 +2468,7 @@
 			"title": "Sichtbar gelassen"
 		},
 		"stripped": {
-			"title": "Entfernte verborgene Inhalte",
-			"kind": {
-				"metadata": "Metadaten",
-				"collaboration": "Kommentare und Änderungsverfolgung",
-				"preview": "Eingebettete Vorschauen",
-				"external_reference": "Externe Verweise",
-				"active_content": "Makros und Skripte",
-				"fingerprint": "Identifizierende Merkmale",
-				"remnant": "Überreste",
-				"unextracted": "Nicht lesbare Inhalte",
-				"embedded_object": "Eingebettete Objekte"
-			}
+			"title": "Entfernte verborgene Inhalte"
 		},
 		"verify": {
 			"title": "Zertifikat prüfen",
@@ -2497,6 +2564,36 @@
 			"goBack": "Zurück",
 			"retry": "Erneut versuchen",
 			"home": "Zur Startseite"
+		}
+	},
+	"hiddenContent": {
+		"title": "Verborgene Inhalte",
+		"all": "Alle Arten",
+		"group": {
+			"information": "Dokumentinformationen",
+			"collaboration": "Zusammenarbeit",
+			"unseen": "Nicht auf der Seite",
+			"references": "Links"
+		},
+		"alwaysRemoved": "Immer entfernt: {kinds}.",
+		"summary": {
+			"remove": "Verborgene Inhalte entfernen",
+			"review": "Verborgene Inhalte prüfen",
+			"keep": "Verborgene Inhalte behalten",
+			"kept": {
+				"remove": "Verborgene Inhalte: {n} behalten, der Rest entfernt",
+				"review": "Verborgene Inhalte: {n} behalten, der Rest geprüft"
+			}
+		},
+		"review": "Vor dem Entfernen prüfen",
+		"reviewHint": "Zu entfernende Elemente erscheinen zuerst im Prüfprotokoll, sodass Prüfende jedes davon behalten können.",
+		"choice": {
+			"remove": "Entfernen",
+			"keep": "Behalten"
+		},
+		"choiceHint": {
+			"remove": "Wird aus der geschwärzten Datei entfernt",
+			"keep": "Bleibt in der Datei und wird wie ihr Text nach sensiblen Daten durchsucht"
 		}
 	}
 }

@@ -222,6 +222,7 @@ const reopen = (id: string) => runTransition(() => reopenReviewAsync(id));
                 <ReviewerPicker
                   :assigned="review.assignees.map((a) => a.id)"
                   @select="addReviewer(review.id, $event)"
+                  @deselect="removeReviewer(review.id, $event)"
                 />
               </div>
             </li>

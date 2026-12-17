@@ -180,6 +180,28 @@
 	background-color: color-mix(in oklab, var(--flag) 10%, transparent);
 }
 
+/* Text under two or more findings (one nested in or overlapping another)
+   carries more ink, as overlapping highlighter strokes would: a heavier line,
+   and a heavier one still on hover. */
+.chip[data-stacked] {
+	box-shadow: inset 0 -3px 0 -1px var(--flag);
+}
+.chip[data-stacked]:hover {
+	box-shadow: inset 0 -4px 0 -1px var(--flag);
+}
+
+/* A run that meets the highlighted run before or after it on the line (where
+   one finding's run gives way to another's) is squared off on that side, so
+   the stretch reads as one mark rather than a row of pills. */
+.chip[data-join-start] {
+	border-top-left-radius: 0;
+	border-bottom-left-radius: 0;
+}
+.chip[data-join-end] {
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
 /* Doubled class so active outranks `.chip:hover` (equal-specificity otherwise,
    and hover wins by source order) — a focused chip that's also hovered keeps its
    active styling. */
@@ -196,14 +218,16 @@
    tint (the palette is otherwise monochrome) matches the browser convention and
    stays legible on both themes. Overrides the underline chip treatment above. */
 .chip[data-category="pending"],
-.overlay-chip[data-category="pending"] {
+.overlay-chip[data-category="pending"],
+.overlay-chip.overlay-cat-pending {
 	--select: oklch(0.62 0.16 255);
 	box-shadow: none;
 	background-color: color-mix(in oklab, var(--select) 28%, transparent);
 	border-radius: 0.15em;
 }
 .dark .chip[data-category="pending"],
-.dark .overlay-chip[data-category="pending"] {
+.dark .overlay-chip[data-category="pending"],
+.dark .overlay-chip.overlay-cat-pending {
 	--select: oklch(0.7 0.15 255);
 	background-color: color-mix(in oklab, var(--select) 34%, transparent);
 }
@@ -236,6 +260,14 @@
 [data-highlight="bold"] .overlay-chip:hover {
 	background-color: color-mix(in oklab, var(--flag) 30%, transparent);
 }
+/* Stacked findings: a deeper fill, as overlapping highlighter strokes. */
+[data-highlight="bold"] .chip[data-stacked] {
+	background-color: color-mix(in oklab, var(--flag) 34%, transparent);
+	box-shadow: inset 0 -3px 0 -1px var(--flag);
+}
+[data-highlight="bold"] .chip[data-stacked]:hover {
+	background-color: color-mix(in oklab, var(--flag) 42%, transparent);
+}
 [data-highlight="bold"] .chip.chip--active,
 [data-highlight="bold"] .overlay-chip.overlay-chip--active {
 	/* The active entity stays a step bolder than the rest. */
@@ -244,7 +276,8 @@
 }
 /* The pending-add span keeps its own selection-blue fill; don't double-tint it. */
 [data-highlight="bold"] .chip[data-category="pending"],
-[data-highlight="bold"] .overlay-chip[data-category="pending"] {
+[data-highlight="bold"] .overlay-chip[data-category="pending"],
+[data-highlight="bold"] .overlay-chip.overlay-cat-pending {
 	box-shadow: none;
 }
 /* Suppressed entities keep receding even in high-vis — a lighter gray fill. */

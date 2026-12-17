@@ -1,11 +1,13 @@
 //! The on-device redaction engine.
 
 use elide_runtime::elide::schema::Schema;
-use elide_runtime::provider::{Deployment, Provider};
+use elide_runtime::provider::Provider;
+use elide_runtime::provider::deployment::Deployment;
 use elide_runtime::{AnonymizeRequest, Engine};
 
 use crate::{
-    Analyzed, Audit, Document, EditSet, Error, ErrorKind, KeyConfig, Policy, RequestContext, Result,
+    AnalyzedDocument, Document, EditSet, Error, ErrorKind, KeyConfig, PendingReport, Policy,
+    ReportSummary, RequestContext, Result,
 };
 
 /// What one [`LocalEngine::anonymize`] applies to a document.
@@ -13,14 +15,14 @@ pub struct Redaction {
     /// The policies to redact under, in precedence order: the same set the
     /// detection ran with, unless a change is intended.
     pub policies: Vec<Policy>,
-    /// The audit a prior [`analyze`](LocalEngine::analyze) produced.
-    pub audit: Audit,
+    /// The pending report a prior [`analyze`](LocalEngine::analyze) produced.
+    pub pending: PendingReport,
     /// The reviewer's decisions (keep / suppress / add / retag), if any.
     pub edits: Option<EditSet>,
     /// The secret for keyed operators (HMAC, AES), when a policy uses one.
     pub key: Option<KeyConfig>,
-    /// Who made the decisions and ran the redaction, as the audit trail and
-    /// certificate record it. Must not be blank.
+    /// Who made the decisions and ran the redaction, as each entity's trail and
+    /// the certificate record it. Must not be blank.
     pub by: String,
 }
 
@@ -47,26 +49,39 @@ impl LocalEngine {
         }
     }
 
-    /// Reads an [`Audit`] back from its serialized form.
+    /// Reads a [`PendingReport`] back from its serialized form.
     ///
-    /// An audit is `Serialize` but not `Deserialize`: its report tags entity
-    /// groups by modality name, so it is read back through elide's schema
-    /// registry of every built-in modality. The frontend sends a detection's
-    /// audit back as JSON for redaction; this turns it back into an [`Audit`]
-    /// the engine can apply. Its digest isn't checked: the audit never leaves
-    /// this machine, and redaction still refuses a document other than the one
-    /// analyzed.
+    /// A pending report is `Serialize` but not `Deserialize`: its report tags
+    /// entity groups by modality name, so it is read back through elide's
+    /// schema registry of every built-in modality. The frontend sends a
+    /// detection's pending report back as JSON for redaction; this turns it
+    /// back into a [`PendingReport`] the engine can apply. Its digest isn't
+    /// checked: the pending report never leaves this machine, and redaction
+    /// still refuses a document other than the one analyzed.
     ///
     /// # Errors
     ///
     /// - A [`MalformedInput`](ErrorKind::MalformedInput) error if the value is
-    ///   not a well-formed serialized audit, or an entity's trail does not
-    ///   verify.
-    pub fn deserialize_audit(audit: serde_json::Value) -> Result<Audit> {
-        Schema::builtin().read_unchecked(audit)
+    ///   not a well-formed serialized pending report, or an entity's trail does
+    ///   not verify.
+    pub fn deserialize_pending(pending: serde_json::Value) -> Result<PendingReport> {
+        Schema::builtin().read_unchecked(pending)
     }
 
-    /// Detects over one document, returning the reviewable [`Analyzed`] result.
+    /// Summarizes a pending report's entities for review: each without its
+    /// trail, the ones detection dropped left out, the same summary the server
+    /// returns for a detection.
+    ///
+    /// # Errors
+    ///
+    /// - A [`Processing`](ErrorKind::Processing) error if the report holds a
+    ///   part of a modality the runtime does not handle. This engine wrote the
+    ///   report, so that is a fault on this side rather than in the request.
+    pub fn summarize(pending: &PendingReport) -> Result<ReportSummary> {
+        ReportSummary::of(&pending.report).map_err(|err| Error::new(ErrorKind::Processing, err))
+    }
+
+    /// Detects over one document, returning the reviewable [`AnalyzedDocument`].
     ///
     /// Runs on a blocking thread; see the crate docs for why.
     ///
@@ -81,7 +96,7 @@ impl LocalEngine {
         document: Document,
         policies: Vec<Policy>,
         request: RequestContext,
-    ) -> Result<Analyzed> {
+    ) -> Result<AnalyzedDocument> {
         self.on_blocking(move |engine| async move {
             engine.analyze(document, &policies, &request).await
         })
@@ -91,7 +106,7 @@ impl LocalEngine {
     /// Redacts one document as `redaction` describes, returning the redacted
     /// bytes as a new [`Document`].
     ///
-    /// The reviewer's edits are folded into the audit's report first, as the
+    /// The reviewer's edits are folded into the pending report first, as the
     /// server does, so a reviewer is never told a decision took effect when the
     /// document says otherwise.
     ///
@@ -100,11 +115,11 @@ impl LocalEngine {
     /// # Errors
     ///
     /// - A [`MalformedInput`](ErrorKind::MalformedInput) error if an edit does
-    ///   not apply to the audit's report (it names an entity the report does
+    ///   not apply to the pending report (it names an entity the report does
     ///   not carry, contradicts itself, or targets the wrong modality).
     /// - A [`Processing`](ErrorKind::Processing) error if the blocking task
     ///   panics or is cancelled.
-    /// - Any error [`Engine::anonymize`] itself produces (an audit that
+    /// - Any error [`Engine::anonymize`] itself produces (a pending report that
     ///   describes no analyzed document, a document other than the one
     ///   analyzed, a keyed operator with no key, a blank `by`).
     pub async fn anonymize(
@@ -116,7 +131,7 @@ impl LocalEngine {
         // land in full lands not at all.
         if let Some(edits) = redaction.edits.take() {
             edits
-                .apply(&mut redaction.audit.report, &redaction.by)
+                .apply(&mut redaction.pending.report, &redaction.by)
                 .map_err(|err| Error::new(ErrorKind::MalformedInput, err))?;
         }
 
@@ -127,7 +142,7 @@ impl LocalEngine {
                 by: &redaction.by,
             };
             let anonymized = engine
-                .anonymize(document, redaction.audit, &request)
+                .anonymize(document, redaction.pending, &request)
                 .await?;
             Ok(anonymized.document)
         })

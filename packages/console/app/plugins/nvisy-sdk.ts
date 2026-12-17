@@ -1,5 +1,6 @@
 import type { ShallowRef } from "vue";
 import { type NvisyOptions, Nvisy } from "@nvisy/sdk";
+import { GATEWAY_STATUSES } from "#console/utils/errors";
 
 declare module "#app" {
 	interface NuxtApp {
@@ -58,13 +59,11 @@ function withCsrf(base: typeof globalThis.fetch): typeof globalThis.fetch {
 }
 
 // A request the server doesn't answer rejects instead of hanging forever, so an
-// unreachable or asleep server surfaces the error path (below) rather than
-// leaving the shell on an endless spinner. The clock stops once the response's
-// headers arrive: an event stream (a running detection, notifications) or a
-// large download then takes as long as it needs. The timeout is merged with any
-// signal the caller set (navigation aborts, dropped stale queries), so both
-// still cancel; it rejects with a TimeoutError, treated as a transport failure
-// downstream.
+// unreachable or asleep server surfaces as an error rather than an endless
+// spinner. The clock stops once the response's headers arrive: an event stream
+// (a running detection, notifications) or a large download then takes as long
+// as it needs. The timeout is merged with any signal the caller set (navigation
+// aborts, dropped stale queries), so both still cancel.
 const REQUEST_TIMEOUT_MS = 20_000;
 function withTimeout(
 	base: typeof globalThis.fetch,
@@ -88,6 +87,39 @@ function withTimeout(
 		} finally {
 			clearTimeout(timer);
 		}
+	};
+}
+
+/**
+ * Give "the server isn't there" one message, whichever way it shows up: the
+ * fetch rejecting because nothing answered, or a gateway in front of the API
+ * (the dev proxy, a load balancer) answering 502/503/504 for it, with its own
+ * body rather than the API's JSON. A cancelled or timed-out request (its signal
+ * aborted) keeps its own error. Queries retry either case (see
+ * `colada.options`), since the server may just be starting.
+ */
+function withUnreachable(
+	base: typeof globalThis.fetch,
+	message: () => string,
+): typeof globalThis.fetch {
+	return async (input, init) => {
+		let response: Response;
+		try {
+			response = await base(input, init);
+		} catch (error) {
+			const signal =
+				init?.signal ?? (input instanceof Request ? input.signal : null);
+			if (signal?.aborted) throw error;
+			throw new Error(message(), { cause: error });
+		}
+		const fromGateway =
+			GATEWAY_STATUSES.has(response.status) &&
+			!response.headers.get("content-type")?.includes("json");
+		if (!fromGateway) return response;
+		return Response.json(
+			{ name: "Unreachable", message: message() },
+			{ status: response.status, statusText: response.statusText },
+		);
 	};
 }
 
@@ -125,48 +157,20 @@ export default defineNuxtPlugin((nuxtApp) => {
 		}
 	}
 
-	// When a request fails at the transport level — the fetch rejects, so there's
-	// no HTTP response — the configured server is unreachable (down, moved, asleep,
-	// network gone). For a signed-in user on a self-hosted server that's a
-	// session-breaking event that today surfaces as a raw "Failed to fetch" buried
-	// in a component; route it to the full-screen, server-aware error page instead.
-	// Desktop only: that error page names the server (the override or the default)
-	// and offers retry + connection settings, and a desktop user with a dead server
-	// would otherwise be stranded on the shell's spinner. The web app has no such
-	// screen and handles request failures inline, so it's left alone. Guarded to
-	// fire only when authenticated, off the error/auth screens, and once until
-	// navigation clears it.
-	let unreachableShown = false;
-	function handleUnreachable() {
-		if (!isDesktop.value) return; // web handles request failures inline
-		if (!isAuthenticated.value) return; // pre-login flows handle their own errors
-		const path = router.currentRoute.value.path;
-		if (path.startsWith("/auth/")) return; // login shows its own connection copy
-		if (unreachableShown) return;
-		unreachableShown = true;
-		showError(
-			createError({
-				statusCode: 0,
-				statusMessage: "server-unreachable",
-				fatal: true,
-			}),
-		);
-	}
-	// Reset the guard on navigation, so a later retry that succeeds and then fails
-	// again can surface the screen once more.
-	router.afterEach(() => {
-		unreachableShown = false;
-	});
-
 	// The auth transport: a desktop build authenticates with a bearer token over
 	// the plain fetch; the web authenticates with the browser cookie session
 	// (`session: true`, which sends `credentials: "include"`) over a fetch wrapped
 	// to echo the CSRF header. Keyed on `isDesktop`, never on token presence, so a
 	// desktop build never falls back to the cookie path. Two modes, never mixed.
 	function authTransport(): NvisyOptions {
-		// Every request gets the timeout wrapper so a hang can't strand the app.
-		const fetch = withTimeout(apiFetch.value ?? globalThis.fetch, () =>
-			nuxtApp.$i18n.t("common.errors.timedOut"),
+		// Every request gets the timeout, and one message for a server that
+		// isn't there. The timeout wraps the outside so its abort reaches the
+		// inner wrapper's signal.
+		const fetch = withTimeout(
+			withUnreachable(apiFetch.value ?? globalThis.fetch, () =>
+				nuxtApp.$i18n.t("common.errors.unreachable"),
+			),
+			() => nuxtApp.$i18n.t("common.errors.timedOut"),
 		);
 		const base = {
 			baseUrl: baseUrl.value,
@@ -180,25 +184,11 @@ export default defineNuxtPlugin((nuxtApp) => {
 
 	function makeClient(): Nvisy {
 		const client = new Nvisy(authTransport());
-		// Intercept auth failures (a response arrived) and transport failures (the
-		// fetch rejected — no response) globally on every request.
+		// Intercept auth failures globally on every request.
 		client.api.use({
 			onResponse({ response }) {
 				handleUnauthorized(response.status);
 				return response;
-			},
-			onError({ error }) {
-				// A cancelled request (navigation aborting an in-flight fetch, a stale
-				// query being dropped) rejects with an AbortError — that's not the
-				// server being unreachable, so don't surface the full-screen error. A
-				// request timeout rejects with a TimeoutError instead, which is exactly
-				// the "server not answering" case, so it is NOT filtered here.
-				const aborted =
-					error instanceof DOMException && error.name === "AbortError";
-				if (!aborted) handleUnreachable();
-				// Don't swallow it — callers still see the original error and their
-				// own reactive handling continues.
-				return error as Error;
 			},
 		});
 		return client;

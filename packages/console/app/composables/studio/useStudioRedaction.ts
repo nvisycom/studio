@@ -1,16 +1,20 @@
 import type {
-	Audit,
 	AudioLocation,
 	EditSet,
 	ImageLocation,
+	TabularLocation,
 	TextLocation,
+	UnitBoundingBox,
 } from "@nvisy/sdk/datatypes";
 import type { Ref } from "vue";
 import { toast } from "vue-sonner";
 import type { RedactionOutput } from "#console/providers/redaction";
 
 export type { RedactionOutput };
-import type { TextEntityView } from "#console/composables/studio/useTextEntities";
+import {
+	type TextEntityView,
+	tabularPlacement,
+} from "#console/composables/studio/useTextEntities";
 import type { ImageEntityView } from "#console/composables/studio/useImageEntities";
 import type { AudioEntityView } from "#console/composables/studio/useAudioEntities";
 import type { StudioEntityView } from "#console/composables/studio/useStudioEntities";
@@ -20,65 +24,118 @@ import type { StudioDetectionPhase } from "#console/composables/studio/useStudio
 export type StudioRedactPhase = "idle" | "redacting" | "done" | "failed";
 
 /**
- * The raw-source part byte span a DOCX add carries (a source-only `Marked`
- * location). DOCX has no flat decoded stream on the client, so a reviewer's
- * selection is located by the exact raw bytes it covers in its container part
- * (usually `word/document.xml`). Absent for flat-text adds, whose
- * {@link AddedTextEntity} `byteStart`/`byteEnd` already index the shown file
- * (→ an inline `Detected` location).
+ * Where a reviewer's added text sits, in the terms its format locates text by:
+ *
+ * - `inline`: a byte span of the document's text as the engine decodes it,
+ *   which for plain text is the file itself.
+ * - `source`: byte spans of the file's raw bytes, for a format whose decoded
+ *   text isn't the file: a structured file's own bytes (JSON, XML; no `part`),
+ *   or a container part's (a DOCX body or header), one per run of the markup
+ *   the text runs through. The engine resolves the text from them.
+ * - `rendered`: the boxes a PDF page draws the text in (page-normalized, 0..1
+ *   from the top left), with no byte span; the engine takes the glyphs inside.
+ * - `cell`: a table cell, and the byte span within it when only part of the
+ *   cell was marked.
  */
-export interface AddedSource {
-	part: string;
-	start: number;
-	end: number;
-}
+export type AddedTextLocation =
+	| { kind: "inline"; start: number; end: number }
+	| { kind: "source"; refs: { part?: string; start: number; end: number }[] }
+	| { kind: "rendered"; page: number; rects: UnitBoundingBox[] }
+	| {
+			kind: "cell";
+			row: number;
+			column: number;
+			columnName?: string;
+			span?: { start: number; end: number };
+	  };
 
 /**
- * A source-only `Marked` location for a DOCX add: the reviewer selected rendered
- * text, so there's no decoded span to offset into — the location is the raw part
- * byte range. The apply path reverse-resolves the entity from it.
- */
-function sourceLocation(source: AddedSource): TextLocation {
-	return {
-		kind: "source",
-		refs: [
-			{ part: source.part, range: { start: source.start, end: source.end } },
-		],
-	};
-}
-
-/**
- * An inline `Detected` location for a flat-text add (plain text / JSON): the
- * reviewer's byte offsets index the shown, decoded document directly, and the
- * span is its own source.
- */
-function inlineLocation(byteStart: number, byteEnd: number): TextLocation {
-	return { kind: "inline", span: { start: byteStart, end: byteEnd } };
-}
-
-/**
- * An entity the reviewer added by selecting text — a span the detection missed.
- * `id` is a stable client key (for the document highlight + focus); the byte
- * offsets locate it in the source; `text` is the selected value, for display.
- * For DOCX, `source` carries the raw part byte span the redaction targets.
+ * An entity the reviewer added by marking text: something the detection
+ * missed. `id` is a stable client key (for the highlight and focus); `text` is
+ * what was marked, for display.
  */
 export interface AddedTextEntity {
 	id: string;
 	label: string;
-	byteStart: number;
-	byteEnd: number;
 	text: string;
-	source?: AddedSource;
+	location: AddedTextLocation;
 }
 
-/** The document-selection payload the reviewer confirms into an {@link AddedTextEntity}. */
-export interface AddTextEntityInput {
-	byteStart: number;
-	byteEnd: number;
-	label: string;
-	text: string;
-	/** Raw part byte span, for a DOCX add (see {@link AddedSource}). */
-	source?: AddedSource;
+/** A reviewer's marked text, confirmed into an {@link AddedTextEntity}. */
+export type AddTextEntityInput = Omit<AddedTextEntity, "id">;
+
+/** A marked text's location as a text edit places it (any but a cell). */
+function textLocation(
+	at: Exclude<AddedTextLocation, { kind: "cell" }>,
+): TextLocation {
+	switch (at.kind) {
+		case "inline":
+			return { kind: "inline", span: { start: at.start, end: at.end } };
+		case "source":
+			return {
+				kind: "source",
+				refs: at.refs.map((ref) => ({
+					...(ref.part ? { part: ref.part } : {}),
+					range: { start: ref.start, end: ref.end },
+				})),
+			};
+		case "rendered":
+			return { kind: "rendered", page: at.page, rects: at.rects };
+	}
+}
+
+/** A marked cell's location as a tabular edit places it. */
+function cellLocation(
+	at: Extract<AddedTextLocation, { kind: "cell" }>,
+): TabularLocation {
+	return {
+		row_index: at.row,
+		column_index: at.column,
+		...(at.columnName ? { column_name: at.columnName } : {}),
+		...(at.span ? { span: at.span } : {}),
+	};
+}
+
+/**
+ * A marked text's location as the highlight sees it: where each preview finds
+ * it (byte offsets, source refs, page boxes, or a cell).
+ */
+export function textPlacement(
+	at: AddedTextLocation,
+): Pick<
+	TextEntityView,
+	| "modality"
+	| "start"
+	| "end"
+	| "decoded"
+	| "sourceRefs"
+	| "page"
+	| "rects"
+	| "cell"
+> {
+	switch (at.kind) {
+		case "inline":
+			return { modality: "text", start: at.start, end: at.end, decoded: true };
+		case "source":
+			return {
+				modality: "text",
+				start: at.refs[0]?.start ?? 0,
+				end: at.refs.at(-1)?.end ?? 0,
+				decoded: false,
+				sourceRefs: at.refs,
+			};
+		case "rendered":
+			return {
+				modality: "text",
+				start: 0,
+				end: 0,
+				decoded: false,
+				page: at.page,
+				rects: at.rects,
+			};
+		case "cell":
+			return tabularPlacement(cellLocation(at));
+	}
 }
 
 /** A bounding box in an image's natural pixel coordinates. */
@@ -129,30 +186,15 @@ export interface AddAudioEntityInput {
 	span: AddAudioSpan;
 }
 
-/**
- * A text selection captured for the "add entity" flow, frozen while its popover
- * is open (independent of the live browser selection): the byte span to redact,
- * the selected text (for display), and the viewport rect to anchor the popover.
- * `source` is the raw part byte span for a DOCX selection (see {@link AddedSource}).
- */
-export interface PendingAdd {
-	byteStart: number;
-	byteEnd: number;
-	text: string;
-	rect: DOMRect;
-	source?: AddedSource;
-}
-
 /** The detection state a redaction applies to (from {@link useStudioDetection}). */
 export interface RedactionTarget {
 	phase: Ref<StudioDetectionPhase>;
 	detectionId: Ref<string | null>;
 	detectionFileName: Ref<string | null>;
-	/** The audit being redacted — passed to the local engine; the server path,
-	 *  which has the stored detection, ignores it. */
-	audit: Ref<Audit | null>;
-	/** Detected entities of the audit's modality (text/tabular or image). */
+	/** Every detected finding, for the edits. */
 	entities: Ref<StudioEntityView[]>;
+	/** The findings in the document's own content, which the preview shows. */
+	contentEntities: Ref<StudioEntityView[]>;
 	count: Ref<number>;
 }
 
@@ -185,8 +227,14 @@ export function useStudioRedaction(target: RedactionTarget) {
 		return p;
 	}
 
-	const { phase, detectionId, detectionFileName, audit, entities, count } =
-		target;
+	const {
+		phase,
+		detectionId,
+		detectionFileName,
+		entities,
+		contentEntities,
+		count,
+	} = target;
 
 	// Redaction lifecycle for the current detection, and the redacted output it
 	// produced (present once done, so the UI can offer a download).
@@ -196,10 +244,9 @@ export function useStudioRedaction(target: RedactionTarget) {
 
 	// Ids of entities the reviewer chose to keep (suppress from redaction).
 	const suppressed = ref<Set<string>>(new Set());
-	// Entities the reviewer added by selecting text, to redact what the detection
-	// missed: a stable id (for the document highlight and focus), a label and
-	// span, and the selected text for display. A plain-text add carries byte
-	// offsets; a DOCX add carries the source it was marked in.
+	// Entities the reviewer added by marking text, to redact what the detection
+	// missed: a stable id (for the document highlight and focus), a label, where
+	// it is in its format's terms, and the marked text for display.
 	let nextAddedId = 0;
 	const addedTexts = ref<AddedTextEntity[]>([]);
 	// Image entities the reviewer added by drawing a box (region the detection
@@ -264,7 +311,7 @@ export function useStudioRedaction(target: RedactionTarget) {
 	const IMAGE_ADD_PREFIX = "added:img:";
 	const AUDIO_ADD_PREFIX = "added:aud:";
 
-	/** Add a reviewer-marked text entity (a byte span + label + shown text). */
+	/** Add a reviewer-marked text entity (its location, label, and text). */
 	function addTextEntity(input: AddTextEntityInput) {
 		addedTexts.value = [
 			...addedTexts.value,
@@ -344,35 +391,22 @@ export function useStudioRedaction(target: RedactionTarget) {
 	const addedTextEntities = computed<TextEntityView[]>(() =>
 		addedTexts.value.map((a) => ({
 			id: a.id,
-			modality: "text",
 			label: a.label,
 			category: resolveLabel(a.label)?.category ?? null,
-			start: a.byteStart,
-			end: a.byteEnd,
-			// A DOCX add is source-only (its byte offsets are raw part bytes, not a
-			// decoded document position); a flat-text add's offsets are decoded.
-			decoded: !a.source,
 			confidence: 1,
 			text: a.text,
 			added: true,
-			// A DOCX add carries its raw part byte span; expose it as a source ref so
-			// the DOCX preview highlights it through the same run resolver as detected
-			// entities (flat-text adds highlight off start/end and need none).
-			...(a.source
-				? {
-						sourceRefs: [
-							{ part: a.source.part, start: a.source.start, end: a.source.end },
-						],
-					}
-				: {}),
+			placement: "page",
+			reveal: "mark",
+			...textPlacement(a.location),
 		})),
 	);
 
-	// Detected text/tabular entities (the audit is one modality; image/audio go to
-	// their own overlays). Narrowed off the union by the text modalities explicitly
+	// Detected text/tabular entities in the document's own content (image/audio
+	// go to their own overlays). Narrowed off the union by the text modalities explicitly
 	// — a `!== "image"` check would wrongly capture audio too.
 	const detectedTextEntities = computed<TextEntityView[]>(() =>
-		entities.value.filter(
+		contentEntities.value.filter(
 			(e): e is TextEntityView =>
 				e.modality === "text" || e.modality === "tabular",
 		),
@@ -400,6 +434,8 @@ export function useStudioRedaction(target: RedactionTarget) {
 			confidence: 1,
 			box: a.box,
 			added: true,
+			placement: "page",
+			reveal: "mark",
 		})),
 	);
 
@@ -407,7 +443,7 @@ export function useStudioRedaction(target: RedactionTarget) {
 	// plus the reviewer's drawn boxes, each flagged with its suppressed state so a
 	// kept box dims. Detected image entities are narrowed off the union.
 	const highlightImageEntities = computed<ImageEntityView[]>(() => {
-		const detected = entities.value.filter(
+		const detected = contentEntities.value.filter(
 			(e): e is ImageEntityView => e.modality === "image",
 		);
 		return [...detected, ...addedImageEntities.value].map((e) => ({
@@ -427,6 +463,8 @@ export function useStudioRedaction(target: RedactionTarget) {
 			confidence: 1,
 			span: a.span,
 			added: true,
+			placement: "page",
+			reveal: "mark",
 		})),
 	);
 
@@ -435,7 +473,7 @@ export function useStudioRedaction(target: RedactionTarget) {
 	// region shows the adjusted bounds. Detected audio entities are narrowed off the
 	// union.
 	const highlightAudioEntities = computed<AudioEntityView[]>(() => {
-		const detected = entities.value.filter(
+		const detected = contentEntities.value.filter(
 			(e): e is AudioEntityView => e.modality === "audio",
 		);
 		return [...detected, ...addedAudioEntities.value].map((e) => {
@@ -458,7 +496,8 @@ export function useStudioRedaction(target: RedactionTarget) {
 	]);
 
 	// Assemble the reviewer edits into the redaction EditSet: a `suppress` edit per
-	// kept entity (bucketed by modality) and an `add` edit per reviewer-marked span
+	// kept entity (bucketed by modality), a keep choice per kept flagged item of
+	// hidden content, and an `add` edit per reviewer-marked span
 	// (text) or drawn box (image). Returns undefined when there are no edits, so the
 	// redact call omits `edits` (redact exactly as detected).
 	function buildEditSet(): EditSet | undefined {
@@ -474,27 +513,29 @@ export function useStudioRedaction(target: RedactionTarget) {
 		const tabular: NonNullable<EditSet["tabular"]> = [];
 		const image: NonNullable<EditSet["image"]> = [];
 		const audio: NonNullable<EditSet["audio"]> = [];
-		// A kept entity's suppress edit goes to its own modality's bucket.
+		// A kept finding is a suppress edit in its own modality's bucket, unless
+		// its format flagged it as hidden content: keeping that is a choice to
+		// leave the item in.
+		const buckets = { text, tabular, image, audio };
+		const keepHidden: { id: string }[] = [];
 		for (const entity of entities.value) {
 			if (!suppressed.value.has(entity.id)) continue;
-			const bucket =
-				entity.modality === "tabular"
-					? tabular
-					: entity.modality === "image"
-						? image
-						: entity.modality === "audio"
-							? audio
-							: text;
-			bucket.push({ kind: "suppress", id: entity.id });
+			if (entity.flagged) keepHidden.push({ id: entity.id });
+			else buckets[entity.modality].push({ kind: "suppress", id: entity.id });
 		}
 		for (const a of addedTexts.value) {
-			// A DOCX add is a source-only `Marked` location (no decoded stream on the
-			// client); a flat-text add is an inline `Detected` location off the shown
-			// document's offsets.
-			const location: TextLocation = a.source
-				? sourceLocation(a.source)
-				: inlineLocation(a.byteStart, a.byteEnd);
-			text.push({ kind: "add", label: a.label, location });
+			if (a.location.kind === "cell")
+				tabular.push({
+					kind: "add",
+					label: a.label,
+					location: cellLocation(a.location),
+				});
+			else
+				text.push({
+					kind: "add",
+					label: a.label,
+					location: textLocation(a.location),
+				});
 		}
 		for (const a of addedImages.value) {
 			// A drawn box is an image `add` located by its bounding box in the image's
@@ -531,9 +572,8 @@ export function useStudioRedaction(target: RedactionTarget) {
 		if (tabular.length) set.tabular = tabular;
 		if (image.length) set.image = image;
 		if (audio.length) set.audio = audio;
-		return text.length || tabular.length || image.length || audio.length
-			? set
-			: undefined;
+		if (keepHidden.length) set.hidden = { choose: { keep: keepHidden } };
+		return Object.keys(set).length ? set : undefined;
 	}
 
 	// Redaction is offered once a detection is complete (and isn't already
@@ -559,13 +599,10 @@ export function useStudioRedaction(target: RedactionTarget) {
 		redactPhase.value = "redacting";
 		redactError.value = "";
 		try {
-			const current = audit.value;
-			if (!current) throw new Error("No audit to redact.");
 			const result = await requireRedactionProvider().produce({
 				detectionId: detection,
 				edits: buildEditSet(),
 				name: detectionFileName.value ?? detection,
-				audit: current,
 			});
 			// The target detection changed, or the edits moved on — drop this stale
 			// result rather than publishing output that doesn't match the panel.

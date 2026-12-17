@@ -1,7 +1,8 @@
 import { type Nvisy, NvisyApiError } from "@nvisy/sdk";
 import type {
 	Artifacts,
-	Audit,
+	PartEntity,
+	ReportSummary,
 	WorkspaceDetection,
 	WorkspaceDetectionSummary,
 } from "@nvisy/sdk/datatypes";
@@ -14,13 +15,14 @@ import type {
 /*
  * The server-backed detection provider. `produce` runs a detection against a set
  * of policies (named directly, or expanded from labels), streaming its status
- * until it settles, then fetches the analysis. `listForFile` returns the file's
- * detections (the switcher list), `loadAnalysis` a chosen one's audit and
+ * until it settles, then fetches its entities. `listForFile` returns the file's
+ * detections (the switcher list), `loadReport` a chosen one's entities,
+ * `loadEntity` one entity's trail, `downloadReport` the full report and
  * `loadIntermediates` its enrichment intermediates. It needs the active
  * workspace id, captured per call.
  */
 
-/** States that settle a detection — its analysis is ready at "complete". */
+/** States that settle a detection — its report is ready at "complete". */
 const TERMINAL: WorkspaceDetection["status"][] = ["complete", "failed"];
 
 /** Build a server-backed detection provider over an SDK client + workspace. */
@@ -62,6 +64,9 @@ export function createServerDetectionProvider(
 					? { source: "policies", policyIds: source.policyIds }
 					: { source: "labels", labels: source.labels }),
 				...(source.scope ? { scope: source.scope } : {}),
+				...(source.hiddenContent
+					? { hiddenContent: source.hiddenContent }
+					: {}),
 			});
 			onStatus?.(created.status);
 
@@ -70,8 +75,8 @@ export function createServerDetectionProvider(
 				: await waitFor(created.id, onStatus);
 			if (status === "failed") throw new Error("Detection failed.");
 
-			const audit = await client.detections.getAnalysis(ws, created.id);
-			return { detectionId: created.id, audit };
+			const report = await client.detections.listEntities(ws, created.id);
+			return { detectionId: created.id, report };
 		},
 
 		async listForFile(fileId: string): Promise<WorkspaceDetectionSummary[]> {
@@ -84,8 +89,24 @@ export function createServerDetectionProvider(
 			return items.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 		},
 
-		async loadAnalysis(detectionId: string): Promise<Audit> {
-			return client.detections.getAnalysis(workspaceId(), detectionId);
+		loadReport(detectionId: string): Promise<ReportSummary> {
+			return client.detections.listEntities(workspaceId(), detectionId);
+		},
+
+		loadEntity(detectionId: string, entityId: string): Promise<PartEntity> {
+			return client.detections.getEntity(workspaceId(), detectionId, entityId);
+		},
+
+		async downloadReport(
+			detectionId: string,
+			format: "json" | "csv",
+		): Promise<Blob> {
+			const response = await client.detections.downloadReport(
+				workspaceId(),
+				detectionId,
+				{ format },
+			);
+			return response.blob();
 		},
 
 		// A detection whose analysis ran no enricher has none: a 404.

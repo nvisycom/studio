@@ -10,3 +10,4 @@ export { default as SectionHeader } from "./SectionHeader.vue";
 export { default as RecordLayout } from "./RecordLayout.vue";
 export { default as ErrorView } from "./ErrorView.vue";
 export { default as SidePanel } from "./SidePanel.vue";
+export { default as HiddenContentPicker } from "./HiddenContentPicker.vue";
