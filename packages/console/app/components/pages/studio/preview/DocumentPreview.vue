@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { scrollWithin } from "#console/utils/scroll";
+import {
+	type ScrollWithinOptions,
+	scrollContainer,
+	scrollWithin,
+} from "#console/utils/scroll";
 import { FileText, FileX, Loader2 } from "@lucide/vue";
 import { EmptyState } from "#console/components/shared";
 import EntityDetailPopover from "../entities/EntityDetailPopover.vue";
@@ -73,6 +77,8 @@ const emit = defineEmits<{
 	"retag-audio-span": [id: string, span: { start: number; end: number }];
 	/** Keep/redact toggle for an entity (from its detail popover). */
 	"toggle-suppress": [id: string];
+	/** The pages on screen, for a paginated view (PDF), whenever they change. */
+	"visible-pages": [pages: number[]];
 }>();
 
 const { t } = useI18n();
@@ -214,11 +220,15 @@ const activeEntity = computed(
 // Anchor the detail popover to the focused entity's chip. The chip may live in
 // any preview, so it's queried from the preview root.
 const rootEl = ref<HTMLElement | null>(null);
-// The inner scroll container. The detail popover is teleported into it (see
-// `EntityDetailPopover`'s `to`) so the card scrolls natively with the chip and is
-// clipped by the pane — it's `position:relative` to be that absolute-positioning
-// context.
+// The inner scroll container, which scrolls most views.
 const scrollEl = ref<HTMLElement | null>(null);
+// Where the detail card lives: the element that scrolls the focused chip. That's
+// the inner scroll container for most views, but a view can scroll itself (the
+// PDF view's pdf.js container), and only inside the element that actually
+// scrolls does the card move natively with the chip instead of being re-placed
+// a frame behind it. It's settled when the chip is found; both are positioned,
+// so they're the card's absolute-positioning context.
+const cardHost = ref<HTMLElement | null>(null);
 
 // Locate the on-screen chip for an entity. The previews mark it two ways: most
 // (code, CSV, PDF) set `data-entity`, while the DOCX overlay (SuperDoc decoration
@@ -234,16 +244,20 @@ function findChip(id: string): HTMLElement | null {
 	);
 }
 
-// Whether a chip is already fully within the preview's visible area, so a focus
-// doesn't needlessly scroll it. Compares the chip's rect against the preview
-// root's rect (the scroll viewport's clipping box); a chip whose top or bottom
-// falls outside isn't fully visible and should be scrolled into view.
+/** How much of the preview's height a chip keeps clear above and below it,
+ *  so its detail card has room on one side or the other. */
+const CHIP_MARGIN = 0.2;
+
+// Whether a chip already sits comfortably in the preview's visible area, so a
+// focus doesn't needlessly scroll it: fully in view, and not so near the top or
+// bottom edge that its detail card would be squeezed against it.
 function isChipInView(chip: HTMLElement): boolean {
 	const root = rootEl.value;
 	if (!root) return true;
 	const view = root.getBoundingClientRect();
+	const margin = view.height * CHIP_MARGIN;
 	const rect = chip.getBoundingClientRect();
-	return rect.top >= view.top && rect.bottom <= view.bottom;
+	return rect.top >= view.top + margin && rect.bottom <= view.bottom - margin;
 }
 
 // The anchor is a VIRTUAL element, not a captured chip node: the views recreate
@@ -259,7 +273,7 @@ const activeChipEl = computed<{ getBoundingClientRect(): DOMRect } | null>(
 		// No anchor for an entity the document can't place (invalid/missing geometry)
 		// — the popover is a pointer to a chip, so with none it's hidden (the audit
 		// row flags it instead).
-		if (activeEntity.value?.locatable === false) return null;
+		if (activeEntity.value && activeEntity.value.reveal !== "mark") return null;
 		// The floating layer measures the anchor only on scroll/resize, not every
 		// frame, and the chip can be gone at that moment — a DOCX decoration renders
 		// only while its range is in view, so scrolling it off removes the node.
@@ -281,16 +295,16 @@ const activeChipEl = computed<{ getBoundingClientRect(): DOMRect } | null>(
 // so a chip on an undrawn page does not exist yet. Every page's div is in the DOM
 // from the start at its full size, so scrolling it into view brings the page near
 // the viewport, which draws it — and with it the chip. Returns whether the page
-// was found.
-function revealPage(page: number): boolean {
+// was found. By default it jumps, centred: the page has to be in view to be
+// drawn, and the chip glides the rest of the way once it is.
+function revealPage(
+	page: number,
+	options: ScrollWithinOptions = { block: "center", motion: "instant" },
+): boolean {
 	const pageEl = rootEl.value?.querySelector<HTMLElement>(
 		`.studio-pdf .page[data-page-number="${page}"]`,
 	);
-	if (pageEl && rootEl.value)
-		scrollWithin(pageEl, rootEl.value, {
-			block: "center",
-			behavior: "instant",
-		});
+	if (pageEl && rootEl.value) scrollWithin(pageEl, rootEl.value, options);
 	return !!pageEl;
 }
 
@@ -305,20 +319,30 @@ function revealPage(page: number): boolean {
 // spin.
 function focusChip(id: string, attempts = 120, revealed = false) {
 	if (props.activeEntityId !== id) return;
+	// A finding with no mark on its page (text the page never shows) has no chip
+	// to wait for: turn to its page.
+	if (activeEntity.value?.reveal === "page") {
+		if (activeEntity.value.page != null)
+			revealPage(activeEntity.value.page, {
+				block: "nearest",
+				motion: "glide",
+			});
+		return;
+	}
 	const chip = findChip(id);
 	if (chip) {
-		// Only scroll a chip that isn't already fully in view — re-centering an
-		// entity the user can already see is jarring and unnecessary. `nearest`
-		// (not `center`) brings a partly/out-of-view chip just far enough to show
-		// it, without yanking an on-screen one to the middle. No manual re-measure
-		// nudge: the popover's `update-position-strategy="always"` already tracks
-		// the anchor every frame, so a `resize` dispatch here only double-updates
-		// and makes the popover wobble as the scroll settles.
-		if (!isChipInView(chip) && rootEl.value)
-			scrollWithin(chip, rootEl.value, {
-				block: "nearest",
-				behavior: "instant",
-			});
+		const root = rootEl.value;
+		if (root) cardHost.value = scrollContainer(chip, root) ?? scrollEl.value;
+		// Center a chip whose page had to be revealed (the reveal put the page,
+		// not the chip, in view) or that isn't comfortably in view, so there's
+		// room around it for the card rather than it landing on the pane's edge.
+		// One the user can already see stays put: re-centering it is jarring. No
+		// manual re-measure nudge: the popover's `update-position-strategy=
+		// "always"` already tracks the anchor every frame, so a `resize` dispatch
+		// here only double-updates and makes the popover wobble as the scroll
+		// settles.
+		if (root && (revealed || !isChipInView(chip)))
+			scrollWithin(chip, root, { block: "center", motion: "glide" });
 		return;
 	}
 	// Chip not painted yet. For a paginated entity, reveal its page once (which
@@ -349,8 +373,7 @@ watch(
     <EntityDetailPopover
       :entity="activeEntity"
       :reference="activeChipEl"
-      :with-headers="withHeaders"
-      :to="scrollEl"
+      :to="cardHost ?? scrollEl"
       @close="emit('clear-entity')"
       @toggle-suppress="emit('toggle-suppress', $event)"
     />
@@ -409,6 +432,7 @@ watch(
               emit('retag-audio-span', id, span)
           "
           @phase="viewPhase = $event"
+          @visible-pages="emit('visible-pages', $event)"
         />
       </div>
 

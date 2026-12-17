@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import type { TextEntityView } from "#console/composables/studio/useTextEntities";
-import { byteOffsetToChar, parseCsv } from "#console/utils/preview";
+import {
+	type ParsedCsv,
+	byteOffsetToChar,
+	joinRuns,
+	overlayRuns,
+} from "#console/utils/preview";
 
 const props = withDefaults(
 	defineProps<{
-		text: string;
+		/** The parsed CSV the view already holds. */
+		csv: ParsedCsv;
 		/** Treat the first row as a header row rather than data. */
 		withHeaders?: boolean;
 		entities?: TextEntityView[];
@@ -17,16 +23,14 @@ const emit = defineEmits<{ "focus-entity": [id: string] }>();
 
 const { labelName } = useLabels();
 
-const parsed = computed(() => parseCsv(props.text));
-
 // Header labels (when enabled) and the data rows beneath them, each tagged with
 // its original CSV row index so entity cell coords still line up.
 const headers = computed<string[] | null>(() =>
-	props.withHeaders ? (parsed.value.rows[0] ?? []) : null,
+	props.withHeaders ? (props.csv.rows[0] ?? []) : null,
 );
 const dataRows = computed<{ row: number; cells: string[] }[]>(() => {
 	const start = props.withHeaders ? 1 : 0;
-	return parsed.value.rows.slice(start).map((cells, i) => ({
+	return props.csv.rows.slice(start).map((cells, i) => ({
 		row: start + i,
 		cells,
 	}));
@@ -45,24 +49,17 @@ const byCell = computed(() => {
 	return map;
 });
 
-/** A rendered run within a cell: plain text or a flagged entity chip. */
-interface Part {
-	text: string;
-	entity: TextEntityView | null;
-}
-
 /**
- * Split a cell's value into plain + entity runs. Entity offsets are byte ranges
- * *within the cell*; on the common unquoted cell they match the value's chars,
- * so we slice directly and skip any span that doesn't fit (defensive).
+ * Split a cell's value into runs at every edge of the findings in it, so
+ * overlapping findings each keep their own text (see {@link overlayRuns}), and
+ * join the highlighted ones that meet. Entity offsets are UTF-8 byte ranges
+ * *within the cell* (an unset end is the whole cell); they're converted to
+ * chars before slicing, and any that don't fit are skipped (defensive). Each
+ * run's `start` is its char offset in the value, which a selection resolves
+ * against.
  */
-function cellParts(row: number, col: number, value: string): Part[] {
-	const ents = byCell.value.get(`${row},${col}`);
-	if (!ents?.length) return [{ text: value, entity: null }];
-
-	// Entity offsets are UTF-8 byte positions within the cell; convert to char
-	// indices before slicing the (UTF-16) value. Unset end means the whole cell.
-	const spans = ents
+function cellParts(row: number, col: number, value: string) {
+	const spans = (byCell.value.get(`${row},${col}`) ?? [])
 		.map((e) => ({
 			e,
 			start: byteOffsetToChar(value, e.start),
@@ -70,21 +67,13 @@ function cellParts(row: number, col: number, value: string): Part[] {
 				? byteOffsetToChar(value, e.end)
 				: value.length,
 		}))
-		.filter((s) => s.start >= 0 && s.end <= value.length && s.end > s.start)
-		.sort((a, b) => a.start - b.start);
-
-	const out: Part[] = [];
-	let cursor = 0;
-	for (const { e, start, end } of spans) {
-		if (start < cursor) continue;
-		if (start > cursor)
-			out.push({ text: value.slice(cursor, start), entity: null });
-		out.push({ text: value.slice(start, end), entity: e });
-		cursor = end;
-	}
-	if (cursor < value.length)
-		out.push({ text: value.slice(cursor), entity: null });
-	return out;
+		.filter((s) => s.start >= 0 && s.end <= value.length && s.end > s.start);
+	return joinRuns(
+		overlayRuns(value.length, spans).map((run) => ({
+			...run,
+			text: value.slice(run.start, run.end),
+		})),
+	);
 }
 </script>
 
@@ -118,8 +107,10 @@ function cellParts(row: number, col: number, value: string): Part[] {
             {{ withHeaders ? i + 1 : line.row + 1 }}
           </td>
           <td
-            v-for="c in parsed.columns"
+            v-for="c in csv.columns"
             :key="c - 1"
+            :data-row="line.row"
+            :data-col="c - 1"
             class="whitespace-nowrap border-b border-border/40 px-3 py-1.5 align-top font-mono text-foreground"
           >
             <template
@@ -129,12 +120,24 @@ function cellParts(row: number, col: number, value: string): Part[] {
                 v-if="part.entity"
                 type="button"
                 :data-entity="part.entity.id"
+                :data-entities="part.entityIds.join(' ')"
                 :data-category="part.entity.category ?? undefined"
+                :data-suppressed="part.suppressed || undefined"
+                :data-stacked="part.entityIds.length > 1 || undefined"
+                :data-join-start="part.joinStart || undefined"
+                :data-join-end="part.joinEnd || undefined"
+                :data-offset="part.start"
                 :title="labelName(part.entity.label)"
                 class="chip"
-                :class="{ 'chip--active': activeEntityId === part.entity.id }"
+                :class="{
+                  'chip--active':
+                    !!activeEntityId && part.entityIds.includes(activeEntityId),
+                }"
                 @click="emit('focus-entity', part.entity.id)"
-              >{{ part.text }}</button><template v-else>{{ part.text }}</template></template>
+              >{{ part.text }}</button><span
+                v-else
+                :data-offset="part.start"
+              >{{ part.text }}</span></template>
           </td>
         </tr>
       </tbody>

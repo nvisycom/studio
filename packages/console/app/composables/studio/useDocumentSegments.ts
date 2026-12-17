@@ -12,20 +12,35 @@ import {
 	resolveTabularSpan,
 	tokenizeCsv,
 	tokenizeJson,
+	joinRuns,
+	overlayRuns,
 	tokenizeXml,
+	utf8Length,
+	utf8Width,
 } from "#console/utils/preview";
 
 /** A rendered run of text carrying its syntax color and any entity overlay. */
 export interface Segment {
 	text: string;
 	kind: TokenKind | null;
-	entity: TextEntityView | null;
 	/**
-	 * Every entity whose span overlaps this run, `entity` included. Overlapping
-	 * entities render as one chip (the earliest wins), so this is how the others
-	 * still find a chip to anchor to.
+	 * The innermost entity over this run: the shortest one covering it, so a
+	 * finding nested in another stays reachable. It colours the run and is what
+	 * a click focuses.
 	 */
+	entity: TextEntityView | null;
+	/** Every entity over this run, `entity` included: what it anchors. */
 	entityIds: string[];
+	/**
+	 * Whether every entity over this run is kept. One that's redacted still
+	 * covers it, so a run is shown kept only when none is.
+	 */
+	suppressed: boolean;
+	/** Whether the run before it on its line is highlighted too, so the two
+	 *  read as one mark. */
+	joinStart?: boolean;
+	/** Whether the run after it on its line is highlighted too. */
+	joinEnd?: boolean;
 	/**
 	 * Char offset of this segment's first character in the formatted text. For
 	 * unformatted files (plain text) the formatted text equals the raw file, so
@@ -93,15 +108,16 @@ export function useDocumentSegments(inputs: {
 	// Entity offsets are UTF-8 *byte* positions; JS strings are UTF-16. Build a
 	// byte→char-index map over the RAW text so spans resolve to the right code
 	// units before being remapped onto the formatted text.
+	// Built only when there are entities to place; it doesn't depend on which.
+	const hasEntities = computed(() => entities.value.length > 0);
 	const byteToChar = computed<number[] | null>(() => {
 		const text = rawText.value;
-		if (!text || entities.value.length === 0) return null;
-		const encoder = new TextEncoder();
+		if (!text || !hasEntities.value) return null;
 		const map: number[] = [];
 		let byte = 0;
 		for (let i = 0; i < text.length; i++) {
 			const codePoint = text.codePointAt(i)!;
-			const width = encoder.encode(String.fromCodePoint(codePoint)).length;
+			const width = utf8Width(codePoint);
 			const isSurrogatePair = codePoint > 0xffff;
 			for (let b = 0; b < width; b++) map[byte + b] = i;
 			byte += width;
@@ -123,7 +139,7 @@ export function useDocumentSegments(inputs: {
 	type PlacedSpan = { e: TextEntityView; start: number; end: number };
 
 	// A byte range in the shown raw file.
-	type ByteRange = { byteStart: number; byteEnd: number };
+	type ByteRange = { start: number; end: number };
 
 	const entitySpans = computed(() => {
 		const byteMap = byteToChar.value;
@@ -164,72 +180,35 @@ export function useDocumentSegments(inputs: {
 			.sort((a, b) => a.start - b.start);
 	});
 
-	// Every finding over `[start, end)`, overlapping ones included: what a run
-	// (or one line of it) anchors.
-	function entityIdsIn(start: number, end: number): string[] {
-		return entitySpans.value
-			.filter((s) => s.start < end && s.end > start)
-			.map((s) => s.e.id);
-	}
-
 	// Merge the two independent span sets — syntax-color tokens (base layer) and
 	// entity highlights (overlay) — into one ordered run list. Split at every
-	// boundary of either set; each run then knows its token color and whether it
-	// sits inside an entity.
+	// boundary of either set, overlapping entities' included, so each run lies
+	// wholly inside or outside every span: it knows its token color and every
+	// entity over it.
 	const segments = computed<Segment[]>(() => {
 		const text = formatted.value.text;
 		if (!text) return [];
 
-		const toks = tokens.value;
-
-		// De-overlap the entity spans once (keep the earliest on a clash); the SAME
-		// list drives both the boundary set and the per-run lookup, so a run is only
-		// attributed to an entity whose edges were actually split.
-		const placed: PlacedSpan[] = [];
-		let cursor = 0;
-		for (const s of entitySpans.value) {
-			if (s.start < cursor) continue;
-			placed.push(s);
-			cursor = s.end;
-		}
-
-		const bounds = new Set<number>([0, text.length]);
-		for (const t of toks) {
-			bounds.add(t.start);
-			bounds.add(t.end);
-		}
-		for (const s of placed) {
-			bounds.add(s.start);
-			bounds.add(s.end);
-		}
-		const points = [...bounds].sort((a, b) => a - b);
-
-		const kindAt = (i: number): TokenKind | null =>
-			toks.find((t) => i >= t.start && i < t.end)?.kind ?? null;
-		const entityAt = (i: number): TextEntityView | null =>
-			placed.find((s) => i >= s.start && i < s.end)?.e ?? null;
-
-		const out: Segment[] = [];
-		for (let p = 0; p < points.length - 1; p++) {
-			const start = points[p]!;
-			const end = points[p + 1]!;
-			if (end <= start) continue;
-			out.push({
-				text: text.slice(start, end),
-				kind: kindAt(start),
-				entity: entityAt(start),
-				entityIds: entityIdsIn(start, end),
-				start,
-			});
-		}
-		return out;
+		// Tokens are in order and don't overlap, so one pointer walks them.
+		const toks = [...tokens.value].sort((a, b) => a.start - b.start);
+		let tok = 0;
+		const kindAt = (i: number): TokenKind | null => {
+			while (tok < toks.length && toks[tok]!.end <= i) tok++;
+			const token = toks[tok];
+			return token && token.start <= i ? token.kind : null;
+		};
+		const bounds = toks.flatMap((t) => [t.start, t.end]);
+		return overlayRuns(text.length, entitySpans.value, bounds).map((run) => ({
+			...run,
+			text: text.slice(run.start, run.end),
+			kind: kindAt(run.start),
+		}));
 	});
 
 	// Group segments into lines for the numbered gutter. A segment spanning a
 	// newline is split at each break so every line holds only its own runs; each
 	// part keeps its own char `start` (advanced past preceding parts + newlines)
-	// so a selection maps back to the right offset, and anchors only the findings
-	// over its own range.
+	// so a selection maps back to the right offset, and the findings of its run.
 	const lines = computed<Segment[][]>(() => {
 		const out: Segment[][] = [[]];
 		for (const seg of segments.value) {
@@ -242,23 +221,12 @@ export function useDocumentSegments(inputs: {
 						...seg,
 						text: part,
 						start: offset,
-						entityIds:
-							parts.length > 1
-								? entityIdsIn(offset, offset + part.length)
-								: seg.entityIds,
 					});
 				offset += part.length + 1; // + the split-out "\n"
 			});
 		}
-		return out;
+		return out.map(joinRuns);
 	});
-
-	// Whether a reviewer can add entities by selecting text here. Works for any
-	// flat-text preview (plain text, JSON, XML) — a selection's formatted-char
-	// offset maps back to a source byte offset via the formatter's raw→formatted
-	// map ({@link formattedToRaw}). CSV is a grid, not flat text with such a map,
-	// so it's excluded.
-	const canAddEntities = computed(() => fileKind.value !== "csv");
 
 	// Inverse of the formatter's raw→formatted char map: for each formatted char
 	// index, the raw char index it came from. A formatter whose token lengths
@@ -297,10 +265,9 @@ export function useDocumentSegments(inputs: {
 	}
 
 	// UTF-8 byte offset of a raw-char index (the API's entity locations are byte
-	// offsets; JS strings are UTF-16, so encode the prefix).
+	// offsets; JS strings are UTF-16).
 	function rawToByte(rawChar: number): number {
-		const raw = rawText.value ?? "";
-		return new TextEncoder().encode(raw.slice(0, rawChar)).length;
+		return utf8Length((rawText.value ?? "").slice(0, rawChar));
 	}
 
 	// Map a formatted-text selection to a raw *byte* range. Both endpoints resolve
@@ -329,8 +296,8 @@ export function useDocumentSegments(inputs: {
 					rawEnd++;
 			}
 		}
-		return { byteStart: rawToByte(rawStart), byteEnd: rawToByte(rawEnd) };
+		return { start: rawToByte(rawStart), end: rawToByte(rawEnd) };
 	}
 
-	return { formatted, lines, canAddEntities, charRangeToBytes };
+	return { formatted, lines, parsedCsv, charRangeToBytes };
 }

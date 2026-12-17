@@ -81,7 +81,20 @@ export function identity(text: string): FormattedText {
 	return { text, map };
 }
 
-const encoder = new TextEncoder();
+/** How many bytes UTF-8 spends on one code point. */
+export const utf8Width = (codePoint: number): number =>
+	codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4;
+
+/** A string's length in UTF-8 bytes (what entity offsets count). */
+export function utf8Length(text: string): number {
+	let bytes = 0;
+	for (let i = 0; i < text.length; i++) {
+		const codePoint = text.codePointAt(i)!;
+		bytes += utf8Width(codePoint);
+		if (codePoint > 0xffff) i++; // surrogate pair spans two UTF-16 units
+	}
+	return bytes;
+}
 
 /**
  * Convert a UTF-8 *byte* offset within `text` to a UTF-16 char index (what
@@ -94,7 +107,7 @@ export function byteOffsetToChar(text: string, byteOffset: number): number {
 	let bytes = 0;
 	for (let i = 0; i < text.length; i++) {
 		const codePoint = text.codePointAt(i)!;
-		bytes += encoder.encode(String.fromCodePoint(codePoint)).length;
+		bytes += utf8Width(codePoint);
 		if (codePoint > 0xffff) i++; // surrogate pair spans two UTF-16 units
 		if (bytes >= byteOffset) return i + 1;
 	}

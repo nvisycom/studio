@@ -372,3 +372,113 @@ export function glyphValue(
 	);
 	return texts.map((text, i) => (spaced.has(i) ? ` ${text}` : text)).join("");
 }
+
+/** Where a selection lies on one page: the boxes the page draws it in. */
+export interface PageMark {
+	/** 1-based page number. */
+	page: number;
+	/** Page-normalized boxes (0..1, top left), one per line it runs across. */
+	rects: UnitBoundingBox[];
+	/** The selected text on this page. */
+	text: string;
+}
+
+// The selected part of one text node, or null when the range doesn't reach it.
+function selectedPart(range: Range, node: Text): Range | null {
+	if (!range.intersectsNode(node)) return null;
+	const start = node === range.startContainer ? range.startOffset : 0;
+	const end = node === range.endContainer ? range.endOffset : node.length;
+	if (end <= start) return null;
+	const part = document.createRange();
+	part.setStart(node, start);
+	part.setEnd(node, end);
+	return part;
+}
+
+// The text nodes a range covers, in document order.
+function textNodesIn(range: Range): Text[] {
+	const root = range.commonAncestorContainer;
+	if (root.nodeType === Node.TEXT_NODE) return [root as Text];
+	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+	const nodes: Text[] = [];
+	for (let node = walker.nextNode(); node; node = walker.nextNode())
+		nodes.push(node as Text);
+	return nodes;
+}
+
+// Join a page's selected glyph-run boxes into one box per line. Boxes on a
+// line share most of their height; on one line, a gap wider than a few
+// glyphs (a column gutter, a table cell's padding) starts a new box, so the
+// gap's own text isn't taken in.
+function joinLines(boxes: DOMRect[]): DOMRect[] {
+	const sorted = [...boxes].sort((a, b) => a.top - b.top || a.left - b.left);
+	const joined: DOMRect[] = [];
+	for (const box of sorted) {
+		const last = joined.at(-1);
+		const overlap = last
+			? Math.min(last.bottom, box.bottom) - Math.max(last.top, box.top)
+			: 0;
+		const sameLine =
+			!!last && overlap > 0.5 * Math.min(last.height, box.height);
+		const gap = last ? box.left - last.right : 0;
+		if (last && sameLine && gap < 2 * Math.max(last.height, box.height)) {
+			const left = Math.min(last.left, box.left);
+			const top = Math.min(last.top, box.top);
+			joined[joined.length - 1] = new DOMRect(
+				left,
+				top,
+				Math.max(last.right, box.right) - left,
+				Math.max(last.bottom, box.bottom) - top,
+			);
+		} else joined.push(box);
+	}
+	return joined;
+}
+
+/**
+ * A selection in pdf.js's text layer as the boxes each page draws it in. Only
+ * text-layer text counts (the layer's runs lie over the glyphs they stand for);
+ * each run's selected part is measured, the runs on a line are joined, and the
+ * boxes are taken relative to their page, so they hold at any zoom. A
+ * selection across pages gives a mark per page.
+ */
+export function pageMarks(range: Range): PageMark[] {
+	const byPage = new Map<
+		number,
+		{ page: HTMLElement; boxes: DOMRect[]; text: string[] }
+	>();
+	for (const node of textNodesIn(range)) {
+		const layer = node.parentElement?.closest(".textLayer");
+		const page = layer?.closest<HTMLElement>(".page[data-page-number]");
+		if (!page) continue;
+		const part = selectedPart(range, node);
+		if (!part) continue;
+		const number = Number(page.dataset.pageNumber);
+		let entry = byPage.get(number);
+		if (!entry) {
+			entry = { page, boxes: [], text: [] };
+			byPage.set(number, entry);
+		}
+		for (const box of part.getClientRects())
+			if (box.width > 0 && box.height > 0) entry.boxes.push(box);
+		entry.text.push(part.toString());
+	}
+	const marks: PageMark[] = [];
+	for (const [number, { page, boxes, text }] of byPage) {
+		const frame = page.getBoundingClientRect();
+		const clamp = (v: number) => Math.min(1, Math.max(0, v));
+		const rects = joinLines(boxes).map((box) => {
+			const x = clamp((box.left - frame.left) / frame.width);
+			const y = clamp((box.top - frame.top) / frame.height);
+			return {
+				x,
+				y,
+				width: clamp((box.right - frame.left) / frame.width) - x,
+				height: clamp((box.bottom - frame.top) / frame.height) - y,
+			};
+		});
+		if (rects.length)
+			marks.push({ page: number, rects, text: text.join(" ").trim() });
+	}
+	return marks.sort((a, b) => a.page - b.page);
+}

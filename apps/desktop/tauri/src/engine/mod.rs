@@ -8,8 +8,8 @@
 
 use sha2::{Digest, Sha256};
 use studio_elide::{
-    Document, DocumentContext, EditSet, KeyConfig, LocalEngine, PendingReport, Policy, Redaction,
-    ReportSummary, RequestContext,
+    Document, DocumentContext, EditSet, HiddenContentPolicy, KeyConfig, LocalEngine, PendingReport,
+    Policy, Redaction, ReportSummary, RequestContext,
 };
 use tauri::State;
 
@@ -75,7 +75,8 @@ async fn read_document(folders: &WorkspaceFolders, doc: &DocRef) -> Result<Vec<u
 /// workspace's bound folder); its name's extension selects the codec. `policies` are the
 /// detection intent (the same inline policy shape the server takes). `context` is
 /// the optional asserted scope (languages, jurisdictions, tags); omitted means
-/// the recognizers' own defaults.
+/// the recognizers' own defaults. `hiddenContent` says what becomes of each kind
+/// of hidden content; omitted strips it all.
 ///
 /// The summary is the one the hosted server returns for a detection's entities,
 /// so the shared UI reviews it unchanged; the pending report goes back to
@@ -88,9 +89,12 @@ pub async fn detect(
 ) -> Result<Detected> {
     let bytes = read_document(&folders, &request.document).await?;
     let name = file_name(&request.document.path);
-    let context = request.context.map_or_else(RequestContext::new, |context| {
+    let mut context = request.context.map_or_else(RequestContext::new, |context| {
         RequestContext::new().with_context(context)
     });
+    if let Some(policy) = request.hidden_content {
+        context = context.with_hidden_content_policy(policy);
+    }
 
     let analyzed = engine
         .engine
@@ -113,6 +117,8 @@ pub struct DetectRequest {
     policies: Vec<Policy>,
     /// What the caller asserts about the document (jurisdictions, languages).
     context: Option<DocumentContext>,
+    /// What becomes of each kind of hidden content.
+    hidden_content: Option<HiddenContentPolicy>,
 }
 
 /// What [`detect`] found in a document.

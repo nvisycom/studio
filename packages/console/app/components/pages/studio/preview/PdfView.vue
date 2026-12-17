@@ -31,6 +31,10 @@ import type { PDFDocumentLoadingTask } from "pdfjs-dist";
 import type { PDFPageView, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import type { TextEntityView } from "#console/composables/studio/useTextEntities";
 import type { StudioViewPhase } from "#console/composables/studio/useStudioView";
+import type { AddTextEntityInput } from "#console/composables/studio/useStudioRedaction";
+import { useAddEntity } from "#console/composables/studio/useAddEntity";
+import { pageMarks } from "#console/utils/preview";
+import AddEntityOverlay from "../entities/AddEntityOverlay.vue";
 import "#console/assets/css/pdf-viewer.css";
 
 /**
@@ -52,13 +56,16 @@ import "#console/assets/css/pdf-viewer.css";
  * at any zoom. The overlay is `pointer-events:none` so it never blocks text
  * selection; click → focus is hit-tested against the boxes.
  *
+ * On a complete detection a reviewer can select text to add it as a finding:
+ * the selection is located the same way, as the boxes its page draws it in
+ * (see {@link pageMarks}), and the engine redacts the glyphs inside them.
+ *
  * pdf.js is heavy, so it's dynamically imported when a PDF opens.
  */
 // The studio-view contract, declared locally (Vue's defineProps/defineEmits
 // macros can't resolve a type imported through the `#console` alias as their
 // whole generic, but a local interface works). Mirrors the shared
-// `StudioViewProps`/`StudioViewEmits`; the add-entity flow isn't wired here yet
-// (no selection→source-byte map for a PDF), so there's no `canAdd`/`add` here.
+// `StudioViewProps`/`StudioViewEmits`.
 interface Props {
 	/** Blob object URL of the PDF file, or null when nothing is open. */
 	contentUrl: string | null;
@@ -66,15 +73,22 @@ interface Props {
 	entities?: TextEntityView[];
 	/** Currently focused entity id, for the active style + scroll-into-view. */
 	activeEntityId?: string | null;
+	/** Whether the reviewer may add entities (the detection is complete). */
+	canAdd?: boolean;
 }
 interface Emits {
 	"focus-entity": [id: string];
+	/** Mark selected text as a new entity to redact, one per page it's on. */
+	"add-text-entity": [payload: AddTextEntityInput];
 	/** Loading phase, so the host shows the single loader/error. */
 	phase: [phase: StudioViewPhase];
+	/** The 1-based pages at least partly on screen, whenever they change. */
+	"visible-pages": [pages: number[]];
 }
 const props = withDefaults(defineProps<Props>(), {
 	entities: () => [],
 	activeEntityId: null,
+	canAdd: false,
 });
 const emit = defineEmits<Emits>();
 
@@ -131,6 +145,8 @@ function ensureViewer(
 		enableSelectionRendering: false,
 	});
 	eventBus.on("pagesinit", fit);
+	// pdf.js updates its view area after every scroll and zoom it handles.
+	eventBus.on("updateviewarea", reportVisiblePages);
 	eventBus.on("pagerendered", ({ pageNumber }: { pageNumber: number }) => {
 		paintPage(pageNumber);
 		if (!awaitingFirstDraw) return;
@@ -187,6 +203,33 @@ function fit() {
 		pdfViewer.currentScale = scale;
 }
 
+// The pages last reported on screen, so an unchanged set isn't reported again.
+let visiblePages: number[] = [];
+
+/** Report the pages at least partly inside the scroll pane, when they change. */
+function reportVisiblePages() {
+	const pdfViewer = viewer;
+	const target = container.value;
+	if (!pdfViewer || !target) return;
+	const view = target.getBoundingClientRect();
+	const pages: number[] = [];
+	for (let n = 1; n <= pdfViewer.pagesCount; n++) {
+		const div = pageView(n)?.div;
+		if (!div) continue;
+		const rect = div.getBoundingClientRect();
+		if (rect.bottom > view.top && rect.top < view.bottom) pages.push(n);
+		// Pages run top to bottom, so the rest are below the pane.
+		else if (rect.top >= view.bottom) break;
+	}
+	if (
+		pages.length === visiblePages.length &&
+		pages.every((n, i) => n === visiblePages[i])
+	)
+		return;
+	visiblePages = pages;
+	emit("visible-pages", pages);
+}
+
 /** A page's view by its 1-based number (pdf.js leaves it untyped). */
 function pageView(pageNumber: number): PDFPageView | undefined {
 	return viewer?.getPageView(pageNumber - 1);
@@ -201,10 +244,36 @@ function scheduleFit() {
 	});
 }
 
+// Adding a finding: a selection reads as the boxes each page draws it in, a
+// mark per page (one page's text is the whole selection; across pages, each
+// page's own).
+const {
+	pending: pendingAdd,
+	label: addLabel,
+	hintRect,
+	pendingEntities,
+	cancel: cancelAdd,
+	confirm: confirmAdd,
+} = useAddEntity({
+	container,
+	resolve: (range) => {
+		const marks = pageMarks(range);
+		return marks.length ? { marks } : null;
+	},
+	marks: (selection) =>
+		selection.marks.map((mark) => ({
+			location: { kind: "rendered", page: mark.page, rects: mark.rects },
+			text:
+				selection.marks.length === 1 ? selection.text.trim() : mark.text,
+		})),
+	canAdd: () => props.canAdd,
+	add: (input) => emit("add-text-entity", input),
+});
+
 /** Each page's entities with geometry, so a page paints only its own. */
 const entitiesByPage = computed(() => {
 	const byPage = new Map<number, TextEntityView[]>();
-	for (const entity of props.entities) {
+	for (const entity of [...props.entities, ...pendingEntities.value]) {
 		// A source-only or metadata entity carries no page geometry.
 		if (entity.page == null || !entity.rects?.length) continue;
 		const onPage = byPage.get(entity.page);
@@ -272,6 +341,8 @@ function highlightBox(
 	// it's what the host's detail popover queries to position itself against the
 	// focused entity's chip, and what click → focus hit-tests for.
 	box.dataset.entity = entity.id;
+	// The pending selection's own style keys on its category attribute.
+	if (entity.category === "pending") box.dataset.category = "pending";
 	// `pointer-events:none`: the box must NOT capture the pointer, or it would
 	// block the pdf.js text layer beneath it from being selected (you could select
 	// everywhere except over a detected entity). Click → focus is handled by
@@ -289,6 +360,7 @@ function highlightBox(
 function closeDocument() {
 	generation++;
 	awaitingFirstDraw = false;
+	visiblePages = [];
 	viewer?.setDocument(null);
 	// Destroying the task also destroys its document and frees the worker's copy.
 	void loadingTask?.destroy();
@@ -370,6 +442,8 @@ function onPointerUp(event: PointerEvent) {
 	for (const box of container.value?.querySelectorAll<HTMLElement>(
 		`.${LAYER_CLASS} [data-entity]`,
 	) ?? []) {
+		// The pending selection's boxes aren't a finding to focus.
+		if (box.dataset.category === "pending") continue;
 		const r = box.getBoundingClientRect();
 		if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
 			hit = box.dataset.entity; // last match wins (topmost paint)
@@ -392,6 +466,16 @@ onBeforeUnmount(teardown);
     @pointerup="onPointerUp"
   >
     <div ref="viewerEl" class="pdfViewer" />
+
+    <!-- Add a missed finding: the card beside the selection, or a hint. -->
+    <AddEntityOverlay
+      v-model:label="addLabel"
+      :rect="pendingAdd?.rect ?? null"
+      :hint-rect="hintRect"
+      @confirm="confirmAdd"
+      @cancel="cancelAdd"
+      @dismiss-hint="hintRect = null"
+    />
   </div>
 </template>
 

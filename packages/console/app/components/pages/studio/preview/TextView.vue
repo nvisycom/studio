@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import CodeView from "./CodeView.vue";
-import AddEntityHint from "../entities/AddEntityHint.vue";
-import AddEntityPopover from "../entities/AddEntityPopover.vue";
+import AddEntityOverlay from "../entities/AddEntityOverlay.vue";
 import type { TextEntityView } from "#console/composables/studio/useTextEntities";
 import type {
 	AddTextEntityInput,
-	PendingAdd,
+	AddedTextLocation,
 } from "#console/composables/studio/useStudioRedaction";
+import { useAddEntity } from "#console/composables/studio/useAddEntity";
 import { useDocumentSegments } from "#console/composables/studio/useDocumentSegments";
-import { useSelectionOffset } from "#console/composables/studio/useSelectionOffset";
+import { charOffsets } from "#console/composables/studio/useSettledSelection";
 import type { StudioViewPhase } from "#console/composables/studio/useStudioView";
 
 /**
@@ -52,12 +52,6 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<Emits>();
 
 const { t } = useI18n();
-const { resolveLabel } = useLabels();
-
-// The catalog's generic "unresolved entity" label — a stable builtin id — used
-// as the default for a reviewer-added span, so a quick add doesn't force a label
-// choice. Only defaulted to when the deployment's catalog actually has it.
-const DEFAULT_ADD_LABEL = "unresolved";
 
 // Read the text from its blob URL; re-fetch when the file changes.
 const {
@@ -83,109 +77,52 @@ watch(
 	{ immediate: true },
 );
 
-// The pending add: the selection frozen when the popover opened — its byte span
-// (for the redaction edit + the document highlight), its text and rect (for the
-// popover). Frozen so the popover survives the browser selection collapsing when
-// the reviewer clicks the label picker.
-const pending = ref<PendingAdd | null>(null);
-// When a selection is made before detection completes (adding disabled), a hint
-// anchors here instead of the add popover — the selection itself stays untouched.
-const hintRect = ref<DOMRect | null>(null);
-const pendingLabel = ref("");
+/**
+ * Where a selection of the file's bytes sits, as the engine reads this file.
+ * Plain text decodes to itself, so its bytes are the span; JSON and XML decode
+ * to text that isn't the file (values without their syntax), so the selection
+ * names the file's own bytes and the engine resolves the text from them.
+ */
+function selectionLocation(bytes: {
+	start: number;
+	end: number;
+}): AddedTextLocation {
+	return props.fileKind === "json" || props.fileKind === "xml"
+		? { kind: "source", refs: [bytes] }
+		: { kind: "inline", ...bytes };
+}
 
-// The location descriptor shown in the add-entity popover: the selection's byte
-// range (the popover is modality-agnostic, so the caller supplies this).
-const pendingLocation = computed(() =>
-	pending.value
-		? t("studio.audit.bytes", {
-				start: pending.value.byteStart,
-				end: pending.value.byteEnd,
-			})
-		: "",
-);
-
-// While the popover is open, highlight the pending span with the same chip
-// treatment (a distinct `pending` category) so the reviewer keeps seeing what
-// they're about to add after the browser selection clears.
-const pendingEntity = computed<TextEntityView[]>(() =>
-	pending.value
-		? [
-				{
-					id: "__pending__",
-					modality: "text",
-					label: "",
-					category: "pending",
-					start: pending.value.byteStart,
-					end: pending.value.byteEnd,
-					decoded: true,
-					confidence: 1,
-				},
-			]
-		: [],
-);
+// Text selection → the file's bytes, for the add-a-finding flow.
+const codeContainer = ref<HTMLElement | null>(null);
+const {
+	pending: pendingAdd,
+	label: addLabel,
+	hintRect,
+	pendingEntities,
+	cancel: cancelAdd,
+	confirm: confirmAdd,
+} = useAddEntity({
+	container: codeContainer,
+	resolve: charOffsets,
+	marks: (selection) => [
+		{
+			location: selectionLocation(
+				charRangeToBytes(selection.start, selection.end),
+			),
+			text: selection.text,
+		},
+	],
+	canAdd: () => props.canAdd,
+	add: (input) => emit("add-text-entity", input),
+});
 
 // Formatting + highlight pipeline: prettify (JSON), syntax tokens, byte→char and
 // span reconciliation — yields the per-line coloured/flagged runs.
-const { lines, canAddEntities, charRangeToBytes } = useDocumentSegments({
+const { lines, charRangeToBytes } = useDocumentSegments({
 	text: textContent,
-	entities: () => [...props.entities, ...pendingEntity.value],
+	entities: () => [...props.entities, ...pendingEntities.value],
 	fileKind: () => props.fileKind,
 });
-
-// Adding is offered only once the detection is complete and the file supports
-// mapping a selection back to source bytes (plain text + JSON; see the segments
-// composable). CSV/DOCX exclude it.
-const addEnabled = computed(() => props.canAdd && canAddEntities.value);
-
-// Text selection → document char offsets, for the add-entity flow.
-const codeContainer = ref<HTMLElement | null>(null);
-const { selection, clear: clearSelection } = useSelectionOffset(codeContainer);
-
-// Open the add popover when the reviewer selects text (once addable). Convert the
-// selection to byte offsets and freeze it, then clear the native browser
-// selection: our own `pending` chip marks the span, so the blue selection doesn't
-// linger and compete with it.
-watch(selection, (sel) => {
-	if (!sel) {
-		hintRect.value = null;
-		return;
-	}
-	// Adding needs a completed detection. Before that, don't hijack the selection:
-	// leave the native selection intact (so copy/read works) and just show a hint
-	// anchored to it, so the reviewer learns why nothing happened.
-	if (!addEnabled.value) {
-		hintRect.value = sel.rect;
-		return;
-	}
-	hintRect.value = null;
-	pending.value = {
-		...charRangeToBytes(sel.start, sel.end),
-		text: sel.text,
-		rect: sel.rect,
-	};
-	// Default to "unresolved entity" when the catalog has it, else leave blank.
-	pendingLabel.value = resolveLabel(DEFAULT_ADD_LABEL) ? DEFAULT_ADD_LABEL : "";
-	window.getSelection()?.removeAllRanges();
-});
-
-function cancelAdd() {
-	pending.value = null;
-	pendingLabel.value = "";
-	clearSelection();
-	window.getSelection()?.removeAllRanges();
-}
-
-function confirmAdd() {
-	const p = pending.value;
-	if (!p || !pendingLabel.value) return;
-	emit("add-text-entity", {
-		byteStart: p.byteStart,
-		byteEnd: p.byteEnd,
-		label: pendingLabel.value,
-		text: p.text,
-	});
-	cancelAdd();
-}
 </script>
 
 <template>
@@ -202,20 +139,14 @@ function confirmAdd() {
       @focus-entity="emit('focus-entity', $event)"
     />
 
-    <!-- Add a missed entity: a detail-style card below the text selection. -->
-    <AddEntityPopover
-      v-model:label="pendingLabel"
-      :rect="pending?.rect ?? null"
-      :location="pendingLocation"
+    <!-- Add a missed finding: the card beside the selection, or a hint. -->
+    <AddEntityOverlay
+      v-model:label="addLabel"
+      :rect="pendingAdd?.rect ?? null"
+      :hint-rect="hintRect"
       @confirm="confirmAdd"
       @cancel="cancelAdd"
-    />
-
-    <!-- Hint when text is selected before detection completes. -->
-    <AddEntityHint
-      :rect="hintRect"
-      :message="t('studio.preview.addNeedsDetection')"
-      @dismiss="hintRect = null"
+      @dismiss-hint="hintRect = null"
     />
   </div>
 </template>

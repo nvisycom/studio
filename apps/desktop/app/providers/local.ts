@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
 	DocumentContext,
+	HiddenContentPolicy,
 	PartEntity,
 	Policy,
 	ReportSummary,
@@ -16,6 +17,7 @@ import type { Repository } from "#console/repositories/types";
 import { locateDocument, workspaceHandle } from "~/repositories/folder";
 import { policyDefinitions } from "~/repositories/policies";
 import { reconcileFolder } from "~/repositories/documents";
+import { createWorkspacesRepository } from "~/repositories/workspaces";
 import { currentRedactions } from "~/repositories/redaction-records";
 import {
 	getRun,
@@ -38,21 +40,23 @@ import { LOCAL_AUTHOR } from "~/repositories/store";
  * by the desktop plugin; the shared layer never imports it.
  */
 
-/** What the engine needs to run a detection: the governance policies and the
- *  effective per-run scope. */
+/** What the engine needs to run a detection: the governance policies, the
+ *  effective per-run scope, and what becomes of hidden content. */
 interface ResolvedSource {
 	/** The policy ids the run executes against (persisted so it can be redacted
 	 *  again offline). */
 	policyIds: string[];
 	policies: Policy[];
 	scope?: DocumentContext;
+	hiddenContent?: HiddenContentPolicy;
 }
 
 /**
  * Resolve a detection source to what the engine runs. A policy run takes the
  * given ids; a labels run is server-only and rejected here. Returns the
  * governance `Policy` definitions (not the workspace wrappers), which is what
- * the engine takes, plus the effective scope.
+ * the engine takes, plus the effective scope, and the hidden-content policy:
+ * the run's own, else the workspace's, as a server run falls back.
  */
 async function resolveSource(
 	repository: Repository,
@@ -68,10 +72,18 @@ async function resolveSource(
 		);
 	}
 	const { policyIds } = source;
+	const [policies, hiddenContent] = await Promise.all([
+		policyDefinitions(repository, ws, policyIds),
+		source.hiddenContent ??
+			createWorkspacesRepository()
+				.getWorkspace(ws)
+				.then((workspace) => workspace.settings.hiddenContent),
+	]);
 	return {
 		policyIds,
-		policies: await policyDefinitions(repository, ws, policyIds),
+		policies,
 		scope: source.scope,
+		...(hiddenContent ? { hiddenContent } : {}),
 	};
 }
 
@@ -160,19 +172,23 @@ export function createLocalDetectionProvider(
 	return {
 		async produce(input: DetectionInput): Promise<DetectionResult> {
 			const ws = workspaceId();
-			const { policyIds, policies, scope } = await resolveSource(
-				repository,
-				workspaceId,
-				input.source,
-			);
+			const [{ policyIds, policies, scope, hiddenContent }, document] =
+				await Promise.all([
+					resolveSource(repository, workspaceId, input.source),
+					locateDocument(ws, input.fileId),
+				]);
 			// The document already lives in the workspace folder, so the engine
 			// reads it from disk by (workspaceId, path) — no bytes cross IPC, and the
 			// id authorizes the folder. Runs synchronously, returns the report directly.
-			// `scope` is the effective per-run scope — the same scope a server run
-			// receives.
-			const document = await locateDocument(ws, input.fileId);
+			// `scope` is the effective per-run scope and `hiddenContent` what
+			// becomes of hidden content — the same a server run receives.
 			const detected = await invoke<Detected>("detect", {
-				request: { document, policies, ...(scope ? { context: scope } : {}) },
+				request: {
+					document,
+					policies,
+					...(scope ? { context: scope } : {}),
+					...(hiddenContent ? { hiddenContent } : {}),
+				},
 			});
 
 			// Persist the run so the detections list and restore-latest work offline.

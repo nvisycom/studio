@@ -126,16 +126,6 @@ function refreshSelectionRect() {
 const addSpan = ref<{ start: number; end: number } | null>(null);
 const addRect = ref<DOMRect | null>(null);
 const addLabel = ref("");
-// The span's time range, shown in the popover so the reviewer sees exactly which
-// stretch they're about to redact.
-const addLocation = computed(() =>
-	addSpan.value
-		? t("studio.audit.timeSpan", {
-				start: formatTimecode(addSpan.value.start),
-				end: formatTimecode(addSpan.value.end),
-			})
-		: "",
-);
 
 // How far to skip on the back/forward controls, in seconds (the podcast idiom).
 const SKIP_SECONDS = 10;
@@ -778,7 +768,6 @@ onBeforeUnmount(teardown);
     <AddEntityPopover
       v-model:label="addLabel"
       :rect="addRect"
-      :location="addLocation"
       @confirm="confirmAdd"
       @cancel="cancelAdd"
     />

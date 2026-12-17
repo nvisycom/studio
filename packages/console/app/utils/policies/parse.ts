@@ -4,6 +4,7 @@ import type {
 	Predicate,
 	TextRedaction,
 } from "@nvisy/sdk/datatypes";
+import { DEFAULT_FALLBACK } from "./build";
 import type {
 	AudioRedactionKind,
 	EditableAction,
@@ -115,10 +116,14 @@ function actionToEditable(action: ModalityRedactions): EditableAction {
 	return { modalities, stored: action };
 }
 
-/** The fallback action (or null) of a stored policy. */
-export function fallbackFromDefinition(policy: Policy): EditableAction | null {
-	return policy.fallback ? actionToEditable(policy.fallback) : null;
+/** The fallback action of a stored policy. */
+export function fallbackFromDefinition(policy: Policy): EditableAction {
+	return actionToEditable(policy.fallback);
 }
+
+/** The fallback a new policy starts with (see {@link DEFAULT_FALLBACK}). */
+export const defaultFallback = (): EditableAction =>
+	actionToEditable(DEFAULT_FALLBACK);
 
 /** The label scopes of a stored policy. */
 export function scopesFromDefinition(policy: Policy): EditableScope[] {

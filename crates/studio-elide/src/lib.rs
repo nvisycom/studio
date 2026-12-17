@@ -11,6 +11,7 @@ pub use crate::engine::{LocalEngine, Redaction};
 // the document, the pending report and its summary, the policy /
 // request-context / key inputs, the result and error types, and the
 // `governance` (policy schema) and `provider` modules.
+pub use elide_runtime::elide::content::HiddenContentPolicy;
 pub use elide_runtime::elide::{Error, ErrorKind, Result};
 pub use elide_runtime::file::Document;
 pub use elide_runtime::governance::policy::Policy;

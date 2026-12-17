@@ -11,9 +11,9 @@ import {
 } from "#console/components/ui/combobox";
 
 /**
- * A single-label picker over the label catalogue. The model is the chosen
- * label id, or "" for none. Compact enough for a table row; labels are grouped
- * by category and filtered by name.
+ * A single-label picker over the label catalogue, or just the labels in
+ * `only` when given. The model is the chosen label id, or "" for none. Compact
+ * enough for a table row; labels are grouped by category and filtered by name.
  */
 const { t } = useI18n();
 
@@ -21,12 +21,22 @@ defineOptions({ inheritAttrs: false });
 
 const model = defineModel<string>({ default: "" });
 
-defineProps<{
+const props = defineProps<{
 	placeholder?: string;
 	contentClass?: string;
+	/** The labels to offer; every catalogue label when unset. */
+	only?: readonly string[] | null;
 }>();
 
-const { sections, labelName, isLoading } = useLabelOptions();
+const { sections: catalogue, labelName, isLoading } = useLabelOptions();
+const sections = computed(() => {
+	const only = props.only ? new Set(props.only) : null;
+	if (!only) return catalogue.value;
+	return catalogue.value.flatMap((section) => {
+		const items = section.items.filter((item) => only.has(item.id));
+		return items.length ? [{ ...section, items }] : [];
+	});
+});
 </script>
 
 <template>

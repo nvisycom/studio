@@ -1,4 +1,4 @@
-import JSZip from "jszip";
+import { docxParts as readDocxParts } from "#console/utils/preview";
 import type { MaybeRefOrGetter, ShallowRef } from "vue";
 import { loadPdfjs, type PdfGlyph, pageGlyphs } from "#console/utils/preview";
 
@@ -68,14 +68,7 @@ export function useStudioContent(
 			docxParts.value = null;
 			if (!url || !isDocx) return;
 			try {
-				const buffer = await (await fetch(url)).arrayBuffer();
-				const zip = await JSZip.loadAsync(buffer);
-				const parts = new Map<string, Uint8Array>();
-				await Promise.all(
-					Object.values(zip.files)
-						.filter((f) => !f.dir)
-						.map(async (f) => parts.set(f.name, await f.async("uint8array"))),
-				);
+				const parts = await readDocxParts(url);
 				if (toValue(contentUrl) === url) docxParts.value = parts;
 			} catch {
 				if (toValue(contentUrl) === url) docxParts.value = null;

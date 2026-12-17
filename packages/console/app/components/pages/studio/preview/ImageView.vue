@@ -93,7 +93,7 @@ watch(
 				scrollWithin(box, root, {
 					block: "center",
 					inline: "center",
-					behavior: "smooth",
+					motion: "glide",
 				});
 		});
 	},
@@ -346,7 +346,6 @@ function cancelAdd() {
     <AddEntityPopover
       v-model:label="pendingLabel"
       :rect="pendingRect"
-      :location="t('studio.preview.imageRegion')"
       @confirm="confirmAdd"
       @cancel="cancelAdd"
     />

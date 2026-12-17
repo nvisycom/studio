@@ -6,11 +6,16 @@ import type {
 } from "@nvisy/sdk/datatypes";
 
 // The review resources a mutation can stale: the workspace queue (`useReviews`),
-// the per-document list (`useDocumentReviews`), and the open review's detail
-// (`useReview`, which holds status + assignees). Every review mutation
-// invalidates all three, so a change shows wherever it's rendered without a
-// reload.
-const REVIEW_RESOURCES = ["reviews", "document-reviews", "review"];
+// the per-document list (`useDocumentReviews`), the open review's detail
+// (`useReview`, which holds status + assignees), and its timeline, where every
+// assignment and status change is recorded. Every review mutation invalidates
+// all four, so a change shows wherever it's rendered without a reload.
+const REVIEW_RESOURCES = [
+	"reviews",
+	"document-reviews",
+	"review",
+	"review-timeline",
+];
 
 /** Approving needs a redaction to endorse, and the document has none yet. */
 export class NoRedactionToApproveError extends Error {

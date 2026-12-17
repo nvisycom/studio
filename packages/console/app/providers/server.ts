@@ -64,6 +64,9 @@ export function createServerDetectionProvider(
 					? { source: "policies", policyIds: source.policyIds }
 					: { source: "labels", labels: source.labels }),
 				...(source.scope ? { scope: source.scope } : {}),
+				...(source.hiddenContent
+					? { hiddenContent: source.hiddenContent }
+					: {}),
 			});
 			onStatus?.(created.status);
 

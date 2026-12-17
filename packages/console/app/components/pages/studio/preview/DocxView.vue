@@ -1,8 +1,22 @@
 <script setup lang="ts">
 // biome-ignore-all lint/suspicious/noExplicitAny: SuperDoc's extension ctx and anchor/decoration surfaces are broadly typed; we touch a narrow, guarded slice.
+import { toast } from "vue-sonner";
 import type { TextEntityView } from "#console/composables/studio/useTextEntities";
 import type { AddTextEntityInput } from "#console/composables/studio/useStudioRedaction";
 import type { StudioViewPhase } from "#console/composables/studio/useStudioView";
+import { useAddEntity } from "#console/composables/studio/useAddEntity";
+import {
+	docxParts,
+	headerFooterRefIds,
+	isRenderedDocxPart,
+	occurrenceByteRanges,
+	type PaintedSelection,
+	paintedSelection,
+	paragraphByteRanges,
+	runTextIn,
+	runTextIndex,
+} from "#console/utils/preview";
+import AddEntityOverlay from "../entities/AddEntityOverlay.vue";
 
 /**
  * Read-only Word (.docx) preview with detected-entity highlighting. One of the
@@ -19,10 +33,13 @@ import type { StudioViewPhase } from "#console/composables/studio/useStudioView"
  *
  * SuperDoc is heavy, so it's dynamically imported the first time a DOCX opens.
  *
- * NOTE: the reviewer "add entity by selecting text" flow is not wired here yet.
- * It needs a mapping from a SuperDoc selection back to a raw `document.xml` byte
- * span (what the redaction apply path consumes); that lands in a follow-up. The
- * `canAdd` prop and `add-text-entity` emit are kept so the parent contract is stable.
+ * On a complete detection a reviewer can select text to add it as a finding. A
+ * DOCX has no flat text on the client, so the selection is located by the raw
+ * bytes of the part's XML that hold it. SuperDoc's painted pages name each
+ * paragraph's block (Word's `w14:paraId`), story, and part, so the selection
+ * reads as ranges of paragraphs' text (see {@link paintedSelection}), which map
+ * onto their `<w:t>` runs (see {@link paragraphByteRanges}); a document without
+ * Word's ids falls back to which occurrence of the selected text it is.
  */
 // The studio-view contract, declared locally (Vue's defineProps/defineEmits
 // macros can't resolve a type imported through the `#console` alias as their
@@ -36,7 +53,7 @@ interface Props {
 	entities?: TextEntityView[];
 	/** Currently focused entity id, for the active style + scroll-into-view. */
 	activeEntityId?: string | null;
-	/** Whether the reviewer may add entities by selecting text (deferred). */
+	/** Whether the reviewer may add entities (the detection is complete). */
 	canAdd?: boolean;
 }
 interface Emits {
@@ -65,6 +82,8 @@ const container = ref<HTMLElement | null>(null);
 // paint on the first `onReady`. SuperDoc's public types are broad, so the
 // instance is narrowly typed.
 let superdoc: { destroy?: () => void } | null = null;
+// SuperDoc's document API (selection, search), once the extension is active.
+let docApi: any = null;
 // Rebuild all highlights (re-run the entity->anchor matching). Costly, so only
 // called when the entity set or the file changes.
 let refreshHighlights: (() => void) | null = null;
@@ -84,6 +103,13 @@ let repaintTimers: ReturnType<typeof setTimeout>[] = [];
 let highlightGeneration = 0;
 let desiredEntities: TextEntityView[] = [];
 let desiredActiveId: string | null = null;
+
+/** A header or footer story, as SuperDoc's document API addresses it. */
+const headerFooterStory = (refId: string) => ({
+	kind: "story",
+	storyType: "headerFooterPart",
+	refId,
+});
 
 /** The class the shared entity styling targets (see assets/css/entities.css). */
 const CHIP_CLASS = "overlay-chip";
@@ -119,6 +145,7 @@ async function render(url: string, target: HTMLElement) {
 			id: "studio.entities",
 			storage: () => ({}),
 			activate(ctx: any) {
+				docApi = ctx.doc;
 				const anchors = ctx.anchors.collection("studio.entities");
 				// Anchor id -> its entity, so the decoration provider can style each
 				// match by category / suppressed / active.
@@ -176,13 +203,7 @@ async function render(url: string, target: HTMLElement) {
 					try {
 						const listed = await ctx.doc.headerFooters?.parts?.list?.();
 						for (const part of listed?.items ?? []) {
-							stories.push({
-								in: {
-									kind: "story",
-									storyType: "headerFooterPart",
-									refId: part.refId,
-								},
-							});
+							stories.push({ in: headerFooterStory(part.refId) });
 						}
 					} catch {
 						// Header/footer enumeration unavailable — body-only is still valid.
@@ -190,39 +211,61 @@ async function render(url: string, target: HTMLElement) {
 					return stories;
 				};
 
-				// Locate each desired entity's text across all stories and anchor every
-				// match (all matches of an entity share its styling), then repaint.
-				// Async and re-entrant: a newer rebuild (or teardown) bumps
-				// `highlightGeneration`, so this one bails after its next `await` rather
-				// than replacing anchors with stale matches or scheduling repaints against
-				// a torn-down instance.
+				// Anchor each desired entity where it is: its raw byte refs read, through
+				// each part's run-text index, as ranges of paragraphs' text, addressed by
+				// Word's paragraph ids. A document without those ids falls back to
+				// searching each entity's text, once per distinct text and story; an
+				// entity whose refs hold no run text (they point at markup) isn't
+				// marked. Async and re-entrant: a newer rebuild (or teardown) bumps
+				// `highlightGeneration`, so this one bails after its next `await`
+				// rather than replacing anchors with stale ones or scheduling repaints
+				// against a torn-down instance.
 				const rebuild = async () => {
 					const generation = ++highlightGeneration;
 					const isCurrent = () => generation === highlightGeneration;
 					const next: any[] = [];
 					const nextByAnchor = new Map<string, TextEntityView>();
-					const stories = await storiesToSearch();
-					if (!isCurrent()) return;
-					for (const entity of desiredEntities) {
-						if (!entity.text) continue;
-						for (const story of stories) {
-							try {
-								const result = await ctx.doc.query.match({
-									select: { type: "text", pattern: entity.text },
-									...(story ?? {}),
-								});
-								// A rebuild that started later has superseded us; drop these
-								// (now stale) matches instead of racing it to `anchors.replace`.
-								if (!isCurrent()) return;
-								for (const item of result?.items ?? []) {
-									const anchor = ctx.anchors.from(item.target);
-									nextByAnchor.set(anchor.id, entity);
-									next.push(anchor);
-								}
-							} catch {
-								// A single entity/story that can't be located is skipped.
-							}
+					const mark = (target: unknown, entity: TextEntityView) => {
+						try {
+							const anchor = ctx.anchors.from(target);
+							nextByAnchor.set(anchor.id, entity);
+							next.push(anchor);
+						} catch {
+							// A target SuperDoc can't anchor just isn't marked.
 						}
+					};
+
+					const zip = await parts().catch(() => null);
+					if (!isCurrent()) return;
+					const refIds = zip ? headerFooterRefIds(zip) : new Map();
+					const searched = new Map<string, TextEntityView[]>();
+					for (const entity of desiredEntities) {
+						const targets = zip ? targetsOf(entity, zip, refIds) : null;
+						if (targets) {
+							for (const target of targets) mark(target, entity);
+						} else if (entity.text) {
+							const same = searched.get(entity.text);
+							if (same) same.push(entity);
+							else searched.set(entity.text, [entity]);
+						}
+					}
+					if (searched.size) {
+						const stories = await storiesToSearch();
+						if (!isCurrent()) return;
+						for (const [text, entities] of searched)
+							for (const story of stories) {
+								try {
+									const result = await ctx.doc.query.match({
+										select: { type: "text", pattern: text },
+										...(story ?? {}),
+									});
+									if (!isCurrent()) return;
+									for (const item of result?.items ?? [])
+										for (const entity of entities) mark(item.target, entity);
+								} catch {
+									// A text/story that can't be searched is skipped.
+								}
+							}
 					}
 					// Publish atomically: the anchor->entity map and the anchor set are
 					// swapped together only once we know this rebuild is still current, so
@@ -324,20 +367,195 @@ function teardown() {
 		// best-effort
 	}
 	superdoc = null;
+	docApi = null;
 	refreshHighlights = null;
 	applyActive = null;
+	targetCache = new WeakMap();
 }
+
+// Each entity's targets, by its refs (which a keep toggle leaves as they are),
+// so a rebuild only places what's new. Dropped with the file.
+let targetCache = new WeakMap<object, unknown[] | null>();
+
+/** An entity's targets (see {@link refTargets}), placed once per refs. */
+function targetsOf(
+	entity: TextEntityView,
+	zip: Map<string, Uint8Array>,
+	refIds: Map<string, string>,
+): unknown[] | null {
+	const refs = entity.sourceRefs;
+	if (!refs) return null;
+	if (!targetCache.has(refs))
+		targetCache.set(refs, refTargets(refs, zip, refIds));
+	return targetCache.get(refs) ?? null;
+}
+
+/**
+ * Where raw byte refs sit, as SuperDoc text targets: in each part the document
+ * renders, the ranges of paragraphs' text they hold, in that part's story.
+ * Empty when they hold no run text (nothing to mark); null when they can't be
+ * placed this way (none in a rendered part, a part without Word's paragraph
+ * ids, or a story SuperDoc isn't addressed by), so the text is searched
+ * instead.
+ */
+function refTargets(
+	allRefs: { part?: string; start: number; end: number }[] | undefined,
+	zip: Map<string, Uint8Array>,
+	refIds: Map<string, string>,
+): unknown[] | null {
+	const refs = allRefs?.filter((ref) => isRenderedDocxPart(ref.part));
+	if (!refs?.length) return null;
+	const byPart = new Map<string, { start: number; end: number }[]>();
+	for (const ref of refs) {
+		const name = ref.part ?? "word/document.xml";
+		const list = byPart.get(name);
+		if (list) list.push(ref);
+		else byPart.set(name, [ref]);
+	}
+	const targets: unknown[] = [];
+	for (const [name, ranges] of byPart) {
+		const bytes = zip.get(name);
+		if (!bytes) return null;
+		const index = runTextIndex(bytes);
+		if (!index.some((p) => p.paraId)) return null;
+		const refId = refIds.get(name);
+		if (name !== "word/document.xml" && !refId) return null;
+		const { segments } = runTextIn(index, ranges);
+		if (!segments.length) continue;
+		targets.push({
+			kind: "text",
+			segments,
+			...(refId ? { story: headerFooterStory(refId) } : {}),
+		});
+	}
+	return targets;
+}
+
+/** The open file's zip entries, shared with the detection's content. */
+function parts(): Promise<Map<string, Uint8Array>> {
+	const url = props.contentUrl;
+	return url
+		? docxParts(url)
+		: Promise.reject(new Error("No document is open."));
+}
+
+/** A painted story as SuperDoc's document API addresses it. */
+function storyLocator(story: string): unknown {
+	const [kind, refId] = story.split(":");
+	return (kind === "header" || kind === "footer") && refId
+		? headerFooterStory(refId)
+		: undefined;
+}
+
+/** Which occurrence of `text` a segment is, as SuperDoc's search counts. */
+async function occurrenceOf(
+	text: string,
+	segment: { blockId: string; range: { start: number } },
+	story: unknown,
+): Promise<number | null> {
+	const result = await docApi?.query.match({
+		select: { type: "text", pattern: text },
+		...(story ? { in: story } : {}),
+	});
+	const items: any[] = result?.items ?? [];
+	const index = items.findIndex((item) => {
+		const first = item.target?.segments?.[0] ?? item.target;
+		return (
+			first?.blockId === segment.blockId &&
+			first?.range?.start === segment.range.start
+		);
+	});
+	return index < 0 ? null : index;
+}
+
+// Whitespace aside, whether two texts say the same (a selection's text keeps
+// line breaks between paragraphs; their runs don't).
+const sameText = (a: string, b: string) =>
+	a.replace(/\s+/g, "") === b.replace(/\s+/g, "");
+
+/**
+ * A painted selection as the raw bytes of the part's XML that hold it, or null
+ * when it can't be placed or the bytes don't hold what was selected. Each
+ * paragraph is found by Word's id; a document without them places a
+ * single-paragraph selection by occurrence.
+ */
+async function placeSelection(
+	at: PaintedSelection,
+	text: string,
+): Promise<{ part: string; start: number; end: number }[] | null> {
+	const part = (await parts()).get(at.part);
+	if (!part || !at.segments.length) return null;
+	let ranges: { start: number; end: number }[] | null = null;
+	if (at.wordIds) {
+		const placed = at.segments.map((seg) =>
+			paragraphByteRanges(part, seg.blockId, seg.range),
+		);
+		if (
+			placed.every(Boolean) &&
+			sameText(placed.map((p) => p!.text).join(""), text)
+		)
+			ranges = placed.flatMap((p) => p!.ranges);
+	} else if (at.segments.length === 1) {
+		const occurrence = await occurrenceOf(
+			text,
+			at.segments[0]!,
+			storyLocator(at.story),
+		);
+		if (occurrence != null)
+			ranges = occurrenceByteRanges(part, text, occurrence);
+	}
+	return ranges?.length
+		? ranges.map((range) => ({ part: at.part, ...range }))
+		: null;
+}
+
+// Adding a finding: a selection on the painted pages is placed in the part's
+// bytes, and its pending mark is highlighted like a finding at those bytes.
+const {
+	pending: pendingAdd,
+	label: addLabel,
+	hintRect,
+	pendingEntities,
+	cancel: cancelAdd,
+	confirm: confirmAdd,
+} = useAddEntity({
+	container,
+	resolve: (range) => {
+		const at = paintedSelection(container.value ?? document, range);
+		return at?.segments.length ? { at } : null;
+	},
+	marks: async (selection) => {
+		const text = selection.text.trim();
+		const refs = await placeSelection(selection.at, text);
+		return refs ? [{ location: { kind: "source", refs }, text }] : null;
+	},
+	canAdd: () => props.canAdd,
+	add: (input) => emit("add-text-entity", input),
+	unplaced: (error) =>
+		toast.error(t("studio.preview.addUnplaced"), {
+			...(error ? { description: getErrorMessage(error, "") } : {}),
+		}),
+});
+// A pending add belongs to its file.
+watch(() => props.contentUrl, cancelAdd);
+
+// The entities the document highlights: the findings, and a pending add.
+const highlighted = computed(() =>
+	pendingEntities.value.length
+		? [...props.entities, ...pendingEntities.value]
+		: props.entities,
+);
 
 // Keep the desired highlight state in sync with props, and repaint if the
 // extension is already live. If it isn't yet (mount in flight), the update is
 // still recorded in the refs, so `onReady` picks it up.
 watch(
-	() => props.entities,
+	highlighted,
 	(entities) => {
 		desiredEntities = entities;
 		refreshHighlights?.();
 	},
-	{ deep: true, immediate: true },
+	{ immediate: true },
 );
 watch(
 	() => props.activeEntityId,
@@ -389,7 +607,21 @@ onBeforeUnmount(teardown);
          surface, so the target grows to content (the canvas above scrolls); a
          min-height keeps it measurable at mount. Loading and error UI are owned
          by the host, driven by the `phase` events this view emits. -->
-    <div ref="container" class="studio-docx min-h-full w-full" @click="onClick" />
+    <div
+      ref="container"
+      class="studio-docx min-h-full w-full"
+      @click="onClick"
+    />
+
+    <!-- Add a missed finding: the card beside the selection, or a hint. -->
+    <AddEntityOverlay
+      v-model:label="addLabel"
+      :rect="pendingAdd?.rect ?? null"
+      :hint-rect="hintRect"
+      @confirm="confirmAdd"
+      @cancel="cancelAdd"
+      @dismiss-hint="hintRect = null"
+    />
   </div>
 </template>
 

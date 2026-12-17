@@ -19,6 +19,7 @@ import {
 	buildDefinition,
 	csvToList,
 	rulesFromDefinition,
+	defaultFallback,
 	fallbackFromDefinition,
 	scopesFromDefinition,
 	actionValid,
@@ -107,16 +108,9 @@ function modalityList(modalities: Modality[]): string {
 const displayName = ref("");
 const description = ref("");
 const rules = ref<EditableRule[]>([]);
-// The fallback always exists in the editor; with nothing set it saves as none,
-// unless the stored policy had an empty one: that one stops the policy chain
-// too, so it's kept.
-const fallback = ref<EditableAction>({ modalities: {} });
-const keepsEmptyFallback = ref(false);
-const hasFallback = computed(
-	() =>
-		keepsEmptyFallback.value ||
-		Object.keys(fallback.value.modalities ?? {}).length > 0,
-);
+// The fallback always exists, in every modality: a new policy starts from the
+// engine's own, and a modality left unset saves as that.
+const fallback = ref<EditableAction>(defaultFallback());
 const scopes = ref<EditableScope[]>([]);
 
 // What the rules tab has open on the right: a rule (by key) or the fallback.
@@ -283,16 +277,13 @@ function ruleProblem(rule: EditableRule): string | null {
 }
 const metaValid = computed(() => displayName.value.trim().length >= 3);
 const definitionValid = computed(() => {
-	// Rules are optional, but the policy has to do something: a rule or a
-	// fallback. A scope carrying labels needs a name, or the save would drop it.
-	const doesSomething = rules.value.length > 0 || hasFallback.value;
+	// Rules are optional; the fallback redacts whatever they leave. A scope
+	// carrying labels needs a name, or the save would drop it.
 	if (!actionValid(fallback.value)) return false;
 	const scopesNamed = scopes.value.every(
 		(s) => s.labels.length === 0 || s.name.trim().length > 0,
 	);
-	return (
-		doesSomething && scopesNamed && rules.value.every((r) => !ruleProblem(r))
-	);
+	return scopesNamed && rules.value.every((r) => !ruleProblem(r));
 });
 const isValid = computed(() => metaValid.value && definitionValid.value);
 
@@ -305,7 +296,7 @@ function currentInput() {
 		displayName: displayName.value,
 		description: description.value,
 		rules: rules.value,
-		fallback: hasFallback.value ? fallback.value : null,
+		fallback: fallback.value,
 		scopes: scopes.value,
 	};
 }
@@ -341,7 +332,7 @@ function definitionSnapshot(): string {
 						action: r.action,
 					},
 		),
-		fallback: hasFallback.value ? fallback.value : null,
+		fallback: fallback.value,
 		scopes: scopes.value.map((s) => ({
 			name: s.name.trim(),
 			description: s.description?.trim() ?? "",
@@ -378,11 +369,7 @@ function populate(policy: WorkspacePolicy | null) {
 		try {
 			const { definition } = policy;
 			rules.value = rulesFromDefinition(definition);
-			fallback.value = fallbackFromDefinition(definition) ?? {
-				modalities: {},
-			};
-			keepsEmptyFallback.value =
-				!!definition.fallback && Object.keys(definition.fallback).length === 0;
+			fallback.value = fallbackFromDefinition(definition);
 			scopes.value = scopesFromDefinition(definition);
 			unreadable.value = null;
 		} catch (err) {
@@ -392,8 +379,7 @@ function populate(policy: WorkspacePolicy | null) {
 		displayName.value = "";
 		description.value = "";
 		rules.value = [];
-		fallback.value = { modalities: {} };
-		keepsEmptyFallback.value = false;
+		fallback.value = defaultFallback();
 		scopes.value = [];
 		unreadable.value = null;
 	}
@@ -457,12 +443,6 @@ async function saveEdit() {
 	if (!(await props.save(props.policy.id, updates))) return;
 	metaBaseline.value = sentMeta;
 	definitionBaseline.value = sentDefinition;
-	// The saved policy is the baseline now: an empty fallback is kept from here
-	// on only if one was just saved.
-	if (updates.definition) {
-		const saved = updates.definition.fallback;
-		keepsEmptyFallback.value = !!saved && Object.keys(saved).length === 0;
-	}
 }
 
 // Saving lives in the page's header; it drives the form through these.

@@ -1,5 +1,6 @@
 import type {
 	Artifacts,
+	ContentKind,
 	EntityOrigin,
 	ReportSummary,
 } from "@nvisy/sdk/datatypes";
@@ -49,6 +50,21 @@ function documentContentPart<P extends { id: string[] }>(
  */
 
 /**
+ * Where a finding sits, as the reviewer reads it: on the page (shown), in
+ * hidden content (metadata, a comment, text the page never shows, anything
+ * with no position), or in content embedded in the document (an image inside a
+ * PDF).
+ */
+export type Placement = "page" | "hidden" | "embedded";
+
+/**
+ * What revealing a finding does: focus its mark in the preview, turn to its
+ * page (it's on one but has no mark, like text the page never shows), or
+ * nothing (no position the preview can show).
+ */
+export type Reveal = "mark" | "page" | "none";
+
+/**
  * The modality-agnostic fields every entity view carries. Each modality's view
  * extends this with its own location shape (text: byte offsets; image: a box;
  * audio: a time span).
@@ -79,6 +95,29 @@ export interface BaseEntityView {
 	suppressed?: boolean;
 	/** Whether the reviewer added this entity by hand (vs. detected). */
 	added?: boolean;
+	/** Where it sits (see {@link Placement}). */
+	placement: Placement;
+	/** What revealing it does (see {@link Reveal}). */
+	reveal: Reveal;
+	/**
+	 * The part of the document it's in, as a path, when that isn't the
+	 * document's own content: an image embedded in a PDF (`["img-140-0"]`),
+	 * that image's EXIF (`["img-140-0", "#exif"]`). The preview shows only the
+	 * document's own content, so a finding with a part isn't on it.
+	 */
+	part?: string[];
+	/**
+	 * The kind of content it's in when that isn't the document's body: a
+	 * comment or tracked change its format flagged, or the part it's in (an
+	 * image's metadata, its alternative text).
+	 */
+	kind?: ContentKind;
+	/**
+	 * Whether its format flagged it as hidden content for a reviewer to decide
+	 * on, rather than detection finding it: keeping one is a hidden-content
+	 * choice, not a suppress edit.
+	 */
+	flagged?: boolean;
 }
 
 /**
@@ -89,6 +128,7 @@ export interface BaseEntityView {
 export function provenance(entity: {
 	origins: EntityOrigin[];
 	language?: string;
+	kind?: ContentKind;
 }) {
 	const birth = entity.origins[0];
 	const kind = birth?.kind;
@@ -99,6 +139,8 @@ export function provenance(entity: {
 		detector: detectorKind ? birth?.matched_by : undefined,
 		detectorKind,
 		language: entity.language,
+		kind: entity.kind,
+		...(entity.kind ? { flagged: true } : {}),
 	};
 }
 
@@ -234,6 +276,16 @@ export function categorize<T extends BaseEntityView>(
 		else byCategory.set(category, [enriched]);
 	}
 
+	return toSections(byCategory);
+}
+
+/**
+ * Category sections from each category's label groups: each counted, in
+ * category order with the uncategorized last.
+ */
+function toSections<T extends BaseEntityView>(
+	byCategory: Map<string | null, LabelGroup<T>[]>,
+): CategorizedGroup<T>[] {
 	return Array.from(byCategory, ([category, labels]) => ({
 		category,
 		count: labels.reduce((n, l) => n + l.items.length, 0),
@@ -243,4 +295,42 @@ export function categorize<T extends BaseEntityView>(
 		if (b.category === null) return -1;
 		return a.category.localeCompare(b.category);
 	});
+}
+
+/**
+ * Merge category sections built apart (one per source of findings) into one
+ * list: a category's labels, and a label's findings and clusters, come
+ * together, in the order the sections are given.
+ */
+export function mergeCategorized<T extends BaseEntityView>(
+	...sources: CategorizedGroup<T>[][]
+): CategorizedGroup<T>[] {
+	const byCategory = new Map<string | null, Map<string, LabelGroup<T>>>();
+	for (const source of sources)
+		for (const section of source) {
+			const labels =
+				byCategory.get(section.category) ?? new Map<string, LabelGroup<T>>();
+			byCategory.set(section.category, labels);
+			for (const group of section.labels) {
+				const known = labels.get(group.label);
+				labels.set(
+					group.label,
+					known
+						? {
+								...known,
+								items: [...known.items, ...group.items],
+								clusters: [...known.clusters, ...group.clusters],
+							}
+						: group,
+				);
+			}
+		}
+	return toSections(
+		new Map(
+			Array.from(byCategory, ([category, labels]) => [
+				category,
+				[...labels.values()],
+			]),
+		),
+	);
 }

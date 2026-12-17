@@ -65,7 +65,11 @@ const assignedIds = computed(() => props.review.assignees.map((a) => a.id));
         >
           {{ t("reviews.detail.sidebar.reviewers") }}
         </h3>
-        <ReviewerPicker :assigned="assignedIds" @select="emit('assign', $event)" />
+        <ReviewerPicker
+          :assigned="assignedIds"
+          @select="emit('assign', $event)"
+          @deselect="emit('unassign', $event)"
+        />
       </div>
       <p
         v-if="review.assignees.length === 0"

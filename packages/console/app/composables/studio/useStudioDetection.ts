@@ -1,10 +1,15 @@
 import type {
+	HiddenContentPolicy,
 	WorkspaceDetection,
 	WorkspaceDetectionSummary,
 } from "@nvisy/sdk/datatypes";
 import type { MaybeRefOrGetter } from "vue";
 import type { StudioContent } from "#console/composables/studio/useStudioContent";
 import type { DetectionSource } from "#console/providers/types";
+import {
+	sameHiddenPolicy,
+	workspaceHiddenPolicy,
+} from "#console/utils/hidden-content";
 
 /** Lifecycle phase of the studio's detection. `complete` = analysis ready. */
 export type StudioDetectionPhase =
@@ -43,7 +48,7 @@ export function useStudioDetection(
 	// double up; a local, in-session run has no such stream, so the studio fires
 	// the native one itself. No-op on web / server / when the event is disabled.
 	const { notifications: native } = useNativeNotifications();
-	const { currentWorkspaceIsLocal } = useWorkspaces();
+	const { currentWorkspace, currentWorkspaceIsLocal } = useWorkspaces();
 	function notifyLocal(
 		event: string,
 		message: { title: string; body: string },
@@ -77,6 +82,23 @@ export function useStudioDetection(
 	const newPolicyIds = ref<string[]>([]);
 	const newCountries = ref<string[]>([]);
 	const newLanguages = ref<string[]>([]);
+	// What becomes of hidden content is the workspace's policy unless the
+	// reviewer chooses otherwise for this run: their choice is kept only while
+	// it differs from the workspace's.
+	const workspaceHidden = computed(() =>
+		workspaceHiddenPolicy(currentWorkspace.value?.settings),
+	);
+	const hiddenOverride = ref<HiddenContentPolicy | null>(null);
+	const newHiddenContent = computed<HiddenContentPolicy>({
+		get: () => hiddenOverride.value ?? workspaceHidden.value,
+		set: (policy) => {
+			hiddenOverride.value = sameHiddenPolicy(policy, workspaceHidden.value)
+				? null
+				: policy;
+		},
+	});
+	/** Whether this run's hidden-content policy departs from the workspace's. */
+	const hiddenContentChanged = computed(() => hiddenOverride.value != null);
 
 	function resetNewDetection() {
 		newSource.value = defaultSource();
@@ -84,6 +106,7 @@ export function useStudioDetection(
 		newPolicyIds.value = [];
 		newCountries.value = [];
 		newLanguages.value = [];
+		hiddenOverride.value = null;
 	}
 
 	// The optional per-run scope as the SDK `DocumentContext` shape, or undefined
@@ -120,16 +143,18 @@ export function useStudioDetection(
 	// document's content; image from the report's boxes), so the audit list,
 	// count, and redaction work the same whether the file is a document or an
 	// image.
-	const { entities, categorizedGroups, count } = useStudioEntities(
-		report,
-		content,
-	);
+	const { entities, contentEntities, categorizedGroups, count } =
+		useStudioEntities(report, content);
 
 	// The file's detections, newest-first — the list the reviewer picks from. On
 	// file open it's fetched and the newest is auto-selected (its report shown),
 	// so opening a file still lands on a result, with the rest a switch away. A
 	// new run prepends its detection and selects it.
 	const detections = ref<WorkspaceDetectionSummary[]>([]);
+	/** The detection shown, from the file's list. */
+	const shownDetection = computed(
+		() => detections.value.find((d) => d.id === detectionId.value) ?? null,
+	);
 	const selectedDetectionId = ref<string | null>(null);
 	// A load token so a slow list fetch or poll for a file or detection the user
 	// has since switched away from can't overwrite newer state.
@@ -216,25 +241,24 @@ export function useStudioDetection(
 	}
 
 	// The detection source for the chosen kind, or null when nothing runnable is
-	// selected yet (no labels / no policies). Scope rides along on either kind.
+	// selected yet (no labels / no policies). Scope and the hidden-content
+	// choice ride along on either kind; a run that keeps the workspace's
+	// hidden-content policy leaves it unsaid, so the workspace's applies.
 	const activeSource = computed<DetectionSource | null>(() => {
 		const scope = newScope.value;
+		const hiddenContent = hiddenOverride.value;
+		const extras = {
+			...(scope && { scope }),
+			...(hiddenContent && { hiddenContent }),
+		};
 		switch (newSource.value) {
 			case "labels":
 				return newLabels.value.length
-					? {
-							kind: "labels",
-							labels: [...newLabels.value],
-							...(scope && { scope }),
-						}
+					? { kind: "labels", labels: [...newLabels.value], ...extras }
 					: null;
 			case "policies":
 				return newPolicyIds.value.length
-					? {
-							kind: "policy",
-							policyIds: [...newPolicyIds.value],
-							...(scope && { scope }),
-						}
+					? { kind: "policy", policyIds: [...newPolicyIds.value], ...extras }
 					: null;
 		}
 	});
@@ -366,6 +390,9 @@ export function useStudioDetection(
 		newPolicyIds,
 		newCountries,
 		newLanguages,
+		newHiddenContent,
+		hiddenContentChanged,
+		shownDetection,
 		// The file's detections + which one is shown, and a switcher.
 		detections,
 		selectedDetectionId,
@@ -377,6 +404,7 @@ export function useStudioDetection(
 		detectionFileName,
 		errorMessage,
 		entities,
+		contentEntities,
 		categorizedGroups,
 		count,
 		canRun,

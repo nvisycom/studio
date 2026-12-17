@@ -248,8 +248,9 @@ export interface PolicyInput {
 	displayName: string;
 	description?: string;
 	rules: EditableRule[];
-	/** Catch-all action when no rule matches; null/undefined = none. */
-	fallback?: EditableAction | null;
+	/** Catch-all action when no rule matches; a modality it leaves unset
+	 *  takes the default (see `DEFAULT_FALLBACK`). */
+	fallback: EditableAction;
 	/** Named label sets this policy detects; rules reference them by name. */
 	scopes?: EditableScope[];
 }

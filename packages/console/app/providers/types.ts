@@ -1,6 +1,7 @@
 import type {
 	Artifacts,
 	DocumentContext,
+	HiddenContentPolicy,
 	PartEntity,
 	ReportSummary,
 	WorkspaceDetectionSummary,
@@ -33,11 +34,13 @@ import type {
  *   types without authoring or saving anything.
  *
  * Both carry an optional per-run {@link DocumentContext} scope (jurisdictions,
- * languages, document labels) applied to the run.
+ * languages, document labels) applied to the run, and what becomes of the
+ * document's hidden content ({@link HiddenContentPolicy}; unset strips it all).
  */
-export type DetectionSource =
-	| { kind: "policy"; policyIds: string[]; scope?: DocumentContext }
-	| { kind: "labels"; labels: string[]; scope?: DocumentContext };
+export type DetectionSource = (
+	| { kind: "policy"; policyIds: string[] }
+	| { kind: "labels"; labels: string[] }
+) & { scope?: DocumentContext; hiddenContent?: HiddenContentPolicy };
 
 /** Everything a detection run needs, from data the studio page already holds. */
 export interface DetectionInput {

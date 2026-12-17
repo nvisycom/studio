@@ -61,7 +61,6 @@ const { certificate, isLoading, error, refresh, downloadPdf } =
 useHead({ title: () => t("certificates.title") });
 
 const doc = computed(() => certificate.value?.certificate);
-const redaction = computed(() => doc.value?.redaction);
 const consoleOrigin = useConsoleOrigin();
 const verifyUrl = computed(() =>
 	certificate.value && consoleOrigin.origin.value
@@ -166,7 +165,7 @@ const state = computed(() =>
 
 /** The findings table's groups; one with no rows isn't shown. */
 const groups = computed<CertificateFindingGroup[]>(() => {
-	const r = redaction.value;
+	const r = doc.value;
 	if (!r) return [];
 	const stripped = new Map<string, number>();
 	for (const item of r.stripped)
@@ -190,7 +189,7 @@ const groups = computed<CertificateFindingGroup[]>(() => {
 			title: t("certificates.stripped.title"),
 			rows: [...stripped].map(([kind, count]) => ({
 				key: kind,
-				label: t(`certificates.stripped.kind.${kind}`),
+				label: t(`common.contentKind.${kind}`),
 				count,
 			})),
 		},
@@ -220,7 +219,7 @@ const breadcrumb = computed<BreadcrumbStep[]>(() => [
 		: []),
 ]);
 
-const withheldCount = computed(() => redaction.value?.withheld.length ?? 0);
+const withheldCount = computed(() => doc.value?.withheld.length ?? 0);
 
 const isDownloading = ref(false);
 async function download() {
@@ -270,7 +269,7 @@ async function download() {
     <LoadingState v-if="isLoading" class="flex-1" />
 
     <EmptyState
-      v-else-if="error || !certificate || !doc || !redaction"
+      v-else-if="error || !certificate || !doc"
       class="flex-1"
       :icon="AlertTriangle"
       :title="t('common.errors.loadFailed')"

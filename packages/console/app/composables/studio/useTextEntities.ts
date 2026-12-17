@@ -1,5 +1,10 @@
-import type { ReportSummary, UnitBoundingBox } from "@nvisy/sdk/datatypes";
+import type {
+	ReportSummary,
+	TabularLocation,
+	UnitBoundingBox,
+} from "@nvisy/sdk/datatypes";
 import type { MaybeRefOrGetter } from "vue";
+import { isHiddenKind } from "#console/utils/hidden-content";
 import type { StudioContent } from "#console/composables/studio/useStudioContent";
 import {
 	type BaseEntityView,
@@ -81,20 +86,6 @@ export interface TextEntityView extends BaseEntityView {
 	 * preview maps these onto its rendered runs.
 	 */
 	sourceRefs?: DocxSourceRef[];
-	/**
-	 * Whether this entity has an on-page location the preview can highlight and
-	 * scroll to. False for entities detected only in document metadata (e.g. a
-	 * DOCX hyperlink target in `word/_rels/...`, which isn't visible body text) —
-	 * their value still shows in the list, but the row isn't clickable. Defaults
-	 * to true for plain text / tabular, which are always locatable.
-	 */
-	locatable?: boolean;
-	/**
-	 * Whether a PDF entity lies in text the page never shows: an invisible or
-	 * clipped-away layer, still in the file (copyable, searchable) but with no
-	 * box to highlight. Such an entity is on its page but not locatable.
-	 */
-	hidden?: boolean;
 }
 
 /**
@@ -138,6 +129,27 @@ function sourcePosition(item: TextEntityView): string {
  * no flat text, from the part bytes its raw-source spans (`sourceRefs`) index;
  * for a PDF, read off the glyphs inside its boxes.
  */
+/**
+ * A tabular location as the highlight places it: its cell, and the byte span
+ * within the cell's value (unset is the whole cell). In-cell offsets are real
+ * (decoded from the cell text); the cell disambiguates them across cells.
+ */
+export function tabularPlacement(
+	location: TabularLocation,
+): Pick<TextEntityView, "modality" | "start" | "end" | "decoded" | "cell"> {
+	return {
+		modality: "tabular",
+		start: location.span?.start ?? 0,
+		end: location.span?.end ?? Number.POSITIVE_INFINITY,
+		decoded: true,
+		cell: {
+			row: location.row_index,
+			column: location.column_index,
+			columnName: location.column_name,
+		},
+	};
+}
+
 export function useTextEntities(
 	report: MaybeRefOrGetter<ReportSummary | null>,
 	content?: MaybeRefOrGetter<StudioContent | null>,
@@ -217,25 +229,25 @@ export function useTextEntities(
 					matched = docxMatchedText(parts, sourceRefs);
 				else if (page != null && rects?.length)
 					matched = glyphValue(glyphPages?.get(page), rects, end - start);
-				// Locatable unless the entity has source refs and none target a
-				// rendered part (document body, header, footer, notes) — i.e. it's
-				// metadata-only (a DOCX hyperlink target in `.rels`). No source refs
-				// means a plain body / rendered position, so plain-text/JSON/PDF
-				// entities stay locatable regardless of fetch state.
-				//
-				// A rendered (PDF) entity with no boxes is in text the page never
-				// shows (hidden). One with boxes also needs usable geometry: if none
-				// are valid unit boxes (upstream sent raw points or negative
-				// coordinates), it can't be placed on the document. Either way it's
-				// not locatable — the audit row says why, and no highlight/popover is
-				// attempted.
-				const hidden = loc.kind === "rendered" && !rects?.length;
-				const hasUsableGeometry =
-					loc.kind !== "rendered" || (!hidden && !!rects?.some(isUnitRect));
-				const locatable =
-					hasUsableGeometry &&
-					(!sourceRefs?.length ||
-						sourceRefs.some((r) => isRenderedDocxPart(r.part)));
+				// Where it sits and what revealing it does:
+				// - A rendered (PDF) entity with no boxes is in text the page never
+				//   shows: hidden, and revealing it turns to its page.
+				// - One whose source refs reach no rendered part (document body,
+				//   header, footer, notes) is off the page, like a DOCX hyperlink
+				//   target in `.rels`: hidden, with nothing to reveal.
+				// - One whose boxes aren't valid unit boxes (upstream sent raw points
+				//   or negative coordinates) is on the page but can't be placed, so
+				//   its row warns instead.
+				// - Hidden content its format flagged (a comment) is hidden too.
+				// No source refs means a plain body or rendered position, so plain
+				// text, JSON, and PDF entities are on the page whatever is fetched.
+				const unshown = loc.kind === "rendered" && !rects?.length;
+				const offPage =
+					!!sourceRefs?.length &&
+					!sourceRefs.some((r) => isRenderedDocxPart(r.part));
+				const unplaceable =
+					loc.kind === "rendered" && !unshown && !rects?.some(isUnitRect);
+				const flaggedHidden = !!e.kind && isHiddenKind(e.kind);
 				return {
 					id: e.id,
 					modality: "text",
@@ -245,9 +257,12 @@ export function useTextEntities(
 					end,
 					decoded,
 					confidence: e.confidence,
-					locatable,
-					...(hidden ? { hidden } : {}),
+					placement: unshown || offPage || flaggedHidden ? "hidden" : "page",
+					reveal: unshown ? "page" : offPage || unplaceable ? "none" : "mark",
 					...provenance(e),
+					// Text the page never shows is undisplayed content, whether or
+					// not its format flagged it as such.
+					kind: e.kind ?? (unshown ? "undisplayed" : undefined),
 					...(sourceRefs?.length ? { sourceRefs } : {}),
 					...(matched ? { text: matched } : {}),
 					// Page + boxes for the paginated (PDF) highlight; the offsets above
@@ -264,28 +279,19 @@ export function useTextEntities(
 			const rows = doc ? parseCsv(doc).rows : null;
 			views = group.entities.map((e) => {
 				const loc = e.location;
-				const start = loc.span?.start ?? 0;
-				const end = loc.span?.end ?? Number.POSITIVE_INFINITY;
+				const placement = tabularPlacement(loc);
 				const cellValue = rows?.[loc.row_index]?.[loc.column_index];
 				return {
 					id: e.id,
-					modality: "tabular",
 					label: e.label,
 					category: resolveLabel(e.label)?.category ?? null,
-					start,
-					end,
-					// In-cell offsets are real (decoded from the cell text); the cell
-					// coords below disambiguate them across cells.
-					decoded: true,
-					cell: {
-						row: loc.row_index,
-						column: loc.column_index,
-						columnName: loc.column_name,
-					},
+					...placement,
+					placement: "page",
+					reveal: "mark",
 					confidence: e.confidence,
 					...provenance(e),
 					...(cellValue !== undefined
-						? { text: sliceBytes(cellValue, start, end) }
+						? { text: sliceBytes(cellValue, placement.start, placement.end) }
 						: {}),
 				} satisfies TextEntityView;
 			});
@@ -317,7 +323,7 @@ export function useTextEntities(
 
 	const count = computed(() => entities.value.length);
 
-	// Text cluster key: body, hidden and metadata-only occurrences never merge (the
+	// Text cluster key: occurrences placed or revealed differently never merge (the
 	// `group`, so a row's clickability is unambiguous and the stepper never lands
 	// off-page); the location only breaks a tie when there's no matched value. It
 	// carries the coordinates that actually disambiguate a position: the cell
@@ -325,14 +331,18 @@ export function useTextEntities(
 	// part + range for a source-only entity, whose offsets are part-local; otherwise
 	// the decoded document offset — prefixed with the page for PDF, whose offsets
 	// are page-local (else a repeated header/footer value at the same offset on each
-	// page collides).
+	// page collides). Hidden text has no value to read, and its offsets say nothing
+	// to a reviewer, so a label's hidden findings on one page are one row.
 	const textClusterKey = (item: TextEntityView) => ({
-		group: item.hidden ? "hidden" : item.locatable === false ? "meta" : "body",
-		location: item.cell
-			? `${item.cell.row}:${item.cell.column}:${item.start}:${item.end}`
-			: item.decoded
-				? `${item.page ?? ""}:${item.start}:${item.end}`
-				: sourcePosition(item),
+		group: `${item.placement}:${item.reveal}`,
+		location:
+			item.reveal === "page"
+				? `${item.page}`
+				: item.cell
+					? `${item.cell.row}:${item.cell.column}:${item.start}:${item.end}`
+					: item.decoded
+						? `${item.page ?? ""}:${item.start}:${item.end}`
+						: sourcePosition(item),
 	});
 
 	/**

@@ -1,31 +1,32 @@
 <script setup lang="ts">
+import type { ConfidenceLevel } from "#console/composables/useConfidenceFormat";
 /**
  * A confidence at a glance: three dots, more of them filled the surer the
- * detection is. The exact value is in the tooltip and the accessible name.
+ * detection is. Given a `value`, the exact number is in the tooltip and the
+ * accessible name; given just a `level`, the dots only illustrate it (a filter
+ * option names the level itself).
  */
-const props = defineProps<{ value: number }>();
+const props = defineProps<{ value?: number; level?: ConfidenceLevel }>();
 
 const { t } = useI18n();
 const formatConfidence = useConfidenceFormat();
 
-/** The lowest confidence that fills two dots, then three. */
-const TIERS = [0.6, 0.85];
-
-const filled = computed(
-	() => 1 + TIERS.filter((tier) => props.value >= tier).length,
-);
+const filled = computed(() => props.level ?? confidenceLevel(props.value ?? 0));
 const label = computed(() =>
-	t("studio.audit.detail.confidenceValue", {
-		value: formatConfidence(props.value),
-	}),
+	props.value == null
+		? undefined
+		: t("studio.audit.detail.confidenceValue", {
+				value: formatConfidence(props.value),
+			}),
 );
 </script>
 
 <template>
   <span
     class="inline-flex shrink-0 items-center gap-0.5"
-    role="img"
+    :role="label ? 'img' : undefined"
     :aria-label="label"
+    :aria-hidden="label ? undefined : 'true'"
     :title="label"
   >
     <span

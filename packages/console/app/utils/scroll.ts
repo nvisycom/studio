@@ -1,12 +1,19 @@
 /** Where an element lands along one axis of its scroll container. */
 export type ScrollAlign = "center" | "nearest";
 
+/**
+ * How a scroll moves: `instant` jumps; `glide` eases over a short, fixed
+ * distance and time however far the target is (see {@link glide}).
+ */
+export type ScrollMotion = "instant" | "glide";
+
 export interface ScrollWithinOptions {
 	/** Vertical placement. */
 	block: ScrollAlign;
 	/** Horizontal placement; leaves the horizontal scroll alone when unset. */
 	inline?: ScrollAlign;
-	behavior?: ScrollBehavior;
+	/** How the scroll moves; instant when unset. */
+	motion?: ScrollMotion;
 }
 
 /**
@@ -22,18 +29,101 @@ export function scrollWithin(
 	root: HTMLElement,
 	options: ScrollWithinOptions,
 ): void {
+	const motion = options.motion ?? "instant";
 	const vertical = scroller(el, root, "y");
-	if (vertical) {
-		const top = offset("y", el, vertical, options.block);
-		if (top) vertical.scrollBy({ top, behavior: options.behavior });
-	}
+	if (vertical)
+		move(vertical, "y", offset("y", el, vertical, options.block), motion);
 	if (options.inline) {
 		const horizontal = scroller(el, root, "x");
-		if (horizontal) {
-			const left = offset("x", el, horizontal, options.inline);
-			if (left) horizontal.scrollBy({ left, behavior: options.behavior });
-		}
+		if (horizontal)
+			move(
+				horizontal,
+				"x",
+				offset("x", el, horizontal, options.inline),
+				motion,
+			);
 	}
+}
+
+/**
+ * The element that scrolls `el` vertically: its nearest ancestor, up to and
+ * including `root`, that scrolls. Null when nothing between them scrolls.
+ */
+export function scrollContainer(
+	el: HTMLElement,
+	root: HTMLElement,
+): HTMLElement | null {
+	return scroller(el, root, "y");
+}
+
+type Axis = "x" | "y";
+
+/** How long a glide takes (ms). */
+const GLIDE_MS = 240;
+
+/** The glide running on each container, per axis, so a new one replaces it. */
+const glides: Record<Axis, WeakMap<HTMLElement, number>> = {
+	x: new WeakMap(),
+	y: new WeakMap(),
+};
+
+/** Scroll `container` by `delta` along `axis`, as `motion` asks. Reduced
+ *  motion always jumps. */
+function move(
+	container: HTMLElement,
+	axis: Axis,
+	delta: number,
+	motion: ScrollMotion,
+) {
+	cancelAnimationFrame(glides[axis].get(container) ?? 0);
+	glides[axis].delete(container);
+	if (!delta) return;
+	const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	if (motion === "glide" && !reduced) glide(container, axis, delta);
+	else setPosition(container, axis, position(container, axis) + delta);
+}
+
+/**
+ * Ease `container` by `delta` along `axis`. A far target is jumped to until
+ * half the container's size remains, which is then eased over, so a long jump
+ * reads as the same short glide as a near one rather than crawling past
+ * everything in between. Scrolling by hand mid-glide ends it.
+ */
+function glide(container: HTMLElement, axis: Axis, delta: number) {
+	const size = axis === "y" ? container.clientHeight : container.clientWidth;
+	const distance = Math.sign(delta) * Math.min(Math.abs(delta), size / 2);
+	setPosition(container, axis, position(container, axis) + delta - distance);
+
+	const from = position(container, axis);
+	let last = from;
+	const started = performance.now();
+	const step = (now: number) => {
+		// Moved by someone else since the last frame: leave it there.
+		if (Math.abs(position(container, axis) - last) > 1) {
+			glides[axis].delete(container);
+			return;
+		}
+		const progress = Math.min(1, (now - started) / GLIDE_MS);
+		last = from + distance * easeOut(progress);
+		setPosition(container, axis, last);
+		if (progress < 1) glides[axis].set(container, requestAnimationFrame(step));
+		else glides[axis].delete(container);
+	};
+	glides[axis].set(container, requestAnimationFrame(step));
+}
+
+/** Fast at first, settling into place. */
+function easeOut(progress: number): number {
+	return 1 - (1 - progress) ** 3;
+}
+
+function position(container: HTMLElement, axis: Axis): number {
+	return axis === "y" ? container.scrollTop : container.scrollLeft;
+}
+
+function setPosition(container: HTMLElement, axis: Axis, value: number) {
+	if (axis === "y") container.scrollTop = value;
+	else container.scrollLeft = value;
 }
 
 /** The nearest ancestor of `el`, up to and including `root`, that scrolls on
@@ -41,7 +131,7 @@ export function scrollWithin(
 function scroller(
 	el: HTMLElement,
 	root: HTMLElement,
-	axis: "x" | "y",
+	axis: Axis,
 ): HTMLElement | null {
 	for (let node = el.parentElement; node; node = node.parentElement) {
 		const style = getComputedStyle(node);
@@ -59,7 +149,7 @@ function scroller(
 
 /** How far `container` must scroll on `axis` to place `el` as `align` asks. */
 function offset(
-	axis: "x" | "y",
+	axis: Axis,
 	el: HTMLElement,
 	container: HTMLElement,
 	align: ScrollAlign,
